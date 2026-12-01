@@ -48,7 +48,7 @@
 
       <button type="submit" class="btn btn-primary w-100" id="loginBtn">
         <span id="loginBtnText">تسجيل الدخول</span>
-        <span id="loginBtnSpinner" class="spinner-border spinner-border-sm ms-2" style="display: none;" role="status"></span>
+        <span id="loginBtnSpinner" class="spinner-border spinner-border-sm ms-2 d-none" role="status"></span>
       </button>
     </form>
 
@@ -78,17 +78,82 @@
       this.textContent = show ? '🙈' : '👁';
     });
 
-    document.getElementById('loginForm')?.addEventListener('submit', function() {
+    function setLoginAlert(kind, text) {
+      const alertBox = document.getElementById('loginStatus');
+      if (!alertBox) return;
+      if (!text) { alertBox.textContent = ''; return; }
+      const safe = String(text)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const k = String(kind || 'danger').replace(/[^a-z0-9_-]/gi, '') || 'danger';
+      alertBox.innerHTML = '<div class="alert alert-' + k + ' mb-3">' + safe + '</div>';
+    }
+
+    function resetLoginBtn() {
       const loginBtn = document.getElementById('loginBtn');
       const loginBtnText = document.getElementById('loginBtnText');
       const loginBtnSpinner = document.getElementById('loginBtnSpinner');
-      const alertBox = document.getElementById('loginStatus');
+      if (loginBtn) loginBtn.disabled = false;
+      if (loginBtnText) loginBtnText.textContent = 'تسجيل الدخول';
+      if (loginBtnSpinner) {
+        loginBtnSpinner.classList.add('d-none');
+        loginBtnSpinner.style.display = 'none';
+      }
+    }
+
+    document.getElementById('loginForm')?.addEventListener('submit', function(ev) {
+      ev.preventDefault();
+      const form = ev.target;
+      const loginBtn = document.getElementById('loginBtn');
+      const loginBtnText = document.getElementById('loginBtnText');
+      const loginBtnSpinner = document.getElementById('loginBtnSpinner');
       if (loginBtn) loginBtn.disabled = true;
       if (loginBtnText) loginBtnText.textContent = 'جاري تسجيل الدخول...';
-      if (loginBtnSpinner) loginBtnSpinner.style.display = 'inline-block';
-      if (alertBox) {
-        alertBox.innerHTML = '<div class="alert alert-info mb-3">جاري التحقق وتسجيل الدخول...</div>';
+      if (loginBtnSpinner) {
+        loginBtnSpinner.classList.remove('d-none');
+        loginBtnSpinner.style.display = 'inline-block';
       }
+      setLoginAlert('info', 'جاري التحقق وتسجيل الدخول...');
+
+      const fd = new FormData(form);
+      const body = {
+        username: fd.get('username') || '',
+        password: fd.get('password') || '',
+        remember: fd.get('remember') ? true : false,
+        csrf_token: fd.get('csrf_token') || ''
+      };
+      const csrf = document.querySelector('meta[name="csrf-token"]')?.content || body.csrf_token;
+
+      fetch('/auth/login', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'X-CSRFToken': csrf,
+          'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: JSON.stringify(body)
+      }).then(async (r) => {
+        const j = await r.json().catch(() => ({}));
+        if (r.status === 429 || j.code === 'RATE_LIMIT_EXCEEDED') {
+          setLoginAlert('warning', j.message || 'تم تجاوز الحد المسموح. انتظر دقيقة ثم أعد المحاولة.');
+          resetLoginBtn();
+          return;
+        }
+        if (j.code === 'MFA_REQUIRED' || j.code === 'MFA_SETUP_REQUIRED') {
+          window.location.href = j.redirect || (j.code === 'MFA_SETUP_REQUIRED' ? '/mfa/setup' : '/mfa/verify');
+          return;
+        }
+        if (r.ok && (j.status === 'ok' || j.redirect)) {
+          window.location.href = j.redirect || '/';
+          return;
+        }
+        setLoginAlert('danger', j.message || ('فشل تسجيل الدخول (' + r.status + ')'));
+        resetLoginBtn();
+      }).catch(() => {
+        setLoginAlert('danger', 'تعذر الاتصال بالخادم. تحقق من الشبكة ثم أعد المحاولة.');
+        resetLoginBtn();
+      });
     });
   </script>
 </body>

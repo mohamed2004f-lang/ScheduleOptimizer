@@ -18,7 +18,7 @@
 <body>
   <div class="header">
     <h1>جامعة درنة — كلية الهندسة — قسم الهندسة الميكانيكية</h1>
-    <p style="margin:4px 0 0; font-size:10pt; color:#444;">قائمة الطلبة (وثيقة تقريرية)</p>
+    <p class="so-print-note">قائمة الطلبة (وثيقة تقريرية)</p>
   </div>
 
   <div class="meta">
@@ -29,15 +29,15 @@
   <table>
     <thead>
       <tr>
-        <th style="width:9%;">الرقم الدراسي</th>
-        <th style="width:14%;">اسم الطالب</th>
-        <th style="width:7%;">فصل الالتحاق</th>
-        <th style="width:7%;">سنة الالتحاق</th>
-        <th style="width:8%;">خطة التخرج</th>
-        <th style="width:9%;">حالة القيد</th>
-        <th style="width:11%;">فصل وسنة الإجراء</th>
-        <th style="width:18%;">ملاحظة القيد</th>
-        <th style="width:11%;">تاريخ آخر تغيير للحالة</th>
+        <th class="so-w-9p">الرقم الدراسي</th>
+        <th class="so-w-14p">اسم الطالب</th>
+        <th class="so-w-7p">فصل الالتحاق</th>
+        <th class="so-w-7p">سنة الالتحاق</th>
+        <th class="so-w-8p">خطة التخرج</th>
+        <th class="so-w-9p">حالة القيد</th>
+        <th class="so-w-11p">فصل وسنة الإجراء</th>
+        <th class="so-w-18p">ملاحظة القيد</th>
+        <th class="so-w-11p">تاريخ آخر تغيير للحالة</th>
       </tr>
     </thead>
     <tbody>
@@ -55,7 +55,7 @@
         <td class="mono">{{ r.get('status_changed_at', '—') }}</td>
       </tr>
       {% else %}
-      <tr><td colspan="9" style="text-align:center">لا توجد بيانات مطابقة للفلتر</td></tr>
+      <tr><td class="so-text-center" colspan="9">لا توجد بيانات مطابقة للفلتر</td></tr>
       {% endfor %}
     </tbody>
   </table>

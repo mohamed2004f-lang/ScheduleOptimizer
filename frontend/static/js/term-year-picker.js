@@ -205,11 +205,9 @@
           }
         }
         overlay = document.createElement('div');
-        overlay.style.cssText =
-          'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:2000;display:flex;align-items:center;justify-content:center;padding:1rem;';
+        overlay.className = 'so-term-picker-overlay';
         const box = document.createElement('div');
-        box.className = 'card shadow';
-        box.style.cssText = 'max-width:420px;width:100%;';
+        box.className = 'card shadow so-max-420 w-100';
         const title = opts.title || 'اختيار الفصل الدراسي';
         const hint = opts.hint || 'اختر الفصل والعام الدراسي بصيغة 2025/2026';
         box.innerHTML =

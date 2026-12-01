@@ -255,7 +255,7 @@
           const pct = it.completion_pct != null ? it.completion_pct : '';
           const reason = it.incomplete_reason || '';
           return '<tr data-topic-id="' + t.id + '"><td>' + esc(t.topic_title) + '</td>' +
-            '<td style="max-width:6rem"><input type="number" min="0" max="100" step="1" class="form-control form-control-sm inp-pct" value="' + pct + '"></td>' +
+            '<td class="so-max-6rem"><input type="number" min="0" max="100" step="1" class="form-control form-control-sm inp-pct" value="' + pct + '"></td>' +
             '<td><input class="form-control form-control-sm inp-reason" placeholder="إلزامي إن النسبة &lt; 50" value="' + esc(reason) + '"></td></tr>';
         }).join('') + '</tbody></table>';
       updateOverall();

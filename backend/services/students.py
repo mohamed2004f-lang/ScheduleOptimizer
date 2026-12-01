@@ -12,6 +12,7 @@ from backend.core.auth import (
     get_admin_department_scope_id,
     students_registry_view_only,
 )
+from backend.core.security import rate_limit, rate_limit_prod_enabled
 from collections import defaultdict
 import pandas as pd
 import datetime
@@ -73,6 +74,7 @@ from .attendance_registration import (
 from backend.database.database import is_postgresql, fetch_table_columns, table_exists
 
 students_bp = Blueprint("students", __name__)
+_RL_PROD = rate_limit_prod_enabled()
 
 
 def _ensure_registration_signature_tables(cur):
@@ -2846,6 +2848,7 @@ def list_graduates():
     try:
         from backend.services.grades import _load_transcript_data
         with get_connection() as conn:
+            allowed = _get_allowed_student_ids_for_role(conn, session.get("user_role"))
             cur = conn.cursor()
             cols = fetch_table_columns(conn, "students")
             has_status = "enrollment_status" in cols
@@ -2862,8 +2865,16 @@ def list_graduates():
                 ORDER BY status_changed_at DESC, student_name, student_id
             """).fetchall()
         result = []
-        for r in rows:
-            sid = r["student_id"]
+        for raw in rows:
+            r = dict(raw) if hasattr(raw, "keys") else {
+                "student_id": raw[0],
+                "student_name": raw[1] if len(raw) > 1 else "",
+                "status_changed_at": raw[2] if len(raw) > 2 else None,
+                "phone": raw[3] if has_phone and len(raw) > 3 else "",
+            }
+            sid = r.get("student_id")
+            if allowed is not None and sid not in allowed:
+                continue
             try:
                 tr = _load_transcript_data(sid)
                 gpa = tr.get("cumulative_gpa")
@@ -2873,14 +2884,14 @@ def list_graduates():
             if r.get("status_changed_at"):
                 try:
                     from datetime import datetime
-                    dt = datetime.fromisoformat(r["status_changed_at"].replace("Z", "+00:00"))
+                    dt = datetime.fromisoformat(str(r["status_changed_at"]).replace("Z", "+00:00"))
                     year = dt.year
                 except Exception:
                     pass
             result.append({
                 "student_id": sid,
-                "student_name": r["student_name"] or "",
-                "phone": (r["phone"] or "") if has_phone else "",
+                "student_name": r.get("student_name") or "",
+                "phone": (r.get("phone") or "") if has_phone else "",
                 "graduation_year": year,
                 "cumulative_gpa": gpa,
             })
@@ -3047,6 +3058,17 @@ def graduation_plan_options():
             return jsonify({"status": "error", "message": "department_id غير صالح"}), 400
     actor = (session.get("user") or session.get("username") or "").strip()
     with get_connection() as conn:
+        scope_dep = resolve_effective_department_scope_id(conn, actor or None)
+        if scope_dep is not None:
+            # رئيس قسم / نطاق أدمن مفعّل: لا يُقبل department_id أجنبي
+            if dept_id is not None and int(dept_id) != int(scope_dep):
+                return jsonify({"status": "error", "message": "FORBIDDEN_DEPARTMENT_SCOPE"}), 403
+            dept_id = int(scope_dep)
+        if student_id:
+            try:
+                assert_student_in_actor_scope(conn, student_id, actor or None)
+            except ValueError as exc:
+                return jsonify({"status": "error", "message": str(exc)}), 403
         payload = build_graduation_plan_options(
             conn,
             student_id=student_id or None,
@@ -3726,6 +3748,7 @@ def _registration_write_blocked(student_id: str | None = None):
 
 
 @students_bp.route("/save_registrations", methods=["POST"])
+@rate_limit(max_requests=60, window_seconds=60, enabled=_RL_PROD, per_user=True)
 @role_required(
     "admin",
     "admin_main",
@@ -4437,6 +4460,7 @@ def recompute_conflicts_route():
 
 
 @students_bp.route("/import_registrations", methods=["POST"])
+@rate_limit(max_requests=10, window_seconds=300, enabled=_RL_PROD, per_user=True)
 @login_required
 def import_registrations():
     if _is_instructor_or_supervisor_view_only():
@@ -4650,6 +4674,11 @@ def get_registration_signature():
     term = (request.args.get("term") or "").strip()
     try:
         with get_connection() as conn:
+            actor = (session.get("user") or session.get("username") or "").strip()
+            try:
+                assert_student_in_actor_scope(conn, sid, actor or None)
+            except ValueError as exc:
+                return jsonify({"status": "error", "message": str(exc)}), 403
             cur = conn.cursor()
             _ensure_registration_signature_tables(cur)
             if not term:
@@ -4752,6 +4781,11 @@ def upload_registration_signature_file():
 
     try:
         with get_connection() as conn:
+            actor = (session.get("user") or session.get("username") or "").strip()
+            try:
+                assert_student_in_actor_scope(conn, sid, actor or None)
+            except ValueError as exc:
+                return jsonify({"status": "error", "message": str(exc)}), 403
             cur = conn.cursor()
             _ensure_registration_signature_tables(cur)
             uploaded_by = (session.get("user") or "") if "user" in session else ""
@@ -4813,12 +4847,21 @@ def download_registration_signature_file(file_id: int):
             cur = conn.cursor()
             _ensure_registration_signature_tables(cur)
             row = cur.execute(
-                "SELECT original_name, stored_path, mime_type FROM registration_form_files WHERE id = ?",
+                "SELECT original_name, stored_path, mime_type, student_id FROM registration_form_files WHERE id = ?",
                 (int(file_id),),
             ).fetchone()
             if not row:
                 return jsonify({"status": "error", "message": "الملف غير موجود"}), 404
-            original_name, stored_path, mime_type = row[0] or "signed_form", row[1] or "", row[2] or ""
+            original_name = row[0] or "signed_form"
+            stored_path = row[1] or ""
+            mime_type = row[2] or ""
+            file_sid = normalize_sid(row[3] if len(row) > 3 else "")
+            actor = (session.get("user") or session.get("username") or "").strip()
+            if file_sid:
+                try:
+                    assert_student_in_actor_scope(conn, file_sid, actor or None)
+                except ValueError as exc:
+                    return jsonify({"status": "error", "message": str(exc)}), 403
         from backend.core.security import resolve_safe_upload_path
 
         forms_dir = os.path.abspath(
@@ -5966,6 +6009,7 @@ def students_export_pdf():
         return jsonify({"status": "error", "message": "فشل التصدير إلى PDF"}), 500
 
 @students_bp.route("/import/excel", methods=["POST"])
+@rate_limit(max_requests=10, window_seconds=300, enabled=_RL_PROD, per_user=True)
 @login_required
 def students_import_excel():
     blocked = _forbid_student_mutation_if_needed()

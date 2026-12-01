@@ -7,9 +7,10 @@
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <link href="/static/vendor/bootstrap/bootstrap.rtl.min.css" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/js/common.js?v=20261201"></script>
 </head>
 <body class="auth-page">
-  <div class="auth-card" style="max-width:520px">
+  <div class="auth-card so-max-520">
     <div class="auth-logo">
       <img src="/static/images/mech_logo_small.png" alt="شعار كلية الهندسة">
     </div>
@@ -93,8 +94,13 @@
 
     function showMsg(text, kind) {
       const el = document.getElementById('msgBox');
+      if (!el) return;
+      if (typeof setSafeAlert === 'function') {
+        setSafeAlert(el, kind || 'warning', text || '', { extraClass: 'py-2' });
+        return;
+      }
       if (!text) { el.innerHTML = ''; return; }
-      el.innerHTML = '<div class="alert alert-' + (kind || 'warning') + ' py-2">' + text + '</div>';
+      el.textContent = String(text);
     }
 
     async function fetchJSON(url, opts) {

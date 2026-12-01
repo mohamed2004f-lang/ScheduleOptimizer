@@ -948,8 +948,7 @@
       box.dataset.studentCount = String(studentBadgeCount || 0);
       const empty = !html;
       box.hidden = empty;
-      if (empty) box.style.setProperty('display', 'none', 'important');
-      else box.style.removeProperty('display');
+      box.classList.toggle('d-none', empty);
     });
   }
 
@@ -961,10 +960,10 @@
       btn.hidden = hideStudents;
       if (hideStudents) {
         btn.setAttribute('aria-hidden', 'true');
-        btn.style.setProperty('display', 'none', 'important');
+        btn.classList.add('d-none');
       } else {
         btn.removeAttribute('aria-hidden');
-        btn.style.removeProperty('display');
+        btn.classList.remove('d-none');
       }
     });
     root.querySelectorAll('.slot-conflict-actions').forEach((box) => {
@@ -972,8 +971,7 @@
       const hasInstructor = !!box.querySelector('.conflict-row-btn[data-conflict-kind="instructor"]');
       const showBox = hasInstructor || (hasStudent && !hideStudents);
       box.hidden = !showBox;
-      if (!showBox) box.style.setProperty('display', 'none', 'important');
-      else box.style.removeProperty('display');
+      box.classList.toggle('d-none', !showBox);
     });
   }
 

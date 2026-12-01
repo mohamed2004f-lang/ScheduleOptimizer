@@ -28,7 +28,7 @@
       <div class="card-body">
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
           <div>
-            <h2 class="page-title mb-1" style="font-size:18px;">الخطط المعلقة للمراجعة</h2>
+            <h2 class="page-title mb-1 so-fs-18">الخطط المعلقة للمراجعة</h2>
             <p class="page-subtitle mb-0">طلبات قسمك بانتظار الاعتماد. يظهر لكل طالب المقررات والمتطلبات الناقصة دون إخفاء.</p>
           </div>
           <div class="d-flex flex-wrap gap-2" id="reviewSummaryChips"></div>
@@ -63,7 +63,7 @@
       <div class="card-body">
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
           <div>
-            <h2 class="page-title mb-1" style="font-size:18px;">التسجيلات الفعلية النهائية</h2>
+            <h2 class="page-title mb-1 so-fs-18">التسجيلات الفعلية النهائية</h2>
             <p class="page-subtitle mb-0">المقررات من التسجيل الفعلي (نفس مصدر الطباعة) — وليس من بنود الخطة.</p>
           </div>
           <div class="d-flex flex-wrap gap-2" id="finalSummaryChips"></div>
@@ -93,9 +93,9 @@
     <!-- قسم إنشاء/تعديل خطة -->
     <div class="card mb-3 chart-container" id="composePlanSection">
       <div class="card-body">
-        <div class="page-header" style="margin:0 0 10px;">
+        <div class="page-header so-mb-10">
           <div>
-            <h2 class="page-title" style="font-size:16px;">خطة تنزيل مواد</h2>
+            <h2 class="page-title so-fs-16">خطة تنزيل مواد</h2>
             <p class="page-subtitle">اختر الطالب والفصل ثم حدد المقررات المتاحة حسب الجدول المعتمد</p>
           </div>
         </div>
@@ -105,7 +105,7 @@
             <select id="studentSelect" class="form-select form-select-sm">
               <option value="">اختر...</option>
             </select>
-            <div id="studentJoinInfo" class="small text-muted mt-1" style="display:none;"></div>
+            <div id="studentJoinInfo" class="small text-muted mt-1 d-none"></div>
           </div>
           <div class="col-md-4">
             <label class="form-label">الفصل الدراسي</label>
@@ -212,14 +212,14 @@
               <span class="small fw-semibold">المقررات المسجّلة حالياً</span>
               <span class="small text-muted">الوحدات: <strong id="supEditUnitsTotal">0</strong></span>
             </div>
-            <div id="supEditCoursesChips" class="d-flex flex-wrap gap-2 mb-3 min-vh-0" style="min-height:2.5rem;"></div>
+            <div id="supEditCoursesChips" class="d-flex flex-wrap gap-2 mb-3 min-vh-0 so-min-h-2_5"></div>
             <div class="border rounded p-2 mb-2 border-info-subtle bg-info-subtle bg-opacity-10" id="supEditImproveBox">
               <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
                 <label class="form-label small mb-0 fw-semibold" for="supEditImproveSelect">تحسين المعدل</label>
                 <span class="small text-muted" id="supEditImproveHint">مقررات ناجحة لإعادة دراستها</span>
               </div>
               <div class="d-flex flex-wrap gap-2">
-                <select id="supEditImproveSelect" class="form-select form-select-sm" style="min-width:14rem; flex:1;" disabled>
+                <select id="supEditImproveSelect" class="form-select form-select-sm so-flex-1-min14" disabled>
                   <option value="">لا مقررات متاحة للتحسين</option>
                 </select>
                 <button type="button" id="btnSupEditAddImprove" class="btn btn-sm btn-outline-info" disabled>إضافة تحسين</button>
@@ -229,7 +229,7 @@
             <div class="border rounded p-2 bg-light">
               <label class="form-label small mb-1" for="supEditAddSelect">إضافة مقرر متاح</label>
               <div class="d-flex flex-wrap gap-2">
-                <select id="supEditAddSelect" class="form-select form-select-sm" style="min-width:14rem; flex:1;"></select>
+                <select id="supEditAddSelect" class="form-select form-select-sm so-flex-1-min14"></select>
                 <button type="button" id="btnSupEditAddCourse" class="btn btn-sm btn-outline-primary">إضافة</button>
               </div>
               <div class="form-text">تظهر المقررات من عرض الفصل المعتمد وغير المسجّلة حالياً.</div>
@@ -537,7 +537,7 @@
       const extraNote = statusJson && statusJson.extra_chance_note ? String(statusJson.extra_chance_note) : '';
 
       container.innerHTML = `
-        <div class="card mt-2 border-0" style="background:#f8f9fa;">
+        <div class="card mt-2 border-0 so-bg-f8">
           <div class="card-body py-2">
             <div class="d-flex flex-wrap gap-2 align-items-center">
               <span class="badge bg-light text-dark">الطالب: ${_escapeHtml(stName||'')} (${_escapeHtml(sid)})</span>

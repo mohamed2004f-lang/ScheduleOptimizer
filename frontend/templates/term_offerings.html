@@ -11,7 +11,7 @@
 <body>
   {% include "base_nav.html" %}
   <input type="hidden" id="csrf_token" name="csrf_token" value="{{ csrf_token() }}">
-  <main class="container-fluid mt-4 px-3" style="max-width:1100px;">
+  <main class="container-fluid mt-4 px-3 so-max-1100">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
       <div>
         <h4 class="mb-1">اعتماد عرض المقررات</h4>
@@ -243,7 +243,7 @@
       const label = (found && found.name) || fallbackName || '—';
       return `<span class="small text-muted">${esc(label || '—')}</span>`;
     }
-    let html = `<select class="form-select form-select-sm off-proposed-inst" style="min-width:9rem;" title="استرشادي فقط — ليس تعييناً نهائياً">`;
+    let html = `<select class="form-select form-select-sm off-proposed-inst so-min-9rem" title="استرشادي فقط — ليس تعييناً نهائياً">`;
     html += `<option value="">—</option>`;
     list.forEach(inst => {
       const id = String(inst.id || '');
@@ -324,8 +324,8 @@
       }
       html += `</div>`;
       html += '<div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr>';
-      html += '<th style="width:2.5rem;"></th><th>المقرر</th><th>الرمز</th><th>وحدات</th>';
-      html += '<th style="min-width:10rem;">أستاذ مقترح <span class="text-muted fw-normal">(اختياري)</span></th></tr></thead><tbody>';
+      html += '<th class="so-w-2_5rem"></th><th>المقرر</th><th>الرمز</th><th>وحدات</th>';
+      html += '<th class="so-min-10rem">أستاذ مقترح <span class="text-muted fw-normal">(اختياري)</span></th></tr></thead><tbody>';
       rows.forEach(c => {
         const name = c.course_name || '';
         const search = (name + ' ' + (c.course_code||'') + ' ' + (c.department_name||'') + ' ' + (c.proposed_instructor_name||'')).toLowerCase();

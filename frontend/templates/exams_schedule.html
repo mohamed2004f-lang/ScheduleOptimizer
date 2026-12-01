@@ -161,7 +161,7 @@
       <div class="card-body">
         <div class="d-flex justify-content-between align-items-center mb-2">
           <div>
-            <span class="legend-dot" style="background:#fff5f5;border:1px solid #dc3545"></span>
+            <span class="legend-dot so-alert-soft"></span>
             <small>صف مقرر عليه تعارض — انقر «تعارض» لعرض الطلبة</small>
           </div>
           <div id="conflictSummary" class="small text-danger"></div>
@@ -332,12 +332,22 @@ function toggleExamScheduleVisibility(){
 function showToolbarMsg(msg, kind='info'){
   const el = document.getElementById('examSaveDatesMsg');
   if (!el) return;
-  el.innerHTML = msg ? `<div class="alert alert-${kind} p-2 mb-0 small">${msg}</div>` : '';
+  if (typeof setSafeAlert === 'function') {
+    setSafeAlert(el, kind, msg || '', { extraClass: 'small' });
+    return;
+  }
+  const safe = (typeof escapeHtml === 'function') ? escapeHtml(msg) : String(msg || '');
+  el.innerHTML = msg ? `<div class="alert alert-${kind} p-2 mb-0 small">${safe}</div>` : '';
 }
 function showModalExamMsg(msg, kind='info'){
   const el = document.getElementById('examManageModalMsg');
   if (!el) return;
-  el.innerHTML = msg ? `<div class="alert alert-${kind} p-2 mb-0">${msg}</div>` : '';
+  if (typeof setSafeAlert === 'function') {
+    setSafeAlert(el, kind, msg || '');
+    return;
+  }
+  const safe = (typeof escapeHtml === 'function') ? escapeHtml(msg) : String(msg || '');
+  el.innerHTML = msg ? `<div class="alert alert-${kind} p-2 mb-0">${safe}</div>` : '';
 }
 
 function openManageExamModal(dateStr, timeStr){
@@ -404,8 +414,10 @@ function renderExamRegistrationInsights(cov){
 function esc(s){ return String(s||'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'); }
 function norm(s){ return String(s||'').trim().toLowerCase(); }
 function datesBetween(start, end){
-  const out=[]; const s=new Date(start); const e=new Date(end); const c=new Date(s);
-  while(c<=e){ out.push(new Date(c).toISOString().split('T')[0]); c.setDate(c.getDate()+1); }
+  const out=[]; const s=new Date(start); const e=new Date(end);
+  if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime()) || s > e) return out;
+  const c=new Date(s); let guard=0; const MAX_DAYS=120;
+  while(c<=e && guard<MAX_DAYS){ out.push(c.toISOString().split('T')[0]); c.setDate(c.getDate()+1); guard+=1; }
   return out;
 }
 function fmtDate(d){

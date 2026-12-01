@@ -17,7 +17,7 @@
 </head>
 <body>
   {% include "base_nav.html" %}
-  <main class="container-fluid mt-4 px-3" style="max-width:1280px;">
+  <main class="container-fluid mt-4 px-3 so-max-1280">
     {% if page_error %}
     <div class="alert alert-danger">{{ page_error }}</div>
     {% endif %}
@@ -93,20 +93,20 @@
                 {{ metrics.accreditation_status_ar }}
               </span>
             </div>
-            <div class="progress mb-3" style="height:1.5rem;">
-              <div class="progress-bar {% if metrics.overall_accreditation_score >= 70 %}bg-success{% elif metrics.overall_accreditation_score >= 50 %}bg-warning{% else %}bg-danger{% endif %}"
-                   style="width:{{ metrics.overall_accreditation_score }}%;">
+            <div class="progress mb-3 so-h-1_5rem">
+              <div class="progress-bar {% if metrics.overall_accreditation_score >= 70 %}bg-success{% elif metrics.overall_accreditation_score >= 50 %}bg-warning{% else %}bg-danger{% endif %} so-pct-fill"
+                   data-so-pct="{{ metrics.overall_accreditation_score }}">
                 <strong>{{ metrics.overall_accreditation_score }} / 100</strong>
               </div>
             </div>
             <div class="row g-2 small">
               <div class="col-sm-6">
                 <div class="d-flex justify-content-between"><span>برنامجي (60%)</span><strong>{{ metrics.program_score }}%</strong></div>
-                <div class="progress" style="height:6px;"><div class="progress-bar bg-primary" style="width:{{ metrics.program_score }}%;"></div></div>
+                <div class="progress so-h-6px"><div class="progress-bar bg-primary so-pct-fill" data-so-pct="{{ metrics.program_score }}"></div></div>
               </div>
               <div class="col-sm-6">
                 <div class="d-flex justify-content-between"><span>مؤسسي (40%)</span><strong>{{ metrics.institutional_score }}%</strong></div>
-                <div class="progress" style="height:6px;"><div class="progress-bar bg-info" style="width:{{ metrics.institutional_score }}%;"></div></div>
+                <div class="progress so-h-6px"><div class="progress-bar bg-info so-pct-fill" data-so-pct="{{ metrics.institutional_score }}"></div></div>
               </div>
             </div>
             <small class="text-muted d-block mt-2">مؤشر داخلي لمتابعة التوثيق — ليس درجة اعتماد رسمية من المركز. الحد الأدنى المستهدف داخلياً: 70/100</small>

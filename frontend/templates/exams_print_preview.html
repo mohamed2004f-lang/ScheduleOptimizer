@@ -240,9 +240,12 @@ function datesBetween(start, end){
   const e = new Date(end);
   if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime()) || s > e) return out;
   const c = new Date(s);
-  while (c <= e) {
-    out.push(new Date(c).toISOString().split('T')[0]);
+  let guard = 0;
+  const MAX_DAYS = 120;
+  while (c <= e && guard < MAX_DAYS) {
+    out.push(c.toISOString().split('T')[0]);
     c.setDate(c.getDate() + 1);
+    guard += 1;
   }
   return out;
 }

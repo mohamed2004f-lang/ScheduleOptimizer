@@ -38,7 +38,7 @@
             </div>
             <div class="col-md-3">
               <label class="form-label">الوقت (ثابت)</label>
-              <input type="text" id="examTime" class="form-control" value="09:00-12:00" readonly style="background: #e9ecef;">
+              <input type="text" id="examTime" class="form-control so-bg-e9" value="09:00-12:00" readonly>
             </div>
             <div class="col-md-3">
               <div class="d-flex gap-2">
@@ -273,11 +273,14 @@ function getDatesBetween(startDate, endDate) {
   const dates = [];
   const start = new Date(startDate);
   const end = new Date(endDate);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start > end) return dates;
   const current = new Date(start);
-  
-  while (current <= end) {
-    dates.push(new Date(current).toISOString().split('T')[0]);
+  const MAX_DAYS = 120;
+  let guard = 0;
+  while (current <= end && guard < MAX_DAYS) {
+    dates.push(current.toISOString().split('T')[0]);
     current.setDate(current.getDate() + 1);
+    guard += 1;
   }
   return dates;
 }
@@ -373,7 +376,7 @@ async function loadExamSchedule() {
         let dupClass = '';
         if (sameDayDupKeys.has(nk)) dupClass = ' course-btn--dup-sameday';
         else if (dupKeys.has(nk)) dupClass = ' course-btn--dup';
-        html += `<button class="course-btn${dupClass}" style="background: ${color};" 
+        html += `<button class="course-btn${dupClass}" class="so-swatch" data-so-bg="${color}" 
                  data-exam-id="${exam.exam_id}" 
                  title="${escapeHtml(exam.room || '')} - ${escapeHtml(exam.instructor || '')}">
                  ${displayText}

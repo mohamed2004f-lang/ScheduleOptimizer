@@ -86,7 +86,13 @@
 
     function showMsg(text, type = 'info') {
       const el = document.getElementById('tgMsg');
-      el.innerHTML = `<div class="alert alert-${type} py-2 mb-0">${text}</div>`;
+      if (!el) return;
+      if (typeof setSafeAlert === 'function') {
+        setSafeAlert(el, type, text || '');
+        return;
+      }
+      const safe = (typeof esc === 'function') ? esc(text) : String(text ?? '');
+      el.innerHTML = text ? `<div class="alert alert-${type} py-2 mb-0">${safe}</div>` : '';
     }
 
     function esc(s) {
@@ -138,12 +144,12 @@
             <div class="row g-2">
               <div class="col-md-6">
                 <div class="small fw-semibold mb-1">مرشحون للإضافة / النقل</div>
-                <div class="roster-candidates border rounded p-2" style="max-height:220px;overflow:auto" data-tgid="${gid}"></div>
+                <div class="roster-candidates border rounded p-2 so-scroll-220" data-tgid="${gid}"></div>
                 <button type="button" class="btn btn-success btn-sm mt-2 btn-roster-assign" data-tgid="${gid}" data-action="assign">إضافة المحددين للمجموعة</button>
               </div>
               <div class="col-md-6">
                 <div class="small fw-semibold mb-1">ملحقون بهذه المجموعة</div>
-                <div class="roster-members border rounded p-2" style="max-height:220px;overflow:auto" data-tgid="${gid}"></div>
+                <div class="roster-members border rounded p-2 so-scroll-220" data-tgid="${gid}"></div>
                 <button type="button" class="btn btn-outline-danger btn-sm mt-2 btn-roster-assign" data-tgid="${gid}" data-action="unassign">إزالة المحددين</button>
               </div>
             </div>
@@ -466,7 +472,7 @@
       list.innerHTML = DISPLAY_TRACKS.map((t, i) => `
         <div class="d-flex flex-wrap gap-2 align-items-center track-row" data-track-i="${i}">
           <span class="badge bg-secondary">عمود ${i + 1}</span>
-          <input type="text" class="form-control form-control-sm track-label" style="max-width:280px"
+          <input type="text" class="form-control form-control-sm track-label max-w-280"
             value="${esc(t.label || '')}" placeholder="عنوان العمود">
           <button type="button" class="btn btn-outline-danger btn-sm btn-remove-track" data-i="${i}"
             ${DISPLAY_TRACKS.length <= 1 ? 'disabled' : ''}>حذف</button>
@@ -563,19 +569,19 @@
         const dcSel = showColumnPicker()
           ? `<div class="mb-2">
               <label class="form-label small">${esc(columnPickerLabel())}</label>
-              <select class="form-select form-select-sm tg-display-col" data-off="${idx}" data-group="single" style="max-width:320px">${columnOptionsHtml(g0.display_column)}</select>
+              <select class="form-select form-select-sm tg-display-col" data-off="${idx}" data-group="single" class="max-w-320">${columnOptionsHtml(g0.display_column)}</select>
               ${SHOW_PACK_COLUMNS && !SHOW_DISPLAY_TRACKS ? '<div class="form-text small">اتركه تلقائياً ليستخدم التوزيع حسب المرحلة، أو ثبّت عموداً يدوياً.</div>' : ''}
             </div>`
           : '';
         body = `
           <div class="mb-2">
             <label class="form-label small">الأستاذ الرئيسي</label>
-            <select class="form-select form-select-sm tg-inst" data-off="${idx}" data-group="single" style="max-width:320px">${instructorOptions(defaultInst)}</select>
+            <select class="form-select form-select-sm tg-inst" data-off="${idx}" data-group="single" class="max-w-320">${instructorOptions(defaultInst)}</select>
           </div>
           ${dcSel}
           <div class="mb-2">
             <label class="form-label small">المساعدون (اختياري — Ctrl لاختيار أكثر من واحد)</label>
-            <select class="form-select form-select-sm tg-assistants" data-off="${idx}" data-group="single" multiple size="3" style="max-width:320px">${assistantOptions(asstIds)}</select>
+            <select class="form-select form-select-sm tg-assistants" data-off="${idx}" data-group="single" multiple size="3" class="max-w-320">${assistantOptions(asstIds)}</select>
           </div>
           <div class="mb-2">
             <div class="small fw-semibold mb-1">حصص الجدول (محاضرات)</div>
@@ -590,19 +596,19 @@
           const dcSel = showColumnPicker()
             ? `<div class="mb-2">
                 <label class="form-label small mb-0">${esc(columnPickerLabel())}</label>
-                <select class="form-select form-select-sm tg-display-col" data-off="${idx}" data-group="${esc(gkey)}" style="max-width:280px">${columnOptionsHtml(g.display_column)}</select>
+                <select class="form-select form-select-sm tg-display-col" data-off="${idx}" data-group="${esc(gkey)}" class="max-w-280">${columnOptionsHtml(g.display_column)}</select>
               </div>`
             : '';
           return `
             <div class="border rounded p-2 mb-2">
               <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
                 <span class="badge bg-primary">مجموعة ${esc(g.group_code_label || g.group_code || gkey)}</span>
-                <select class="form-select form-select-sm tg-inst" data-off="${idx}" data-group="${esc(gkey)}" style="max-width:280px" title="رئيسي">${instructorOptions(g.instructor_id || g.primary_instructor_id)}</select>
+                <select class="form-select form-select-sm tg-inst" data-off="${idx}" data-group="${esc(gkey)}" class="max-w-280" title="رئيسي">${instructorOptions(g.instructor_id || g.primary_instructor_id)}</select>
               </div>
               ${dcSel}
               <div class="mb-2">
                 <label class="form-label small mb-0">المساعدون</label>
-                <select class="form-select form-select-sm tg-assistants" data-off="${idx}" data-group="${esc(gkey)}" multiple size="2" style="max-width:280px">${assistantOptions(asstIds)}</select>
+                <select class="form-select form-select-sm tg-assistants" data-off="${idx}" data-group="${esc(gkey)}" multiple size="2" class="max-w-280">${assistantOptions(asstIds)}</select>
               </div>
               <div>${slots.map(s => slotCheckbox(idx, s, gkey, linked.has(s.section_id))).join('')}</div>
               ${rosterPanelHtml(idx, g.id, g.group_code_label || gkey)}
@@ -764,18 +770,18 @@
       const dcBlock = showColumnPicker()
         ? `<div class="mb-2">
             <label class="form-label small mb-0">${esc(columnPickerLabel())}</label>
-            <select class="form-select form-select-sm split-display-col" style="max-width:280px">${columnOptionsHtml(preset?.display_column)}</select>
+            <select class="form-select form-select-sm split-display-col max-w-280">${columnOptionsHtml(preset?.display_column)}</select>
           </div>`
         : '';
       row.innerHTML = `
         <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
-          <input class="form-control form-control-sm split-code" style="max-width:80px" placeholder="A" value="${esc(gcode)}">
-          <select class="form-select form-select-sm split-inst" style="max-width:280px" title="رئيسي">${instructorOptions(iid)}</select>
+          <input class="form-control form-control-sm split-code so-max-80" placeholder="A" value="${esc(gcode)}">
+          <select class="form-select form-select-sm split-inst max-w-280" title="رئيسي">${instructorOptions(iid)}</select>
         </div>
         ${dcBlock}
         <div class="mb-2">
           <label class="form-label small mb-0">المساعدون</label>
-          <select class="form-select form-select-sm split-assistants" multiple size="2" style="max-width:280px">${assistantOptions(preset?.assistant_instructor_ids || [])}</select>
+          <select class="form-select form-select-sm split-assistants" multiple size="2" class="max-w-280">${assistantOptions(preset?.assistant_instructor_ids || [])}</select>
         </div>
         <div class="split-slots">${(off.slots || []).map(s => slotCheckbox(idx, s, 'split_' + (gcode || 'X'), linked.has(s.section_id))).join('')}</div>
         ${rosterPanelHtml(idx, preset?.id, gcode || preset?.group_code_label || '')}`;

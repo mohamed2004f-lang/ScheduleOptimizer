@@ -113,7 +113,8 @@
     const pct = summary.documented_progress_percent ?? 0;
     const bar = document.querySelector('#summaryProgressBar');
     const pctEl = document.querySelector('#summaryProgressPct');
-    if (bar) bar.style.width = pct + '%';
+    if (bar && typeof window.soSetPctWidth === 'function') window.soSetPctWidth(bar, pct);
+    else if (bar) bar.setAttribute('data-so-pct', String(pct));
     if (pctEl) pctEl.textContent = pct + '%';
     const map = {
       indicators_total: summary.indicators_total,

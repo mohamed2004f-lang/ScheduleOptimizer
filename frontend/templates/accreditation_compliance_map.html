@@ -68,7 +68,7 @@
     <div class="card mb-3 border-0 bg-light">
       <div class="card-body py-2">
         <label class="form-label small mb-1" for="programScopeSelect"><strong>البرنامج الأكاديمي</strong></label>
-        <select class="form-select form-select-sm" id="programScopeSelect" style="max-width:28rem">
+        <select class="form-select form-select-sm so-max-28rem" id="programScopeSelect">
           {% for p in programs_available %}
           <option value="{{ p.program_id }}"
             data-department-id="{{ p.department_id }}"
@@ -107,8 +107,8 @@
           <span class="text-muted small">تقدم التوثيق (مؤشرات تم تقييمها)</span>
           <strong id="summaryProgressPct">{{ map_data.summary.documented_progress_percent }}%</strong>
         </div>
-        <div class="progress" style="height:1.25rem;">
-          <div class="progress-bar" id="summaryProgressBar" style="width:{{ map_data.summary.documented_progress_percent }}%;"></div>
+        <div class="progress so-h-1_25rem">
+          <div class="progress-bar so-pct-fill" id="summaryProgressBar" data-so-pct="{{ map_data.summary.documented_progress_percent }}"></div>
         </div>
         <div class="d-flex flex-wrap gap-2 mt-2 small">
           <span class="badge bg-secondary">إجمالي <span data-summary="indicators_total">{{ map_data.summary.indicators_total }}</span></span>
@@ -525,7 +525,7 @@
               </div>
               <div class="tab-pane fade" id="catalogRulesPane">
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-                  <input type="search" class="form-control form-control-sm" id="catalogRulesSearch" placeholder="بحث مؤشر أو دليل…" style="max-width:16rem;">
+                  <input type="search" class="form-control form-control-sm so-max-16rem" id="catalogRulesSearch" placeholder="بحث مؤشر أو دليل…">
                   <button type="button" class="btn btn-outline-primary btn-sm" id="btnAddEvidenceRule">قاعدة جديدة</button>
                 </div>
                 <div id="catalogRulesHost" class="text-muted">افتح التبويب لتحميل القواعد.</div>
@@ -547,7 +547,7 @@
               <button type="button" class="btn btn-outline-primary btn-sm" id="btnEnsureCatalog">إعادة بذر الكتالوج الافتراضي</button>
             </div>
             <div class="d-flex flex-wrap gap-2 align-items-center">
-              <input type="file" class="form-control form-control-sm" id="importCatalogFile" accept=".xlsx,.xls" style="max-width:280px;">
+              <input type="file" class="form-control form-control-sm max-w-280" id="importCatalogFile" accept=".xlsx,.xls">
               <label class="form-check-label"><input type="checkbox" class="form-check-input" id="importDeactivatePrev"> إيقاف إصدارات سابقة</label>
               <button type="button" class="btn btn-dark btn-sm" id="btnImportCatalog">رفع واستيراد Excel</button>
             </div>

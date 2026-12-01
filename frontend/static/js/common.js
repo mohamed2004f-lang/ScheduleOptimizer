@@ -3,6 +3,103 @@
  */
 
 // ============================================
+// CSP STYLE_STRICT helpers (بدون element.style)
+// ============================================
+(function initSoCspStyleHelpers() {
+    let sheet = null;
+    let seq = 0;
+    const ruleIndexByKey = new Map();
+
+    function ensureSheet() {
+        if (sheet && sheet.ownerNode && sheet.ownerNode.isConnected) return sheet;
+        const el = document.createElement('style');
+        el.setAttribute('data-so-csp-style', '1');
+        const meta = document.querySelector('meta[name="csp-nonce"]');
+        const nonce = meta && meta.getAttribute('content');
+        if (nonce) el.setAttribute('nonce', nonce);
+        document.head.appendChild(el);
+        sheet = el.sheet;
+        return sheet;
+    }
+
+    function ensureCid(el) {
+        if (el.id) return '#' + CSS.escape(el.id);
+        if (!el.dataset.soCid) el.dataset.soCid = 'soC' + (++seq);
+        return '[data-so-cid="' + el.dataset.soCid + '"]';
+    }
+
+    function setDecl(el, prop, value) {
+        if (!el) return;
+        const sel = ensureCid(el);
+        const key = sel + '|' + prop;
+        const sh = ensureSheet();
+        if (!sh) return;
+        try {
+            if (ruleIndexByKey.has(key)) {
+                const idx = ruleIndexByKey.get(key);
+                try { sh.deleteRule(idx); } catch (_e) { /* ignore */ }
+                ruleIndexByKey.delete(key);
+                // indices shift — rebuild map simply by re-insert at 0 only
+            }
+            const rule = sel + '{' + prop + ':' + value + '}';
+            sh.insertRule(rule, 0);
+            ruleIndexByKey.set(key, 0);
+        } catch (_e) { /* ignore CSP/sheet errors */ }
+    }
+
+    function setPctWidth(el, pct) {
+        const p = Math.max(0, Math.min(100, Number(pct) || 0));
+        if (el) el.setAttribute('data-so-pct', String(p));
+        setDecl(el, 'width', p + '%');
+    }
+
+    function applyDataPct(root) {
+        const scope = root || document;
+        scope.querySelectorAll('[data-so-pct]').forEach(function (el) {
+            setPctWidth(el, el.getAttribute('data-so-pct'));
+        });
+        scope.querySelectorAll('[data-so-bg]').forEach(function (el) {
+            setDecl(el, 'background', el.getAttribute('data-so-bg') || '');
+        });
+        scope.querySelectorAll('[data-so-border-inline]').forEach(function (el) {
+            setDecl(el, 'border-inline-end-color', el.getAttribute('data-so-border-inline') || '');
+        });
+    }
+
+    window.soCspSetDecl = setDecl;
+    window.soSetPctWidth = setPctWidth;
+    window.soApplyDataPct = applyDataPct;
+
+    let moTimer = null;
+    function scheduleApply() {
+        if (moTimer) return;
+        moTimer = setTimeout(function () {
+            moTimer = null;
+            applyDataPct(document);
+        }, 50);
+    }
+
+    function boot() {
+        applyDataPct(document);
+        try {
+            const mo = new MutationObserver(scheduleApply);
+            mo.observe(document.documentElement, {
+                childList: true,
+                subtree: true,
+                attributes: true,
+                attributeFilter: ['data-so-pct', 'data-so-bg', 'data-so-border-inline'],
+            });
+        } catch (_e) { /* ignore */ }
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', boot);
+    } else {
+        boot();
+    }
+})();
+
+// ============================================
 // CSRF: attach token to unsafe fetch requests
 // ============================================
 (function initCsrfFetchPatch(){
@@ -404,7 +501,7 @@ function filterTable(tableId, searchInputId) {
     
     rows.forEach(row => {
         const text = row.textContent.toLowerCase();
-        row.style.display = text.includes(filter) ? '' : 'none';
+        row.classList.toggle('d-none', !text.includes(filter));
     });
 }
 
@@ -450,7 +547,7 @@ function initInteractiveTable(tableId, options = {}) {
             const q = (searchInput && searchInput.value || '').trim().toLowerCase();
             table.querySelectorAll('tbody tr').forEach(row => {
                 const text = (row.textContent || '').toLowerCase();
-                row.style.display = !q || text.includes(q) ? '' : 'none';
+                row.classList.toggle('d-none', !!(q && !text.includes(q)));
             });
         };
         if (searchInput && !searchInput.dataset.bound) {
@@ -465,7 +562,7 @@ function initInteractiveTable(tableId, options = {}) {
         th.addEventListener('click', () => {
             const tbody = table.querySelector('tbody');
             if (!tbody) return;
-            const rows = Array.from(tbody.querySelectorAll('tr')).filter(r => r.style.display !== 'none');
+            const rows = Array.from(tbody.querySelectorAll('tr')).filter(r => !r.classList.contains('d-none'));
             const asc = th.dataset.sortDir !== 'asc';
             const numeric = th.dataset.sortNumeric === '1';
             rows.sort((a, b) => {
@@ -499,7 +596,7 @@ function initListSearch(containerId, options = {}) {
         input.id = inputId;
         input.className = 'form-control form-control-sm mb-2';
         input.placeholder = options.placeholder || 'بحث…';
-        input.style.maxWidth = options.maxWidth || '320px';
+        input.classList.add('max-w-320');
         container.parentNode.insertBefore(input, container);
     }
     if (input.dataset.bound) return;
@@ -508,7 +605,7 @@ function initListSearch(containerId, options = {}) {
         const q = input.value.trim().toLowerCase();
         container.querySelectorAll(itemSelector).forEach(item => {
             const text = (item.textContent || '').toLowerCase();
-            item.style.display = !q || text.includes(q) ? '' : 'none';
+            item.classList.toggle('d-none', !!(q && !text.includes(q)));
         });
     }, 200));
 }
@@ -612,19 +709,63 @@ function canonicalScheduleDayForGrid(dayStr) {
     return raw;
 }
 
-function escapeHtmlSchedule(s) {
+function escapeHtml(s) {
     return String(s ?? '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function escapeAttr(s) {
+    return String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+        .replace(/</g, '&lt;');
+}
+
+/** توافق مع جداول النشر — نفس منطق escapeHtml/escapeAttr */
+function escapeHtmlSchedule(s) {
+    return escapeHtml(s);
 }
 
 function escapeAttrSchedule(s) {
-    return String(s ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/"/g, '&quot;');
+    return escapeAttr(s);
 }
+
+/**
+ * عرض تنبيه Bootstrap بشكل آمن (يهرب النص ثم يسمح بـ <br> بعد الهروب فقط).
+ * @param {HTMLElement|string|null} elOrId
+ * @param {string} kind success|danger|warning|info|…
+ * @param {string} text
+ * @param {{ allowBreaks?: boolean, extraClass?: string }} [opts]
+ */
+function setSafeAlert(elOrId, kind, text, opts) {
+    const el = typeof elOrId === 'string' ? document.getElementById(elOrId) : elOrId;
+    if (!el) return;
+    const raw = text == null ? '' : String(text);
+    if (!raw) {
+        el.innerHTML = '';
+        return;
+    }
+    const safeKind = String(kind || 'info').replace(/[^a-z0-9_-]/gi, '') || 'info';
+    const allowBreaks = !!(opts && opts.allowBreaks);
+    const extraClass = (opts && opts.extraClass) ? String(opts.extraClass) : '';
+    let body = escapeHtml(raw);
+    if (allowBreaks) body = body.replace(/\n/g, '<br>');
+    const cls = ('alert alert-' + safeKind + ' p-2 mb-0 ' + extraClass).trim();
+    el.innerHTML = '<div class="' + cls + '">' + body + '</div>';
+}
+
+try {
+    window.escapeHtml = escapeHtml;
+    window.escapeAttr = escapeAttr;
+    window.escapeHtmlSchedule = escapeHtmlSchedule;
+    window.escapeAttrSchedule = escapeAttrSchedule;
+    window.setSafeAlert = setSafeAlert;
+} catch (_e) { /* ignore */ }
 
 /**
  * @param {{ course_name?: string, room?: string, instructor?: string }} row

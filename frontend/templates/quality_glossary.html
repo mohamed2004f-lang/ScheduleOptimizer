@@ -27,7 +27,7 @@
 </head>
 <body>
   {% include "base_nav.html" %}
-  <main class="container-fluid mt-4 px-3" style="max-width:1100px;">
+  <main class="container-fluid mt-4 px-3 so-max-1100">
     {% set qa_crumb_title = 'دليل المصطلحات' %}
     {% include 'partials/quality_breadcrumb.html' %}
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
@@ -87,8 +87,8 @@
         html += '<h5 class="text-primary border-bottom pb-2 mb-3">' + esc(group.category_ar) + '</h5>';
         html += '<div class="table-responsive"><table class="table table-sm table-bordered table-hover glossary-table mb-0 align-middle">';
         html += '<thead class="table-light"><tr>';
-        html += '<th style="width:11rem">الرمز / الاختصار</th>';
-        html += '<th style="width:16rem">المصطلح</th><th>التعريف</th></tr></thead><tbody>';
+        html += '<th class="so-w-11rem">الرمز / الاختصار</th>';
+        html += '<th class="so-w-16rem">المصطلح</th><th>التعريف</th></tr></thead><tbody>';
         (group.terms || []).forEach(function(term) {
           var sym = term.symbol || '';
           var search = (sym + ' ' + (term.title_ar || '') + ' ' + (term.definition_ar || '')).toLowerCase();

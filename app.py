@@ -690,11 +690,22 @@ def login_page():
         "ACCOUNT_DISABLED": "تم تعطيل هذا الحساب",
         "ACCOUNT_LOCKED": "تم تجاوز عدد المحاولات. حاول لاحقاً.",
         "PASSWORD_EXPIRED": "انتهت صلاحية كلمة المرور. يرجى تعيين كلمة جديدة.",
-        "MFA_REQUIRED": "أدخل رمز التحقق من تطبيق المصادقة",
-        "MFA_SETUP_REQUIRED": "يجب تفعيل التحقق بخطوتين لهذا الحساب",
+        "MFA_REQUIRED": "أدخل رمز التحقق الحالي من تطبيق المصادقة (Authenticator).",
+        "MFA_SETUP_REQUIRED": (
+            "يلزم تفعيل المصادقة الثنائية لهذا الحساب قبل الدخول. "
+            "ثبّت تطبيقاً مثل Google Authenticator ثم أكمل الإعداد من الرابط المعروض."
+        ),
         "SESSION_NOT_SAVED": (
             "تم التحقق من البيانات لكن الجلسة لم تُحفظ في المتصفّح. "
             "امسح cookies للموقع وجرّب من نافذة خاصة عبر https://"
+        ),
+        "RATE_LIMIT": (
+            "تم تجاوز الحد المسموح من محاولات الدخول مؤقتاً. "
+            "انتظر دقيقة ثم أعد المحاولة."
+        ),
+        "SESSION_FINGERPRINT": (
+            "انتهت الجلسة لأسباب أمنية (تغيّر المتصفح). "
+            "سجّل الدخول مجدداً."
         ),
     }
     err = request.args.get("error")
@@ -739,6 +750,13 @@ def mfa_setup_page():
         return render_template("mfa_setup.html")
     if session.get(SESSION_KEY) and role_requires_mfa((session.get("user_role") or "").strip()):
         return render_template("mfa_setup.html")
+    try:
+        from backend.core.mfa import SESSION_MFA_SOFT_NAG
+
+        if session.get(SESSION_KEY) and session.get(SESSION_MFA_SOFT_NAG):
+            return render_template("mfa_setup.html")
+    except Exception:
+        pass
     if pending:
         return redirect("/mfa/verify")
     return redirect("/login")

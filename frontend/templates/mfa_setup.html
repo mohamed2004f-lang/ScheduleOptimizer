@@ -3,41 +3,64 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>تفعيل التحقق بخطوتين</title>
+  <title>تفعيل المصادقة الثنائية | كلية الهندسة</title>
   <link href="/static/vendor/bootstrap/bootstrap.rtl.min.css" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
   <meta name="csrf-token" content="{{ csrf_token() }}">
+  <meta name="csp-nonce" content="{{ csp_nonce }}">
 </head>
 <body class="auth-page">
-  <div class="auth-card">
-    <h1 class="auth-title">تفعيل التحقق بخطوتين</h1>
-    <p class="auth-subtitle">امسح الرمز بتطبيق المصادقة، أو انسخ المفتاح وأدخله يدوياً، ثم أكّد بالرمز.</p>
-    <div class="alert alert-warning p-2 small" role="alert">
-      احفظ المفتاح أو صوّر رمز QR قبل التأكيد. عند فقدان التطبيق اطلب من المسؤول الرئيسي
-      «إعادة تعيين MFA» من صفحة إدارة المستخدمين.
+  <div class="auth-card so-max-420">
+    <h1 class="auth-title">تفعيل المصادقة الثنائية</h1>
+    <p class="auth-subtitle mb-2">إجراء إلزامي لأعضاء هيئة التدريس والقيادات الأكاديمية</p>
+
+    <div class="alert alert-primary p-3 small text-start" role="status" dir="rtl">
+      <p class="fw-semibold mb-2">تعميم أمن الحسابات</p>
+      <p class="mb-2">
+        حفاظاً على سرية البيانات الأكاديمية وسلامة منظومة إدارة الجداول والتسجيل،
+        يُطلب من جميع القيادات وأعضاء هيئة التدريس تفعيل
+        <strong>المصادقة الثنائية (2FA)</strong> على حساباتهم قبل متابعة استخدام النظام.
+      </p>
+      <ol class="mb-2 pe-3">
+        <li>حمّل تطبيقاً موثوقاً للمصادقة على الجوال، مثل
+          <span dir="ltr">Google Authenticator</span> أو
+          <span dir="ltr">Microsoft Authenticator</span>.</li>
+        <li>امسح رمز QR أدناه (أو انسخ المفتاح يدوياً إلى التطبيق).</li>
+        <li>أدخل الرمز المكوّن من 6 أرقام الظاهر في التطبيق، ثم اضغط «تفعيل».</li>
+      </ol>
+      <p class="mb-0">
+        رابط الإعداد المباشر:
+        <a href="/mfa/setup" class="alert-link" dir="ltr">/mfa/setup</a>
+      </p>
     </div>
+
+    <div class="alert alert-warning p-2 small" role="alert">
+      احفظ المفتاح أو صوّر رمز QR قبل التأكيد. عند فقدان التطبيق أو الجهاز،
+      تواصل مع مسؤول النظام لإعادة تعيين المصادقة الثنائية من إدارة المستخدمين.
+    </div>
+
     <div id="msg" class="mb-3"></div>
     <div id="mfaQrWrap" class="mfa-qr-wrap" hidden>
       <div id="mfaQr" class="mfa-qr" aria-hidden="true"></div>
-      <p class="form-text text-center mb-0">Google Authenticator أو تطبيق مشابه</p>
+      <p class="form-text text-center mb-0">امسح الرمز بتطبيق Authenticator</p>
     </div>
     <div class="mb-3">
-      <label class="form-label" for="mfaSecret">المفتاح السرّي</label>
+      <label class="form-label" for="mfaSecret">المفتاح السرّي (إدخال يدوي)</label>
       <div class="mfa-secret-row">
-        <input id="mfaSecret" type="text" class="form-control" readonly autocomplete="off">
+        <input id="mfaSecret" type="text" class="form-control" readonly autocomplete="off" dir="ltr">
         <button id="btnCopySecret" type="button" class="btn btn-outline-secondary">نسخ</button>
       </div>
     </div>
     <div class="mb-3">
-      <label class="form-label" for="mfaCode">رمز التحقق</label>
-      <input id="mfaCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" class="form-control" placeholder="000000">
+      <label class="form-label" for="mfaCode">رمز التحقق من التطبيق</label>
+      <input id="mfaCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" class="form-control" placeholder="000000" dir="ltr">
     </div>
-    <button id="btnConfirm" type="button" class="btn btn-primary w-100">تفعيل</button>
+    <button id="btnConfirm" type="button" class="btn btn-primary w-100">تفعيل المصادقة الثنائية</button>
     <div class="mt-3 text-center">
-      <a href="/logout">إلغاء</a>
+      <a href="/logout">إلغاء والعودة لتسجيل الدخول</a>
     </div>
   </div>
-  <script src="/static/js/common.js"></script>
+  <script nonce="{{ csp_nonce }}" src="/static/js/common.js?v=20261201csp"></script>
   <script nonce="{{ csp_nonce }}">
     function setMsg(kind, text){
       document.getElementById('msg').innerHTML = text ? `<div class="alert alert-${kind} p-2 mb-0">${text}</div>` : '';
@@ -66,7 +89,7 @@
     async function confirmSetup(){
       const code = (document.getElementById('mfaCode').value || '').trim();
       if(code.length < 6){
-        setMsg('warning', 'أدخل رمز التحقق المكوّن من 6 أرقام.');
+        setMsg('warning', 'أدخل رمز التحقق المكوّن من 6 أرقام من تطبيق المصادقة.');
         return;
       }
       const r = await fetch('/auth/mfa/setup/confirm', {
@@ -93,6 +116,9 @@
         document.getElementById('mfaSecret').select();
         setMsg('info', 'انسخ المفتاح من الحقل يدوياً');
       }
+    });
+    document.getElementById('mfaCode').addEventListener('keydown', function(ev){
+      if(ev.key === 'Enter'){ confirmSetup(); }
     });
     startSetup();
   </script>

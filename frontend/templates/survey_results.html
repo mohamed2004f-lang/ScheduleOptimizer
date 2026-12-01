@@ -9,7 +9,7 @@
 </head>
 <body>
   {% include "base_nav.html" %}
-  <main class="container-fluid mt-4 px-3" style="max-width:1200px;">
+  <main class="container-fluid mt-4 px-3 so-max-1200">
     {% set qa_crumb_mid_href = '/academic_quality/surveys' %}
     {% set qa_crumb_mid_label = 'تعبئة الاستبيانات' %}
     {% set qa_crumb_title = 'النتائج المجمّعة' %}
@@ -55,7 +55,7 @@
           <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
             المزيد
           </button>
-          <ul class="dropdown-menu dropdown-menu-end" style="max-height:22rem;overflow:auto;">
+          <ul class="dropdown-menu dropdown-menu-end so-scroll-22rem">
             {% if can_manage_survey_invites %}
             <li><a class="dropdown-item" href="/academic_quality/surveys/invites"><i class="fa-solid fa-link me-1"></i> دعوات خارجية</a></li>
             {% endif %}
@@ -100,7 +100,7 @@
           <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
             المزيد
           </button>
-          <ul class="dropdown-menu dropdown-menu-end" style="max-height:22rem;overflow:auto;">
+          <ul class="dropdown-menu dropdown-menu-end so-scroll-22rem">
             <li><a class="dropdown-item" href="/academic_quality/surveys/export/package.pdf?semester={{ semester|urlencode }}"><i class="fa-solid fa-file-pdf me-1"></i> تقرير PDF موحّد</a></li>
             <li><a class="dropdown-item" href="/academic_quality/surveys/export/bundle.zip?semester={{ semester|urlencode }}"><i class="fa-solid fa-file-zipper me-1"></i> حزمة ZIP</a></li>
             <li><a class="dropdown-item" href="/academic_quality/surveys/export.xlsx?semester={{ semester|urlencode }}">ملخص سريع</a></li>
@@ -233,8 +233,8 @@
             {% if agg.aggregated %}<span class="badge bg-success">معروض</span>{% else %}<span class="badge bg-warning text-dark">مخفى (أقل من الحد)</span>{% endif %}
           </p>
           {% if agg.aggregated and agg.overall_score_percent is not none %}
-          <div class="progress mb-2" style="height:22px;">
-            <div class="progress-bar" style="width:{{ agg.overall_score_percent }}%">{{ agg.overall_score_percent }}%</div>
+          <div class="progress mb-2 so-h-22">
+            <div class="progress-bar so-pct-fill" data-so-pct="{{ agg.overall_score_percent }}">{{ agg.overall_score_percent }}%</div>
           </div>
           <ul class="small mb-2">
             {% for q in agg.questions %}
@@ -345,7 +345,7 @@
       لا توجد لقطة مُغلقة لهذا الفصل بعد. يمكنك عرض النتائج الحية وطباعتها من الأزرار أعلاه.
       لحفظ أرشيف مقفول لاحقاً استخدم «خيارات متقدمة» أو لوحة إغلاق الفصل.
       <details class="mt-2">
-        <summary class="text-muted" style="cursor:pointer">خيارات متقدمة — حفظ لقطة هذا الفصل</summary>
+        <summary class="text-muted so-cursor-pointer">خيارات متقدمة — حفظ لقطة هذا الفصل</summary>
         <div class="d-flex gap-2 flex-wrap mt-2">
           <button type="button" class="btn btn-outline-warning btn-sm" id="btnCloseSemester"
                   data-semester="{{ semester }}">
@@ -370,7 +370,7 @@
         </a>
       </div>
       <details class="mt-2 small">
-        <summary class="text-muted" style="cursor:pointer">خيارات متقدمة — إغلاق لقطة الاستبيانات فقط من هنا</summary>
+        <summary class="text-muted so-cursor-pointer">خيارات متقدمة — إغلاق لقطة الاستبيانات فقط من هنا</summary>
         <div class="d-flex gap-2 flex-wrap mt-2">
           <button type="button" class="btn btn-outline-warning btn-sm" id="btnCloseSemester"
                   data-semester="{{ semester }}">
@@ -717,9 +717,9 @@
                 <span class="text-success">مكتمل</span>
                 {% endif %}
               </div>
-              <div class="progress" style="height:8px;">
-                <div class="progress-bar {% if agg.aggregated %}bg-success{% else %}bg-secondary{% endif %}"
-                     style="width:{{ agg.progress_pct }}%;" role="progressbar"
+              <div class="progress so-h-8">
+                <div class="progress-bar {% if agg.aggregated %}bg-success{% else %}bg-secondary{% endif %} so-pct-fill"
+                     data-so-pct="{{ agg.progress_pct }}" role="progressbar"
                      aria-valuenow="{{ agg.progress_pct }}" aria-valuemin="0" aria-valuemax="100"></div>
               </div>
             </div>

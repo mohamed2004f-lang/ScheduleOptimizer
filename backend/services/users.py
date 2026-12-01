@@ -10,6 +10,7 @@ from typing import Optional
 from flask import Blueprint, request, jsonify, session
 
 from backend.core.auth import role_required, hash_password
+from backend.core.security import rate_limit, rate_limit_prod_enabled
 from backend.database.database import is_postgresql
 from backend.repositories import instructors_repo, students_repo, users_repo
 from backend.core.department_scope_policy import (
@@ -25,6 +26,7 @@ from .mailer import send_email
 
 users_bp = Blueprint("users", __name__)
 logger = logging.getLogger(__name__)
+_RL_PROD = rate_limit_prod_enabled()
 
 # أحرف عرض غير مرئية شائعة تُفسّر أسماء مستخدمين «فارغة» أو غير متطابقة في الواجهة
 _ZERO_WIDTH = re.compile(r"[\u200b\u200c\u200d\u200e\u200f\ufeff\u202a-\u202e]+")
@@ -223,6 +225,7 @@ def suggest_linked():
 
 
 @users_bp.route("/invite", methods=["POST"])
+@rate_limit(max_requests=20, window_seconds=60, enabled=_RL_PROD, per_user=True)
 @role_required("admin_main", "system_admin", "college_dean")
 def invite_user():
     """
@@ -411,6 +414,7 @@ def invite_user():
 
 
 @users_bp.route("/invite/resend", methods=["POST"])
+@rate_limit(max_requests=20, window_seconds=60, enabled=_RL_PROD, per_user=True)
 @role_required("admin_main", "system_admin", "college_dean")
 def resend_invite():
     """
@@ -554,6 +558,7 @@ def invite_status():
 
 
 @users_bp.route("/invite/revoke", methods=["POST"])
+@rate_limit(max_requests=20, window_seconds=60, enabled=_RL_PROD, per_user=True)
 @role_required("admin_main", "system_admin", "college_dean")
 def invite_revoke():
     """
@@ -587,6 +592,7 @@ def invite_revoke():
 
 
 @users_bp.route("/invite/cleanup", methods=["POST"])
+@rate_limit(max_requests=10, window_seconds=60, enabled=_RL_PROD, per_user=True)
 @role_required("admin_main", "system_admin", "college_dean")
 def invite_cleanup():
     """
@@ -950,6 +956,7 @@ def users_validation_report():
 
 
 @users_bp.route("/add", methods=["POST"])
+@rate_limit(max_requests=20, window_seconds=60, enabled=_RL_PROD, per_user=True)
 @role_required("system_admin", "college_dean", "admin_main", "head_of_department")
 def add_user():
     """
@@ -1333,6 +1340,7 @@ def add_user():
 
 
 @users_bp.route("/delete", methods=["POST"])
+@rate_limit(max_requests=10, window_seconds=60, enabled=_RL_PROD, per_user=True)
 @role_required("system_admin", "college_dean", "admin_main")
 def delete_user():
     """
@@ -1427,6 +1435,7 @@ def toggle_active():
 
 
 @users_bp.route("/reset_mfa", methods=["POST"])
+@rate_limit(max_requests=10, window_seconds=60, enabled=_RL_PROD, per_user=True)
 @role_required("admin_main", "system_admin")
 def reset_mfa():
     """إعادة تعيين التحقق بخطوتين لحساب قيادي بعد فقدان Authenticator."""

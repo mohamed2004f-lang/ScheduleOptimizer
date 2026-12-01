@@ -5940,7 +5940,14 @@ def _instructor_display_name_for_session() -> tuple[str | None, int | None]:
 
 def _is_privileged_assignment_viewer() -> bool:
     role = (session.get("user_role") or "").strip()
-    return role in ("admin", "admin_main", "head_of_department")
+    return role in (
+        "admin",
+        "admin_main",
+        "system_admin",
+        "college_dean",
+        "academic_vice_dean",
+        "head_of_department",
+    )
 
 
 def _is_instructor_effective_session() -> bool:
@@ -6743,7 +6750,15 @@ def create_faculty_assignment():
 @login_required
 def list_faculty_assignment_logs():
     role = (session.get("user_role") or "").strip()
-    if role not in ("admin", "admin_main", "head_of_department", "instructor"):
+    if role not in (
+        "admin",
+        "admin_main",
+        "system_admin",
+        "college_dean",
+        "academic_vice_dean",
+        "head_of_department",
+        "instructor",
+    ):
         return jsonify({"status": "error", "message": "غير مصرح"}), 403
     assignment_id = request.args.get("assignment_id", type=int)
     if not assignment_id:
@@ -6795,7 +6810,15 @@ def list_faculty_assignment_logs():
 @login_required
 def create_faculty_assignment_log():
     role = (session.get("user_role") or "").strip()
-    if role not in ("admin", "admin_main", "head_of_department", "instructor"):
+    if role not in (
+        "admin",
+        "admin_main",
+        "system_admin",
+        "college_dean",
+        "academic_vice_dean",
+        "head_of_department",
+        "instructor",
+    ):
         return jsonify({"status": "error", "message": "غير مصرح"}), 403
     data = request.get_json(force=True) or {}
     assignment_id = data.get("assignment_id")
@@ -7658,7 +7681,15 @@ def _section_scorecard(conn, section_id: int, instructor_id: int, course_name: s
 @login_required
 def faculty_scorecards():
     role = (session.get("user_role") or "").strip()
-    if role not in ("admin", "admin_main", "head_of_department", "instructor"):
+    if role not in (
+        "admin",
+        "admin_main",
+        "system_admin",
+        "college_dean",
+        "academic_vice_dean",
+        "head_of_department",
+        "instructor",
+    ):
         return jsonify({"status": "error", "message": "غير مصرح"}), 403
 
     requested_instructor_id = request.args.get("instructor_id", type=int)

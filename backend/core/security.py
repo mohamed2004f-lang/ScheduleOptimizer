@@ -187,32 +187,78 @@ class RateLimiter:
 rate_limiter = RateLimiter()
 
 
+def rate_limit_prod_enabled() -> bool:
+    """حدود المعدّل في الإنتاج فقط (pytest/development بدون قيد)."""
+    return (os.environ.get("FLASK_ENV") or "").strip().lower() == "production"
+
+
+def client_ip() -> str:
+    """عنوان العميل خلف Cloudflare Tunnel / ProxyFix."""
+    cf = (request.headers.get("CF-Connecting-IP") or "").strip()
+    if cf:
+        return cf
+    xff = (request.headers.get("X-Forwarded-For") or "").strip()
+    if xff:
+        first = xff.split(",")[0].strip()
+        if first:
+            return first
+    return (request.remote_addr or "unknown").strip() or "unknown"
+
+
 def rate_limit(
     max_requests: int = 100,
     window_seconds: int = 60,
     *,
     enabled: bool = True,
+    per_user: bool = False,
 ):
-    """ديكوراتور لتحديد معدل الطلبات (حسب عنوان IP). عند ``enabled=False`` يُعاد المسار دون قيد."""
+    """ديكوراتور لتحديد معدل الطلبات (IP، واختياريًا مستخدم الجلسة). عند ``enabled=False`` يُعاد المسار دون قيد."""
     def decorator(f):
         if not enabled:
             return f
 
         @wraps(f)
         def decorated_function(*args, **kwargs):
-            from flask import current_app
+            from flask import current_app, session
             if current_app.config.get("TESTING"):
                 return f(*args, **kwargs)
-            # استخدام IP كمفتاح
-            key = request.remote_addr or 'unknown'
+            key = client_ip()
+            if per_user:
+                try:
+                    from backend.core.auth_constants import SESSION_KEY, SESSION_USER
+                    if session.get(SESSION_KEY):
+                        user = (session.get(SESSION_USER) or "").strip().lower()
+                        if user:
+                            key = f"{key}:user:{user}"
+                except Exception:
+                    pass
 
             if not rate_limiter.is_allowed(key, max_requests, window_seconds):
-                logger.warning(f"Rate limit exceeded for {key}")
-                return jsonify({
-                    'status': 'error',
-                    'message': 'تم تجاوز الحد المسموح من الطلبات. يرجى المحاولة لاحقاً.',
-                    'code': 'RATE_LIMIT_EXCEEDED'
-                }), 429
+                logger.warning("Rate limit exceeded for %s", key)
+                msg = 'تم تجاوز الحد المسموح من الطلبات. يرجى المحاولة لاحقاً.'
+                accept = (request.headers.get("Accept") or "").lower()
+                wants_json = (
+                    request.is_json
+                    or "application/json" in ((request.content_type or "").lower())
+                    or (
+                        "application/json" in accept
+                        and "text/html" not in accept
+                    )
+                    or (request.headers.get("X-Requested-With") or "").lower()
+                    == "xmlhttprequest"
+                )
+                if wants_json:
+                    return jsonify({
+                        'status': 'error',
+                        'message': msg,
+                        'code': 'RATE_LIMIT_EXCEEDED'
+                    }), 429
+                # نموذج HTML (مثل /auth/login من صفحة الدخول) — لا تُعرض JSON خام
+                from flask import redirect
+                nxt = "/login?error=RATE_LIMIT"
+                if request.path and not request.path.startswith("/auth/login"):
+                    nxt = request.referrer or nxt
+                return redirect(nxt)
 
             return f(*args, **kwargs)
         return decorated_function
@@ -224,6 +270,7 @@ def rate_limit(
 # ============================================
 
 _SCRIPT_OPEN_RE = re.compile(r"<script(\s[^>]*)?>", re.IGNORECASE)
+_STYLE_OPEN_RE = re.compile(r"<style(\s[^>]*)?>", re.IGNORECASE)
 
 
 def csp_enabled() -> bool:
@@ -235,6 +282,12 @@ def csp_enabled() -> bool:
 
 def csp_legacy() -> bool:
     v = (os.environ.get("ENABLE_CSP_LEGACY") or "").strip().lower()
+    return v in ("1", "true", "yes", "on")
+
+
+def csp_style_strict() -> bool:
+    """عند التفعيل: منع style= attributes (يتطلب صفراً من الأنماط المضمّنة في السمات)."""
+    v = (os.environ.get("ENABLE_CSP_STYLE_STRICT") or "").strip().lower()
     return v in ("1", "true", "yes", "on")
 
 
@@ -252,6 +305,20 @@ def inject_script_nonces(html: str, nonce: str) -> str:
     return _SCRIPT_OPEN_RE.sub(_repl, html)
 
 
+def inject_style_nonces(html: str, nonce: str) -> str:
+    """أضف nonce لكل وسم <style> يفتقده — مع style-src nonce."""
+    if not html or not nonce:
+        return html
+
+    def _repl(match: re.Match) -> str:
+        attrs = match.group(1) or ""
+        if re.search(r"\bnonce\s*=", attrs, re.I):
+            return match.group(0)
+        return f'<style nonce="{nonce}"{attrs}>'
+
+    return _STYLE_OPEN_RE.sub(_repl, html)
+
+
 def _maybe_inject_html_nonces(response, nonce: str) -> None:
     if getattr(response, "direct_passthrough", False):
         return
@@ -261,6 +328,7 @@ def _maybe_inject_html_nonces(response, nonce: str) -> None:
     try:
         data = response.get_data(as_text=True)
         updated = inject_script_nonces(data, nonce)
+        updated = inject_style_nonces(updated, nonce)
         if updated != data:
             response.set_data(updated)
     except Exception:
@@ -270,27 +338,37 @@ def _maybe_inject_html_nonces(response, nonce: str) -> None:
 def _csp_header_value(nonce: Optional[str] = None) -> Optional[str]:
     """
     سياسة CSP في الإنتاج. تعطيل: ENABLE_CSP=0
-    الافتراضي: nonce بدون unsafe-inline/unsafe-eval في script-src.
-    style-src يبقى مع unsafe-inline حتى يُجرَد CSS المضمّن في القوالب.
+    script-src: nonce بدون unsafe-inline/unsafe-eval.
+    style: عناصر <style> عبر nonce؛ السمات style= عبر style-src-attr (ما لم ENABLE_CSP_STYLE_STRICT=1).
     ENABLE_CSP_LEGACY=1 يعيد السياسة القديمة إن تعطّلت صفحة.
     """
     if not csp_enabled():
         return None
+    style_hosts = "https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.googleapis.com"
     if csp_legacy() or not nonce:
         script = (
             "script-src 'self' 'unsafe-inline' 'unsafe-eval' "
             "https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://static.cloudflareinsights.com; "
         )
+        style = f"style-src 'self' 'unsafe-inline' {style_hosts}; "
     else:
         script = (
             f"script-src 'self' 'nonce-{nonce}' "
             "https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://static.cloudflareinsights.com; "
         )
+        # style-src مع unsafe-inline = توافق متصفحات قديمة.
+        # style-src-elem + nonce = تشديد عناصر <style> في المتصفحات الحديثة (CSP3).
+        style = f"style-src 'self' 'unsafe-inline' {style_hosts}; "
+        style += f"style-src-elem 'self' 'nonce-{nonce}' {style_hosts}; "
+        if csp_style_strict():
+            style += "style-src-attr 'none'; "
+        else:
+            style += "style-src-attr 'unsafe-inline'; "
     return (
         "default-src 'self'; "
         + script
-        + "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.googleapis.com; "  # Bootstrap + أنماط القوالب؛ يُضيَّق بعد جرد القوالب
-        "font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com data:; "
+        + style
+        + "font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com data:; "
         "img-src 'self' data: blob:; "
         "connect-src 'self' https://cloudflareinsights.com; "
         "frame-ancestors 'self'; "

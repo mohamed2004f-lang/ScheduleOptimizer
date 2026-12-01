@@ -15,6 +15,36 @@ def test_secret_box_roundtrip_and_legacy_plaintext():
     assert decrypt_secret("JBSWY3DPEHPK3PXP") == "JBSWY3DPEHPK3PXP"
 
 
+def test_user_mfa_state_migrates_plaintext_on_read_preserves_enabled(db_conn):
+    """ترحيل قراءة: plaintext → enc.v2 دون فرض totp_enabled."""
+    from backend.core.mfa import user_mfa_state
+
+    plain = "JBSWY3DPEHPK3PXP"
+    db_conn.execute(
+        """
+        INSERT INTO users (username, password_hash, role, is_active, totp_secret, totp_enabled)
+        VALUES (?, ?, ?, 1, ?, 0)
+        """,
+        ("mfa-plain-migrate", hash_password("MigrateP@ss1!"), "instructor", plain),
+    )
+    db_conn.commit()
+
+    enabled, secret = user_mfa_state("mfa-plain-migrate")
+    assert enabled is False
+    assert secret == plain
+
+    row = db_conn.execute(
+        "SELECT totp_secret, COALESCE(totp_enabled, 0) FROM users WHERE username = ?",
+        ("mfa-plain-migrate",),
+    ).fetchone()
+    stored = row[0] if not hasattr(row, "keys") else row["totp_secret"]
+    flag = int((row[1] if not hasattr(row, "keys") else row[1]) or 0)
+    assert str(stored).startswith("enc.v2.")
+    assert plain not in str(stored)
+    assert decrypt_secret(stored) == plain
+    assert flag == 0
+
+
 def test_secret_box_decrypts_legacy_v1():
     """ترحيل توافقي من XOR+HMAC (enc.v1) إلى Fernet (enc.v2)."""
     import base64

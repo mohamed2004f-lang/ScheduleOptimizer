@@ -80,7 +80,13 @@
   <script>
     async function fetchJSON(url, opts){ const r = await fetch(url, opts); const j = await r.json().catch(()=>null); return {ok:r.ok,status:r.status,json:j}; }
     function esc(s){ return (s==null?'':String(s)).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'); }
-    function setMsg(html, kind='info'){ document.getElementById('msg').innerHTML = html ? `<div class="alert alert-${kind} p-2 mb-0">${html}</div>` : ''; }
+    function setMsg(text, kind='info'){
+      const el = document.getElementById('msg');
+      if (!el) return;
+      if (typeof setSafeAlert === 'function') { setSafeAlert(el, kind, text || ''); return; }
+      if (!text) { el.innerHTML = ''; return; }
+      el.innerHTML = `<div class="alert alert-${kind} p-2 mb-0">${esc(text)}</div>`;
+    }
     function issueLabel(t){
       if(t==='missing_code') return 'رمز مفقود';
       if(t==='invalid_code') return 'رمز غير موجود';

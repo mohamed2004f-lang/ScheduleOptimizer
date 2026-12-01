@@ -14,7 +14,7 @@
   </style>
 </head>
 <body class="bg-light">
-  <main class="container py-4" style="max-width:820px;">
+  <main class="container py-4 so-max-820">
     <div class="card shadow-sm mb-3">
       <div class="card-header bg-primary text-white">
         <h5 class="mb-0">{{ template.title_ar }}</h5>
@@ -61,7 +61,7 @@
               <option value="no">لا</option>
             </select>
           </div>
-          <div class="mb-0" id="employerHireDeptsWrap" style="display:none;">
+          <div class="mb-0 d-none" id="employerHireDeptsWrap">
             <label class="form-label">{{ employer_hire_departments_label }} <span class="text-danger">*</span></label>
             <div class="form-text">{{ employer_hire_departments_hint }}</div>
             <div class="row g-2 mt-2" id="employerHireDeptsList">
@@ -75,7 +75,7 @@
               </div>
               {% endfor %}
             </div>
-            <div class="mb-0 mt-3" id="employerHireNeedsWrap" style="display:none;">
+            <div class="mb-0 mt-3 d-none" id="employerHireNeedsWrap">
               <div class="form-text mb-2">{{ employer_hire_needs_field_hint }}</div>
               <div id="employerHireNeedsFields"></div>
             </div>
@@ -107,7 +107,7 @@
               <input type="hidden" name="track_label" id="track_label" value="">
               <div class="form-text">{{ alumni_track_field_hint }}</div>
             </div>
-            <div class="col-12" id="alumniCustomTrackWrap" style="display:none;">
+            <div class="col-12 d-none" id="alumniCustomTrackWrap">
               <label class="form-label">{{ alumni_track_custom_field_label }} <span class="text-danger">*</span></label>
               <input type="text" class="form-control" name="track_custom_label" id="track_custom_label" maxlength="120"
                      placeholder="مثال: طاقة (برنامج قديم)، تصنيع —">
@@ -127,11 +127,11 @@
                 {% endfor %}
               </select>
             </div>
-            <div class="col-12" id="currentRoleWrap" style="display:none;">
+            <div class="col-12 d-none" id="currentRoleWrap">
               <label class="form-label">مسمى وظيفتك الحالي</label>
               <input type="text" class="form-control" name="current_role_text" id="current_role_text" maxlength="200">
             </div>
-            <div class="col-12" id="engineeringQualWrap" style="display:none;">
+            <div class="col-12 d-none" id="engineeringQualWrap">
               <label class="form-label">هل تتطلب وظيفتك الحالية مؤهلاً هندسياً في تخصصك أو مجال قريب؟ <span class="text-danger">*</span></label>
               <select class="form-select" name="engineering_qualification" id="engineering_qualification">
                 <option value="">— اختر —</option>
@@ -140,7 +140,7 @@
                 {% endfor %}
               </select>
             </div>
-            <div class="col-12" id="jobRejectionWrap" style="display:none;">
+            <div class="col-12 d-none" id="jobRejectionWrap">
               <label class="form-label">هل واجهت رفضاً عند التقديم على وظائف بعد التخرج؟ <span class="text-danger">*</span></label>
               <select class="form-select" name="job_rejection" id="job_rejection">
                 <option value="">— اختر —</option>
@@ -148,7 +148,7 @@
                 <option value="no">لا</option>
               </select>
             </div>
-            <div class="col-12" id="jobRejectionReasonWrap" style="display:none;">
+            <div class="col-12 d-none" id="jobRejectionReasonWrap">
               <label class="form-label">إن نعم، ما السبب الأبرز؟ <span class="text-muted small">(اختياري)</span></label>
               <input type="text" class="form-control" name="job_rejection_reason" id="job_rejection_reason" maxlength="300">
             </div>
@@ -284,7 +284,7 @@
               <option value="no">لا</option>
             </select>
           </div>
-          <div class="mb-3" id="programFreezeChoiceWrap" style="display:none;">
+          <div class="mb-3 d-none" id="programFreezeChoiceWrap">
             <label class="form-label">{{ alumni_program_freeze_question_ar }} <span class="text-danger">*</span></label>
             <select class="form-select" name="program_development_choice" id="program_development_choice">
               <option value="">— اختر —</option>
@@ -293,7 +293,7 @@
               {% endfor %}
             </select>
           </div>
-          <div class="mb-3" id="openAdaptationWrap" style="display:none;">
+          <div class="mb-3 d-none" id="openAdaptationWrap">
             <label class="form-label">ما أبرز صعوبة واجهتها عند بدء العمل؟ <span class="text-muted small">(اختياري)</span></label>
             <input type="text" class="form-control" name="open_adaptation_difficulty" maxlength="400">
           </div>
@@ -301,7 +301,7 @@
             <label class="form-label">ما المهارة التقنية أو البرمجية التي تمنيت التركيز عليها أكثر؟ <span class="text-muted small">(اختياري)</span></label>
             <input type="text" class="form-control" name="open_missing_skill" maxlength="300">
           </div>
-          <div class="mb-3" id="openTechnologyWrap" style="display:none;">
+          <div class="mb-3 d-none" id="openTechnologyWrap">
             <label class="form-label">ما التقنيات أو الأدوات التي يتطلبها عملك ولم يغطّها البرنامج بشكل كافٍ؟ <span class="text-muted small">(اختياري)</span></label>
             <input type="text" class="form-control" name="open_missing_technology" maxlength="400">
           </div>
@@ -343,6 +343,7 @@
   </main>
 
   <script src="/static/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+  <script src="/static/js/common.js?v=20261201"></script>
   <script>
     const TOKEN = {{ invite.token|tojson }};
     const TEMPLATE = {{ template_code|tojson }};
@@ -459,9 +460,11 @@
       if (!sel) return;
       const r = await fetch('/academic_quality/surveys/api/public/departments');
       const j = await r.json().catch(() => ({}));
+      const esc = (typeof escapeHtml === 'function') ? escapeHtml : (s) => String(s ?? '');
+      const escA = (typeof escapeAttr === 'function') ? escapeAttr : esc;
       let html = '<option value="">— اختر القسم —</option>';
       (j.items || []).forEach(d => {
-        html += `<option value="${d.id}">${d.name_ar}</option>`;
+        html += `<option value="${escA(d.id)}">${esc(d.name_ar)}</option>`;
       });
       sel.innerHTML = html;
     }
@@ -489,12 +492,14 @@
       sel.innerHTML = '<option value="">— جاري التحميل —</option>';
       const r = await fetch('/academic_quality/surveys/api/public/tracks?department_id=' + encodeURIComponent(deptId));
       const j = await r.json().catch(() => ({}));
+      const esc = (typeof escapeHtml === 'function') ? escapeHtml : (s) => String(s ?? '');
+      const escA = (typeof escapeAttr === 'function') ? escapeAttr : esc;
       let html = '<option value="">— لا توجد شعبة / لا ينطبق —</option>';
       (j.items || []).forEach(t => {
-        html += `<option value="${t.track_code}" data-label="${t.track_label}">${t.track_label}</option>`;
+        html += `<option value="${escA(t.track_code)}" data-label="${escA(t.track_label)}">${esc(t.track_label)}</option>`;
       });
       if (typeof ALUMNI_TRACK_CUSTOM_LABEL !== 'undefined') {
-        html += `<option value="custom" data-label="">${ALUMNI_TRACK_CUSTOM_LABEL}</option>`;
+        html += `<option value="custom" data-label="">${esc(ALUMNI_TRACK_CUSTOM_LABEL)}</option>`;
       }
       sel.innerHTML = html;
       sel.disabled = false;
@@ -553,10 +558,12 @@
         const label = cb.nextElementSibling?.textContent?.trim() || '';
         const div = document.createElement('div');
         div.className = 'mb-3';
-        const safeVal = (existing[deptId] || '').replace(/"/g, '&quot;');
+        const esc = (typeof escapeHtml === 'function') ? escapeHtml : (s) => String(s ?? '');
+        const escA = (typeof escapeAttr === 'function') ? escapeAttr : (s) => String(s ?? '').replace(/"/g, '&quot;');
+        const safeVal = escA(existing[deptId] || '');
         div.innerHTML = `
-          <label class="form-label">${label} — ${fieldLabel} <span class="text-danger">*</span></label>
-          <input type="text" class="form-control hire-needs-input" data-dept-id="${deptId}"
+          <label class="form-label">${esc(label)} — ${esc(fieldLabel)} <span class="text-danger">*</span></label>
+          <input type="text" class="form-control hire-needs-input" data-dept-id="${escA(deptId)}"
                  maxlength="300" required placeholder="مثال: طاقة، تصنيع، اتصالات..."
                  value="${safeVal}">
         `;

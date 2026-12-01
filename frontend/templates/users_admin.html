@@ -253,7 +253,7 @@
             </div>
             <div id="roleProfileEditorMeta" class="small text-muted mb-2"></div>
             <div id="roleProfileDiffPreview" class="alert alert-info small d-none mb-2"></div>
-            <div id="roleProfilePermGroups" class="small" style="max-height:420px;overflow:auto"></div>
+            <div id="roleProfilePermGroups" class="small so-scroll-420"></div>
             <div class="mt-3 d-flex gap-2">
               <button type="button" id="btnSaveRoleProfilePerms" class="btn btn-sm btn-success d-none">حفظ الصلاحيات</button>
               <span id="roleProfileEditorMsg" class="small align-self-center"></span>
@@ -543,10 +543,27 @@
     }
 
     function setUserMsg(kind, text){
-      document.getElementById('userMsg').innerHTML = text ? `<div class="alert alert-${kind} p-2 mb-0">${text}</div>` : '';
+      if (typeof setSafeAlert === 'function') {
+        setSafeAlert('userMsg', kind, text || '', { allowBreaks: true });
+        return;
+      }
+      const el = document.getElementById('userMsg');
+      if (!el) return;
+      el.textContent = text || '';
     }
     function setInviteMsg(kind, text){
-      document.getElementById('inviteMsg').innerHTML = text ? `<div class="alert alert-${kind} p-2 mb-0">${text}</div>` : '';
+      if (typeof setSafeAlert === 'function') {
+        setSafeAlert('inviteMsg', kind, text || '');
+        return;
+      }
+      const el = document.getElementById('inviteMsg');
+      if (!el) return;
+      el.textContent = text || '';
+    }
+    function escHtmlLocal(s){
+      return (typeof escapeHtml === 'function')
+        ? escapeHtml(s)
+        : String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
     }
 
     function buildUserListItem(u){
@@ -833,7 +850,7 @@
       container.innerHTML = '';
       const res = await fetchJSON('/users/list?_=' + Date.now());
       if(!res.ok){
-        container.innerHTML = `<div class="text-danger p-2">فشل جلب المستخدمين: ${res.json?.message || res.status}</div>`;
+        container.innerHTML = `<div class="text-danger p-2">فشل جلب المستخدمين: ${escHtmlLocal(res.json?.message || res.status)}</div>`;
         if(badge) badge.textContent = '!';
         if(hint){ hint.textContent = ''; hint.classList.remove('font-monospace'); hint.title = ''; }
         if(pgNote){ pgNote.textContent = ''; pgNote.classList.add('d-none'); }
@@ -1106,24 +1123,27 @@
       const rows = inv.slice(0,5).map(x=>{
         const used = x.used_at ? `مستخدمة/ملغاة: ${x.used_at}` : 'غير مستخدمة';
         return `<tr>
-          <td>${x.id}</td>
-          <td>${x.email||'—'}</td>
-          <td>${x.created_at||'—'}</td>
-          <td>${x.expires_at||'—'}</td>
-          <td>${used}</td>
+          <td>${escHtmlLocal(x.id)}</td>
+          <td>${escHtmlLocal(x.email||'—')}</td>
+          <td>${escHtmlLocal(x.created_at||'—')}</td>
+          <td>${escHtmlLocal(x.expires_at||'—')}</td>
+          <td>${escHtmlLocal(used)}</td>
         </tr>`;
       }).join('');
-      setUserMsg('info', `
-        <div class="mb-1"><strong>حالة الدعوات للمستخدم:</strong> ${username}</div>
-        <div class="table-responsive">
-          <table class="table table-sm table-bordered mb-0">
-            <thead class="table-light">
-              <tr><th>#</th><th>البريد</th><th>إنشاء</th><th>انتهاء</th><th>الحالة</th></tr>
-            </thead>
-            <tbody>${rows}</tbody>
-          </table>
-        </div>
-      `);
+      const box = document.getElementById('userMsg');
+      if (box) {
+        box.innerHTML = `<div class="alert alert-info p-2 mb-0">
+          <div class="mb-1"><strong>حالة الدعوات للمستخدم:</strong> ${escHtmlLocal(username)}</div>
+          <div class="table-responsive">
+            <table class="table table-sm table-bordered mb-0">
+              <thead class="table-light">
+                <tr><th>#</th><th>البريد</th><th>إنشاء</th><th>انتهاء</th><th>الحالة</th></tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        </div>`;
+      }
     }
 
     async function revokeInvites(username){
@@ -1309,7 +1329,7 @@
         DEPT_NAME_BY_ID[id] = code ? (name + ' (' + code + ')') : name;
         const active = !(d.is_active === 0 || d.is_active === false);
         if(!active && code.toUpperCase() !== 'GENERAL') return;
-        opts.push('<option value="' + id + '">' + DEPT_NAME_BY_ID[id] + '</option>');
+        opts.push('<option value="' + escHtmlLocal(id) + '">' + escHtmlLocal(DEPT_NAME_BY_ID[id]) + '</option>');
       });
       const html = opts.join('');
       sels.forEach((sel)=>{
@@ -1831,7 +1851,7 @@
         const issues = Array.isArray(u.issues)
           ? u.issues.map((code) => labels[code] || code).join('، ')
           : '';
-        return `<li><strong>${u.username || '—'}</strong> (${u.role || '—'}) — ${issues}</li>`;
+        return `<li><strong>${escHtmlLocal(u.username || '—')}</strong> (${escHtmlLocal(u.role || '—')}) — ${escHtmlLocal(issues)}</li>`;
       }).join('');
       const more = items.length > 30 ? `<div class="small text-muted mt-1">... ويوجد ${items.length - 30} حالة إضافية.</div>` : '';
       issuesBox.innerHTML = `<div class="alert alert-warning py-2 px-3 mb-2"><ul class="mb-0 ps-3">${lis}</ul>${more}</div>`;
@@ -1844,11 +1864,11 @@
         const d = x.details || {};
         const target = d.username || d.after?.username || d.before?.username || '—';
         return `<tr>
-          <td>${x.id ?? ''}</td>
-          <td>${x.ts || '—'}</td>
-          <td>${x.actor || '—'}</td>
-          <td><code>${x.action || '—'}</code></td>
-          <td>${target}</td>
+          <td>${escHtmlLocal(x.id ?? '')}</td>
+          <td>${escHtmlLocal(x.ts || '—')}</td>
+          <td>${escHtmlLocal(x.actor || '—')}</td>
+          <td><code>${escHtmlLocal(x.action || '—')}</code></td>
+          <td>${escHtmlLocal(target)}</td>
         </tr>`;
       }).join('');
     }

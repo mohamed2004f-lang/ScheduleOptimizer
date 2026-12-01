@@ -233,13 +233,13 @@
     <div class="filter-group">
         <div>
             <label for="analyticsSemesterFilter">الفصل الدراسي:</label>
-            <select id="analyticsSemesterFilter" class="form-control" style="width: 200px;">
+            <select id="analyticsSemesterFilter" class="form-control so-w-200">
                 <option value="">جميع الفصول</option>
             </select>
         </div>
         <div>
             <label for="departmentFilter">القسم:</label>
-            <select id="departmentFilter" class="form-control" style="width: 200px;">
+            <select id="departmentFilter" class="form-control so-w-200">
                 <option value="">جميع الأقسام</option>
                 <option value="mechanical">الهندسة الميكانيكية</option>
             </select>
@@ -248,7 +248,7 @@
             <button class="export-btn" onclick="exportAnalytics('pdf')">
                 <i class="fas fa-file-pdf me-2"></i>تصدير PDF
             </button>
-            <button class="export-btn" onclick="exportAnalytics('excel')" style="margin-right: 0.5rem;">
+            <button class="export-btn me-2" onclick="exportAnalytics('excel')">
                 <i class="fas fa-file-excel me-2"></i>تصدير Excel
             </button>
         </div>
@@ -269,7 +269,7 @@
 <div class="row mb-4">
     <div class="col-md-3 col-sm-6 mb-3">
         <div class="kpi-card">
-            <i class="fas fa-users" style="font-size: 2rem; opacity: 0.8;"></i>
+            <i class="fas fa-users so-fs-2rem-muted"></i>
             <div class="kpi-value" id="totalStudents">—</div>
             <div class="kpi-label">إجمالي الطلاب</div>
             <div class="kpi-change positive" id="studentsChange">
@@ -280,7 +280,7 @@
 
     <div class="col-md-3 col-sm-6 mb-3">
         <div class="kpi-card">
-            <i class="fas fa-book" style="font-size: 2rem; opacity: 0.8;"></i>
+            <i class="fas fa-book so-fs-2rem-muted"></i>
             <div class="kpi-value" id="totalCourses">—</div>
             <div class="kpi-label">إجمالي المقررات</div>
             <div class="kpi-change positive">
@@ -291,7 +291,7 @@
 
     <div class="col-md-3 col-sm-6 mb-3">
         <div class="kpi-card">
-            <i class="fas fa-graduation-cap" style="font-size: 2rem; opacity: 0.8;"></i>
+            <i class="fas fa-graduation-cap so-fs-2rem-muted"></i>
             <div class="kpi-value" id="averageGPA">—</div>
             <div class="kpi-label">متوسط المعدل (تراكمي)</div>
             <div class="kpi-change positive" id="gpaChange">
@@ -302,7 +302,7 @@
 
     <div class="col-md-3 col-sm-6 mb-3">
         <div class="kpi-card">
-            <i class="fas fa-chart-line" style="font-size: 2rem; opacity: 0.8;"></i>
+            <i class="fas fa-chart-line so-fs-2rem-muted"></i>
             <div class="kpi-value" id="successRate">—</div>
             <div class="kpi-label">معدل النجاح (حسب التراكمي ≥ 50)</div>
             <div class="kpi-change positive" id="successChange">

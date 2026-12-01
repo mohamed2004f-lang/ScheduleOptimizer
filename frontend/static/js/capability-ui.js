@@ -31,7 +31,7 @@
 
   function hideEl(el) {
     if (!el) return;
-    el.style.display = 'none';
+    el.classList.add('d-none');
     el.setAttribute('hidden', '');
   }
 

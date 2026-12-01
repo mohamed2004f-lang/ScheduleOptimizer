@@ -38,7 +38,7 @@
   <h2>بيانات التقرير</h2>
   <table>
     <tbody>
-      <tr><th style="width:35%">المقرر</th><td>{{ course_name }}{% if group_code %} ({{ group_code }}){% endif %}</td></tr>
+      <tr><th class="so-w-35p">المقرر</th><td>{{ course_name }}{% if group_code %} ({{ group_code }}){% endif %}</td></tr>
       <tr><th>الأستاذ</th><td>{{ instructor_name or '—' }}</td></tr>
       <tr><th>مجموعة التدريس</th><td>#{{ teaching_group_id }}</td></tr>
       <tr><th>القسم</th><td>{% if department_id %}#{{ department_id }}{% else %}—{% endif %}</td></tr>
@@ -103,7 +103,7 @@
     {% set rep_items = rep['items'] if rep else [] %}
     {% if rep_items %}
     <table>
-      <thead><tr><th>المفرد</th><th style="width:12%">النسبة %</th><th>سبب إن أقل من {{ incomplete_threshold|int }}%</th></tr></thead>
+      <thead><tr><th>المفرد</th><th class="so-w-12p">النسبة %</th><th>سبب إن أقل من {{ incomplete_threshold|int }}%</th></tr></thead>
       <tbody>
         {% for it in rep_items %}
         <tr>
@@ -168,7 +168,7 @@
     <h3>طرق التقييم المختارة</h3>
     {% if rep.assessment_methods %}
     <table>
-      <thead><tr><th>الطريقة</th><th style="width:12%">الوزن %</th><th>ملاحظات</th></tr></thead>
+      <thead><tr><th>الطريقة</th><th class="so-w-12p">الوزن %</th><th>ملاحظات</th></tr></thead>
       <tbody>
         {% for m in rep.assessment_methods %}
         <tr>

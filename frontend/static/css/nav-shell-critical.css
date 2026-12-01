@@ -1,0 +1,189 @@
+/* Extracted from base_nav.html — critical nav shell styles (self-hosted for CSP). */
+
+/* navShellStudentCritical */
+html.nav-shell-student-pending .app-navbar .navbar-nav > .nav-item:not(#navStudentPortalWrap):not(#navStudentRegistrationsWrap):not(#navStudentMoreWrap),
+.nav-shell-student #navDashboardWrap,
+.nav-shell-student #navStudentAffairsWrap,
+.nav-shell-student #navAcademicRecordsMenuWrap,
+.nav-shell-student #navPlanningMenuWrap,
+.nav-shell-student #navCatalogWrap,
+.nav-shell-student #navFacultySupervisionWrap,
+.nav-shell-student #navAdminSettingsWrap,
+.nav-shell-student #navQualityAccreditationWrap,
+.nav-shell-student #navArchivesMenuWrap,
+.nav-shell-student #navMyCoursesWrap,
+.nav-shell-student #navInstructorMoreWrap,
+.nav-shell-student #navInstructorGradeDraftsWrap,
+.nav-shell-student #navInsLibraryWrap,
+.nav-shell-student #navInsQualityHubWrap,
+.nav-shell-student #navInsIloCatalogWrap,
+.nav-shell-student #navInstructorRowBreak,
+.nav-shell-student #navInsMyScheduleWrap,
+.nav-shell-student #navInsMyExamsWrap,
+.nav-shell-student #navInsMyAttendanceWrap,
+.nav-shell-student #navInsScheduleWrap,
+.nav-shell-student #navInsCalendarWrap,
+.nav-shell-student #navInsMidtermsWrap,
+.nav-shell-student #navInsFinalsWrap,
+.nav-shell-student #navInsAttendanceWrap,
+.nav-shell-student #navInsSupervisorWrap,
+.nav-shell-student #navInsQualityAssistantWrap,
+.nav-shell-student #navInsStudentLoWrap {
+  display: none !important;
+  pointer-events: none !important;
+}
+.nav-shell-student #navStudentPortalWrap,
+.nav-shell-student #navStudentRegistrationsWrap,
+.nav-shell-student #navStudentMoreWrap { display: list-item !important; }
+
+/* navShellInstructorCritical */
+html.nav-shell-instructor-pending .app-navbar .navbar-nav > .nav-item:not(#navMyCoursesWrap):not(#navInstructorGradeDraftsWrap):not(#navInsLibraryWrap):not(#navInsQualityHubWrap):not(#navInsIloCatalogWrap):not(#navInstructorRowBreak):not(#navInsMyScheduleWrap):not(#navInsMyExamsWrap):not(#navInsMyAttendanceWrap):not(#navInsCalendarWrap):not(#navInsMidtermsWrap):not(#navInsFinalsWrap):not(#navInsAttendanceWrap):not(#navInsSupervisorWrap):not(#navInsQualityAssistantWrap):not(#navInsStudentLoWrap):not(#navArchivesMenuWrap),
+.nav-shell-instructor #navDashboardWrap,
+.nav-shell-instructor #navStudentAffairsWrap,
+.nav-shell-instructor #navAcademicRecordsMenuWrap,
+.nav-shell-instructor #navPlanningMenuWrap,
+.nav-shell-instructor #navCatalogWrap,
+.nav-shell-instructor #navFacultySupervisionWrap,
+.nav-shell-instructor #navAdminSettingsWrap,
+.nav-shell-instructor #navQualityAccreditationWrap,
+.nav-shell-instructor #navSupervisorPortalWrap,
+.nav-shell-instructor #navHodCourseDeliveryWrap,
+.nav-shell-instructor #navStudentPortalWrap,
+.nav-shell-instructor #navStudentRegistrationsWrap,
+.nav-shell-instructor #navStudentMoreWrap,
+.nav-shell-instructor #navInstructorMoreWrap {
+  display: none !important;
+  pointer-events: none !important;
+}
+.nav-shell-instructor #mainNav > .navbar-nav {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center;
+  width: 100%;
+  row-gap: 0.15rem;
+}
+.nav-shell-instructor .instructor-nav-break {
+  flex-basis: 100% !important;
+  width: 100% !important;
+  height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  border: 0 !important;
+  list-style: none !important;
+}
+.nav-shell-instructor #navMyCoursesWrap,
+.nav-shell-instructor #navInstructorGradeDraftsWrap,
+.nav-shell-instructor #navInsLibraryWrap,
+.nav-shell-instructor #navInsQualityHubWrap,
+.nav-shell-instructor #navInsIloCatalogWrap,
+.nav-shell-instructor #navInstructorRowBreak,
+.nav-shell-instructor #navInsMyScheduleWrap,
+.nav-shell-instructor #navInsMyExamsWrap,
+.nav-shell-instructor #navInsMyAttendanceWrap,
+.nav-shell-instructor #navInsCalendarWrap,
+.nav-shell-instructor #navInsMidtermsWrap,
+.nav-shell-instructor #navInsFinalsWrap,
+.nav-shell-instructor #navInsAttendanceWrap {
+  display: list-item !important;
+}
+/* الجدول الدراسي محرر للإدارة/رئيس القسم — ليس في قائمة الأستاذ */
+.nav-shell-instructor #navInsScheduleWrap {
+  display: none !important;
+  pointer-events: none !important;
+}
+.nav-shell-instructor #navArchivesMenuWrap { display: list-item !important; }
+.nav-shell-instructor .navbar-nav > .nav-item > .nav-link {
+  padding-top: 0.35rem;
+  padding-bottom: 0.35rem;
+  white-space: nowrap;
+}
+
+/* navShellSupervisorCritical */
+html.nav-shell-supervisor-pending .app-navbar .navbar-nav > .nav-item:not(#navSupervisorPortalWrap):not(#navSupervisorSurveysWrap):not(#navSupQualityReportWrap):not(#navSupTranscriptWrap):not(#navSupPerformanceWrap):not(#navSupSummaryPdfWrap):not(#navSupSurveysFullWrap),
+.nav-shell-supervisor #navDashboardWrap,
+.nav-shell-supervisor #navStudentAffairsWrap,
+.nav-shell-supervisor #navAcademicRecordsMenuWrap,
+.nav-shell-supervisor #navDeptReportsMenuWrap,
+.nav-shell-supervisor #navPlanningMenuWrap,
+.nav-shell-supervisor #navCatalogWrap,
+.nav-shell-supervisor #navFacultySupervisionWrap,
+.nav-shell-supervisor #navAdminSettingsWrap,
+.nav-shell-supervisor #navQualityAccreditationWrap,
+.nav-shell-supervisor #navArchivesMenuWrap,
+.nav-shell-supervisor #navMyCoursesWrap,
+.nav-shell-supervisor #navInstructorMoreWrap,
+.nav-shell-supervisor #navInstructorGradeDraftsWrap,
+.nav-shell-supervisor #navInsLibraryWrap,
+.nav-shell-supervisor #navInsQualityHubWrap,
+.nav-shell-supervisor #navInsIloCatalogWrap,
+.nav-shell-supervisor #navInstructorRowBreak,
+.nav-shell-supervisor #navInsMyScheduleWrap,
+.nav-shell-supervisor #navInsMyExamsWrap,
+.nav-shell-supervisor #navInsMyAttendanceWrap,
+.nav-shell-supervisor #navInsScheduleWrap,
+.nav-shell-supervisor #navInsCalendarWrap,
+.nav-shell-supervisor #navInsMidtermsWrap,
+.nav-shell-supervisor #navInsFinalsWrap,
+.nav-shell-supervisor #navInsAttendanceWrap,
+.nav-shell-supervisor #navInsSupervisorWrap,
+.nav-shell-supervisor #navInsQualityAssistantWrap,
+.nav-shell-supervisor #navInsStudentLoWrap,
+.nav-shell-supervisor #navHodCourseDeliveryWrap,
+.nav-shell-supervisor #navStudentPortalWrap,
+.nav-shell-supervisor #navStudentRegistrationsWrap,
+.nav-shell-supervisor #navStudentMoreWrap,
+.nav-shell-supervisor #navSupCollegeStoryWrap {
+  display: none !important;
+  pointer-events: none !important;
+}
+.nav-shell-supervisor #navSupervisorPortalWrap,
+.nav-shell-supervisor #navSupervisorSurveysWrap,
+.nav-shell-supervisor #navSupQualityReportWrap,
+.nav-shell-supervisor #navSupTranscriptWrap,
+.nav-shell-supervisor #navSupPerformanceWrap,
+.nav-shell-supervisor #navSupSummaryPdfWrap,
+.nav-shell-supervisor #navSupSurveysFullWrap { display: list-item !important; }
+
+/* navLabelCritical */
+.app-navbar .nav-label-full { display: none !important; }
+.app-navbar .nav-label-short { display: inline !important; }
+.app-navbar.nav-staff-expanded .navbar-collapse .navbar-nav,
+.app-navbar.nav-staff-expanded #mainNav .navbar-nav,
+.app-navbar.nav-shell-supervisor .navbar-collapse .navbar-nav,
+.app-navbar.nav-shell-supervisor #mainNav .navbar-nav {
+  display: grid !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  grid-auto-flow: row !important;
+  width: 100% !important;
+}
+.app-navbar.nav-staff-expanded .navbar-collapse,
+.app-navbar.nav-staff-expanded #mainNav,
+.app-navbar.nav-shell-supervisor .navbar-collapse,
+.app-navbar.nav-shell-supervisor #mainNav {
+  width: 100% !important;
+  flex-basis: 100% !important;
+}
+.app-navbar.nav-staff-expanded .navbar-nav > .nav-item > .nav-link,
+.app-navbar.nav-shell-supervisor .navbar-nav > .nav-item > .nav-link {
+  font-size: 0.875rem !important;
+}
+@media (max-width: 991.98px) {
+  .app-navbar.nav-staff-expanded .navbar-collapse .navbar-nav,
+  .app-navbar.nav-staff-expanded #mainNav .navbar-nav,
+  .app-navbar.nav-shell-supervisor .navbar-collapse .navbar-nav,
+  .app-navbar.nav-shell-supervisor #mainNav .navbar-nav {
+    display: flex !important;
+    flex-direction: column !important;
+    flex-wrap: nowrap !important;
+    grid-template-columns: none !important;
+    align-items: stretch !important;
+    gap: 0 !important;
+    padding: 0.25rem 0 !important;
+  }
+}
+#qualityAccreditationMenuList,
+#academicRecordsMenuList {
+  max-height: min(70vh, 32rem);
+  overflow-y: auto;
+}

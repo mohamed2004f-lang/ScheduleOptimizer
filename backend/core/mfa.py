@@ -27,6 +27,10 @@ MFA_ROLES = frozenset(
     }
 )
 
+# توسيع اختياري عبر البيئة (مثال: MFA_EXTRA_ROLES=instructor)
+# MFA_INSTRUCTOR_POLICY=off|soft|hard — soft لا يحجب الدخول؛ hard مثل القيادات
+SESSION_MFA_SOFT_NAG = "mfa_soft_nag"
+
 _MFA_PATH_PREFIXES = (
     "/auth/mfa",
     "/mfa",
@@ -73,11 +77,57 @@ def mfa_enforce() -> bool:
     return env == "production"
 
 
+def _parse_extra_roles() -> frozenset[str]:
+    raw = (os.environ.get("MFA_EXTRA_ROLES") or "").strip()
+    if not raw:
+        return frozenset()
+    out = set()
+    for part in raw.replace(";", ",").split(","):
+        p = part.strip().lower().replace("-", "_").replace(" ", "_")
+        if p == "admin":
+            p = "admin_main"
+        if p:
+            out.add(p)
+    return frozenset(out)
+
+
+def instructor_mfa_policy() -> str:
+    """off = لا توسيع فعّال للأساتذة؛ soft = تذكير بلا حجب؛ hard = إلزام كامل."""
+    v = (os.environ.get("MFA_INSTRUCTOR_POLICY") or "off").strip().lower()
+    if v in ("soft", "grace", "nag"):
+        return "soft"
+    if v in ("hard", "enforce", "required", "on", "1", "true", "yes"):
+        return "hard"
+    return "off"
+
+
 def role_requires_mfa(role: str) -> bool:
     r = (role or "").strip().lower().replace("-", "_").replace(" ", "_")
     if r == "admin":
         r = "admin_main"
-    return r in MFA_ROLES
+    if r in MFA_ROLES:
+        return True
+    extra = _parse_extra_roles()
+    if r not in extra:
+        return False
+    # أستاذ ضمن MFA_EXTRA_ROLES: لا يُعتبر «مطلوب MFA» في وضع off
+    if r == "instructor":
+        return instructor_mfa_policy() in ("soft", "hard")
+    return True
+
+
+def role_requires_mfa_hard(role: str) -> bool:
+    """إلزام حجب عند غياب TOTP (قيادات دائماً؛ أستاذ فقط عند hard)."""
+    r = (role or "").strip().lower().replace("-", "_").replace(" ", "_")
+    if r == "admin":
+        r = "admin_main"
+    if r in MFA_ROLES:
+        return True
+    if r == "instructor" and "instructor" in _parse_extra_roles():
+        return instructor_mfa_policy() == "hard"
+    if r in _parse_extra_roles() and r != "instructor":
+        return True
+    return False
 
 
 def user_mfa_state(username: str) -> Tuple[bool, Optional[str]]:
@@ -102,14 +152,15 @@ def user_mfa_state(username: str) -> Tuple[bool, Optional[str]]:
         stored = row[1]
         secret = decrypt_secret(stored)
         if secret and stored and not is_encrypted(str(stored)):
-            save_user_totp(username, secret)
+            # ترحيل للقراءة فقط — لا تفرض totp_enabled=1
+            save_user_totp(username, secret, enable=enabled)
         return enabled, secret
     except Exception:
         logger.debug("user_mfa_state: totp columns unavailable", exc_info=True)
         return False, None
 
 
-def save_user_totp(username: str, secret: str) -> bool:
+def save_user_totp(username: str, secret: str, *, enable: bool = True) -> bool:
     get_connection = _get_connection()
     if get_connection is None or not (username or "").strip() or not secret:
         return False
@@ -121,10 +172,10 @@ def save_user_totp(username: str, secret: str) -> bool:
             cur.execute(
                 """
                 UPDATE users
-                SET totp_secret = ?, totp_enabled = 1
+                SET totp_secret = ?, totp_enabled = ?
                 WHERE lower(username) = lower(?)
                 """,
-                (encrypt_secret(secret.strip()), username.strip()),
+                (encrypt_secret(secret.strip()), 1 if enable else 0, username.strip()),
             )
             conn.commit()
         return True
@@ -211,12 +262,16 @@ def park_and_respond(login_ctx: dict, *, setup: bool, wants_json: bool):
             return jsonify({
                 "status": "mfa_setup_required",
                 "code": "MFA_SETUP_REQUIRED",
-                "message": "يجب تفعيل التحقق بخطوتين لهذا الحساب",
+                "message": (
+                    "وفقاً لسياسة أمن الحسابات الأكاديمية: يلزم تفعيل المصادقة الثنائية "
+                    "قبل متابعة استخدام النظام. انتقل إلى صفحة الإعداد واتبع التعليمات."
+                ),
+                "setup_url": "/mfa/setup",
             }), 200
         return jsonify({
             "status": "mfa_required",
             "code": "MFA_REQUIRED",
-            "message": "أدخل رمز التحقق من تطبيق المصادقة",
+            "message": "أدخل رمز التحقق الحالي من تطبيق المصادقة (Authenticator).",
         }), 200
     return redirect("/mfa/setup" if setup else "/mfa/verify")
 
@@ -237,7 +292,21 @@ def intercept_login_mfa(login_ctx: dict, *, totp_code: str, wants_json: bool):
             return None
         return park_and_respond(login_ctx, setup=False, wants_json=wants_json)
 
-    if role_requires_mfa(role) and mfa_enforce():
+    if not mfa_enforce():
+        return None
+
+    # أستاذ + soft: اسمح بالدخول مع علامة تذكير (بدون قطع الجلسة)
+    rnorm = (role or "").strip().lower().replace("-", "_").replace(" ", "_")
+    if (
+        rnorm == "instructor"
+        and "instructor" in _parse_extra_roles()
+        and instructor_mfa_policy() == "soft"
+        and not enabled
+    ):
+        login_ctx["_mfa_soft_nag"] = True
+        return None
+
+    if role_requires_mfa_hard(role):
         return park_and_respond(login_ctx, setup=True, wants_json=wants_json)
     return None
 

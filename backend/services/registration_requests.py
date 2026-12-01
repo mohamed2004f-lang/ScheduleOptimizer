@@ -5,10 +5,12 @@ from backend.database.database import is_postgresql, fetch_table_columns
 from backend.services.utilities import get_connection
 from backend.core.auth import login_required, role_required, current_supervisor_effective
 from backend.core.feature_flags import registration_program_course_mode
+from backend.core.security import rate_limit, rate_limit_prod_enabled
 from backend.services.registration_policy import map_courses_to_program_courses, check_program_prereqs, check_general_sections_capacity
 
 
 registration_requests_bp = Blueprint("registration_requests", __name__)
+_RL_PROD = rate_limit_prod_enabled()
 
 
 def _current_user() -> str:
@@ -43,6 +45,7 @@ def _term_guard(conn, action: str, semester: str, student_id: str | None = None)
 
 
 @registration_requests_bp.route("/registration_requests/create", methods=["POST"])
+@rate_limit(max_requests=60, window_seconds=60, enabled=_RL_PROD, per_user=True)
 @login_required
 def create_request():
     data = request.get_json(force=True) or {}
@@ -399,6 +402,7 @@ def _execute_registration_change(conn, student_id: str, course_name: str, action
 
 
 @registration_requests_bp.route("/registration_requests/approve", methods=["POST"])
+@rate_limit(max_requests=60, window_seconds=60, enabled=_RL_PROD, per_user=True)
 @role_required("admin", "supervisor")
 def approve_request():
     raw_role = session.get("user_role") or ""
@@ -500,6 +504,7 @@ def approve_request():
 
 
 @registration_requests_bp.route("/registration_requests/reject", methods=["POST"])
+@rate_limit(max_requests=60, window_seconds=60, enabled=_RL_PROD, per_user=True)
 @role_required("admin", "supervisor")
 def reject_request():
     raw_role = session.get("user_role") or ""

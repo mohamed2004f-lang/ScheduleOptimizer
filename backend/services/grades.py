@@ -13,6 +13,7 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
 from flask import Blueprint, request, jsonify, Response, send_file, session, current_app
 from backend.core.auth import login_required, role_required, current_supervisor_effective
+from backend.core.security import rate_limit, rate_limit_prod_enabled
 from backend.database.database import is_postgresql, schedule_pk_column, fetch_table_columns
 from backend.core.department_scope_policy import (
     ACADEMIC_REPORT_STAFF_ROLES,
@@ -45,6 +46,7 @@ LEGACY_COMBINED_MD_MAX = 20.0
 LEGACY_COMBINED_FE_MAX = 40.0
 
 grades_bp = Blueprint("grades", __name__)
+_RL_PROD = rate_limit_prod_enabled()
 SCHEDULE_PK_COL = "id"
 
 
@@ -443,13 +445,41 @@ def _faculty_cycle_lock_key(term_label: str) -> str:
     return f"faculty_cycle_lock::{(term_label or '').strip()}"
 
 
-def _is_faculty_cycle_locked(conn, term_label: str) -> bool:
-    row = conn.cursor().execute(
-        "SELECT COALESCE(value_json,'false') FROM app_settings WHERE key = ? LIMIT 1",
-        (_faculty_cycle_lock_key(term_label),),
-    ).fetchone()
-    raw = (row[0] if row else "false") or "false"
-    return str(raw).strip().lower() in ("1", "true", "yes", "on")
+def _faculty_cycle_lock_labels(conn) -> list[str]:
+    """كل تسميات الفصل المحتملة لمفتاح القفل (ops_label + خريف/سنة)."""
+    labels: list[str] = []
+    try:
+        from backend.services.term_engine import current_term_match_context
+
+        ctx = current_term_match_context(conn) or {}
+        for key in ("ops_label", "raw_label"):
+            lab = (ctx.get(key) or "").strip()
+            if lab and lab not in labels:
+                labels.append(lab)
+    except Exception:
+        pass
+    sem = _current_semester_label(conn)
+    if sem and sem not in labels:
+        labels.append(sem)
+    return labels
+
+
+def _is_faculty_cycle_locked(conn, term_label: str | None = None) -> bool:
+    """True إذا وُجد قفل على أي تسمية فصل حالية (توافق schedule.ops_label و grades)."""
+    labels = [term_label] if term_label else _faculty_cycle_lock_labels(conn)
+    cur = conn.cursor()
+    for lab in labels:
+        lab = (lab or "").strip()
+        if not lab:
+            continue
+        row = cur.execute(
+            "SELECT COALESCE(value_json,'false') FROM app_settings WHERE key = ? LIMIT 1",
+            (_faculty_cycle_lock_key(lab),),
+        ).fetchone()
+        raw = (row[0] if row else "false") or "false"
+        if str(raw).strip().lower() in ("1", "true", "yes", "on"):
+            return True
+    return False
 
 
 def _instructor_name_for_session(conn) -> str:
@@ -1424,7 +1454,7 @@ def create_grade_draft():
         _sync_schedule_pk_col(conn)
         cur = conn.cursor()
         semester_label = _current_semester_label(conn)
-        if _is_faculty_cycle_locked(conn, semester_label):
+        if _is_faculty_cycle_locked(conn):
             return jsonify({"status": "error", "message": "تم إغلاق دورة أعضاء هيئة التدريس لهذا الفصل"}), 423
         tgid_raw = data.get("teaching_group_id")
         teaching_group_id = None
@@ -1684,11 +1714,25 @@ def get_grade_draft(draft_id: int):
         if not d:
             return jsonify({"status": "error", "message": "draft not found"}), 404
 
-        # Scope: instructor (non-supervisor) sees own drafts only; HoD/admin may preview any for approval.
+        # Scope: instructor (non-supervisor) sees own drafts only;
+        # HoD/dean/admin: نفس حارس اعتماد المقرر (يتجاوز للكلية؛ يرفض خارج قسم HOD).
         role = (session.get("user_role") or "").strip()
         if role == "instructor" and not _is_supervisor_role():
             if not _instructor_can_access_draft(conn, d):
                 return jsonify({"status": "error", "message": "FORBIDDEN"}), 403
+        else:
+            drow = dict(d) if hasattr(d, "keys") else {}
+            try:
+                assert_hod_for_course_operation(
+                    conn,
+                    _current_user_name(),
+                    str(drow.get("course_name") or ""),
+                    teaching_group_id=drow.get("teaching_group_id"),
+                    section_id=drow.get("section_id"),
+                    semester=str(drow.get("semester") or ""),
+                )
+            except PermissionError:
+                return jsonify({"status": "error", "message": "FORBIDDEN_DEPARTMENT_SCOPE"}), 403
 
         items = cur.execute(
             """
@@ -1749,7 +1793,7 @@ def save_grade_draft_items(draft_id: int):
             return jsonify({"status": "error", "message": "draft not found"}), 404
         if not _instructor_can_access_draft(conn, d):
             return jsonify({"status": "error", "message": "FORBIDDEN"}), 403
-        if _is_faculty_cycle_locked(conn, (d["semester"] or "").strip()):
+        if _is_faculty_cycle_locked(conn) or _is_faculty_cycle_locked(conn, (d["semester"] or "").strip()):
             return jsonify({"status": "error", "message": "تم إغلاق دورة أعضاء هيئة التدريس لهذا الفصل"}), 423
         if (d["status"] or "") not in ("Draft", "Rejected"):
             return jsonify({"status": "error", "message": "لا يمكن تعديل مسودة ليست Draft/Rejected"}), 400
@@ -1900,7 +1944,7 @@ def submit_grade_draft(draft_id: int):
             return jsonify({"status": "error", "message": "draft not found"}), 404
         if not _instructor_can_access_draft(conn, d):
             return jsonify({"status": "error", "message": "FORBIDDEN"}), 403
-        if _is_faculty_cycle_locked(conn, (d["semester"] or "").strip()):
+        if _is_faculty_cycle_locked(conn) or _is_faculty_cycle_locked(conn, (d["semester"] or "").strip()):
             return jsonify({"status": "error", "message": "تم إغلاق دورة أعضاء هيئة التدريس لهذا الفصل"}), 423
         if (d["status"] or "") not in ("Draft", "Rejected"):
             return jsonify({"status": "error", "message": "لا يمكن الإرسال إلا من Draft/Rejected"}), 400
@@ -2172,7 +2216,16 @@ def list_grade_correction_requests():
             params.append(status)
         q += " ORDER BY CASE WHEN r.status = 'pending' THEN 0 ELSE 1 END, r.created_at DESC"
         rows = cur.execute(q, tuple(params)).fetchall()
-    items = [dict(r) for r in (rows or [])]
+        items = [dict(r) for r in (rows or [])]
+        items = filter_items_for_course_hod_scope(
+            conn,
+            _current_user_name(),
+            items,
+            course_name_key="course_name",
+            teaching_group_id_key="teaching_group_id",
+            section_id_key="section_id",
+            semester_key="semester",
+        )
     return jsonify({"status": "ok", "items": items}), 200
 
 
@@ -2206,6 +2259,18 @@ def review_grade_correction_request(req_id: int):
         d = cur.execute("SELECT * FROM grade_drafts WHERE id = ? LIMIT 1", (draft_id,)).fetchone()
         if not d:
             return jsonify({"status": "error", "message": "draft not found"}), 404
+        drow = dict(d) if hasattr(d, "keys") else {}
+        try:
+            assert_hod_for_course_operation(
+                conn,
+                actor,
+                str(drow.get("course_name") or req["course_name"] or ""),
+                teaching_group_id=drow.get("teaching_group_id"),
+                section_id=drow.get("section_id") or req["section_id"],
+                semester=str(drow.get("semester") or req["semester"] or ""),
+            )
+        except PermissionError:
+            return jsonify({"status": "error", "message": "FORBIDDEN_DEPARTMENT_SCOPE"}), 403
 
         cur.execute(
             """
@@ -2236,7 +2301,15 @@ def review_grade_correction_request(req_id: int):
 @login_required
 def list_grade_special_cases():
     role = (session.get("user_role") or "").strip()
-    if role not in ("instructor", "admin", "admin_main", "head_of_department"):
+    if role not in (
+        "instructor",
+        "admin",
+        "admin_main",
+        "system_admin",
+        "college_dean",
+        "academic_vice_dean",
+        "head_of_department",
+    ):
         return jsonify({"status": "error", "message": "FORBIDDEN"}), 403
     section_id = request.args.get("section_id", type=int)
     status = (request.args.get("status") or "").strip().lower()
@@ -2255,7 +2328,7 @@ def list_grade_special_cases():
             q += " AND instructor_id = ?"
         elif (
             instructor_only
-            and role in ("head_of_department", "admin_main", "admin")
+            and role in ("head_of_department", "admin_main", "admin", "system_admin")
             and session.get("instructor_id")
         ):
             params.append(int(session.get("instructor_id") or 0))
@@ -2268,7 +2341,16 @@ def list_grade_special_cases():
             q += " AND status = ?"
         q += " ORDER BY id DESC"
         rows = cur.execute(q, tuple(params)).fetchall()
-    items = [dict(r) for r in (rows or [])]
+        items = [dict(r) for r in (rows or [])]
+        if role == "head_of_department":
+            items = filter_items_for_course_hod_scope(
+                conn,
+                _current_user_name(),
+                items,
+                course_name_key="course_name",
+                section_id_key="section_id",
+                semester_key="semester",
+            )
     return jsonify({"status": "ok", "items": items}), 200
 
 
@@ -2295,7 +2377,7 @@ def create_grade_special_case():
     with get_connection() as conn:
         cur = conn.cursor()
         semester = _current_semester_label(conn)
-        if _is_faculty_cycle_locked(conn, semester):
+        if _is_faculty_cycle_locked(conn):
             return jsonify({"status": "error", "message": "تم إغلاق دورة أعضاء هيئة التدريس لهذا الفصل"}), 423
         section_row = _resolve_assigned_section_for_course(conn, course_name, section_id)
         if not section_row:
@@ -2372,9 +2454,25 @@ def review_grade_special_case(case_id: int):
     now = _now_iso_z()
     with get_connection() as conn:
         cur = conn.cursor()
-        row = cur.execute("SELECT id FROM grade_special_cases WHERE id = ? LIMIT 1", (int(case_id),)).fetchone()
+        row = cur.execute(
+            "SELECT id, course_name, section_id, semester FROM grade_special_cases WHERE id = ? LIMIT 1",
+            (int(case_id),),
+        ).fetchone()
         if not row:
             return jsonify({"status": "error", "message": "case not found"}), 404
+        crow = dict(row) if hasattr(row, "keys") else {
+            "id": row[0], "course_name": row[1], "section_id": row[2], "semester": row[3]
+        }
+        try:
+            assert_hod_for_course_operation(
+                conn,
+                actor,
+                str(crow.get("course_name") or ""),
+                section_id=crow.get("section_id"),
+                semester=str(crow.get("semester") or ""),
+            )
+        except PermissionError:
+            return jsonify({"status": "error", "message": "FORBIDDEN_DEPARTMENT_SCOPE"}), 403
         cur.execute(
             """
             UPDATE grade_special_cases
@@ -3133,6 +3231,7 @@ def _build_grades_save_changes(
 
 
 @grades_bp.route("/save", methods=["POST"])
+@rate_limit(max_requests=60, window_seconds=60, enabled=_RL_PROD, per_user=True)
 @role_required("admin", "admin_main", "system_admin", "college_dean", "academic_vice_dean", "head_of_department")
 def save_grades():
     from backend.core.capability_gates import capability_forbidden, session_has_capability
@@ -3383,6 +3482,7 @@ def download_semester_template():
 
 
 @grades_bp.route("/import/semester", methods=["POST"])
+@rate_limit(max_requests=10, window_seconds=300, enabled=_RL_PROD, per_user=True)
 @role_required("admin", "admin_main", "system_admin", "college_dean", "academic_vice_dean", "head_of_department")
 def import_semester_excel():
     """
@@ -3698,6 +3798,11 @@ def migrate_registrations_to_transcript():
         return jsonify({"status": "error", "message": "student_id مطلوب"}), 400
     with get_connection() as conn:
         from backend.services.term_engine import parse_ops_term
+
+        try:
+            _assert_transcript_edit_student_scope(conn, str(student_id).strip())
+        except ValueError as exc:
+            return jsonify({"status": "error", "message": str(exc)}), 403
 
         def_term_name, def_term_year = get_current_term(conn=conn)
         role = _session_role()
@@ -4433,6 +4538,7 @@ def _parse_export_style_single_student(df):
 
 
 @grades_bp.route("/import/single", methods=["POST"])
+@rate_limit(max_requests=10, window_seconds=300, enabled=_RL_PROD, per_user=True)
 @role_required("admin", "admin_main", "system_admin", "college_dean", "academic_vice_dean", "head_of_department")
 def import_single_student():
     return jsonify({
@@ -4466,6 +4572,7 @@ def import_single_student():
 
 
 @grades_bp.route("/import/transcript", methods=["POST"])
+@rate_limit(max_requests=10, window_seconds=300, enabled=_RL_PROD, per_user=True)
 @role_required("admin", "admin_main", "system_admin", "college_dean", "academic_vice_dean", "head_of_department")
 def import_transcript():
     """
@@ -4606,6 +4713,7 @@ def _import_export_style_single_student(parsed, student_id_override, student_nam
 
 
 @grades_bp.route("/update", methods=["POST"])
+@rate_limit(max_requests=60, window_seconds=60, enabled=_RL_PROD, per_user=True)
 @role_required("admin", "admin_main", "system_admin", "college_dean", "academic_vice_dean", "head_of_department")
 def update_grade():
     from backend.core.capability_gates import capability_forbidden, session_has_capability
@@ -4886,6 +4994,10 @@ def course_mapping_fix():
             return jsonify({"status": "error", "message": "student_id و semester و current_course_name و target_course_name مطلوبة"}), 400
 
         with get_connection() as conn:
+            try:
+                _assert_transcript_edit_student_scope(conn, sid)
+            except ValueError as exc:
+                return jsonify({"status": "error", "message": str(exc)}), 403
             cur = conn.cursor()
             row = cur.execute(
                 "SELECT grade FROM grades WHERE student_id=? AND semester=? AND course_name=? LIMIT 1",

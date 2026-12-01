@@ -61,7 +61,7 @@
 
               <span>خريطة المجالات السبعة (تحقيق عبر PLO ← CLO)</span>
 
-              <select id="domainFilter" class="form-select form-select-sm" style="max-width:14rem">
+              <select id="domainFilter" class="form-select form-select-sm so-max-14rem">
 
                 <option value="">كل المجالات</option>
 
@@ -179,7 +179,7 @@
 
       }
 
-      let html = '<table class="table table-sm mb-0 dom-row"><thead><tr><th>المجال</th><th>متوسط %</th><th>PLO</th><th>عينات</th><th style="width:40%">مؤشر</th></tr></thead><tbody>';
+      let html = '<table class="table table-sm mb-0 dom-row"><thead><tr><th>المجال</th><th>متوسط %</th><th>PLO</th><th>عينات</th><th class="so-w-40p">مؤشر</th></tr></thead><tbody>';
 
       list.forEach(r => {
 
@@ -191,7 +191,7 @@
 
         const barCls = pct == null ? 'bg-secondary' : (pct < 70 ? 'bg-danger' : 'bg-success');
 
-        html += '<tr><td><span class="badge" style="background:' + color + ';color:#fff">' +
+        html += '<tr><td><span class="badge" class="so-swatch so-swatch-fg" data-so-bg="' + color + '">' +
 
           esc(r.domain_label || domainLabels[r.domain] || r.domain) + '</span></td>' +
 
@@ -201,7 +201,7 @@
 
           '<td>' + esc(r.sample_count) + '</td>' +
 
-          '<td><div class="dom-bar ' + barCls + '" style="width:' + barW + '%" title="' + (pct != null ? pct + '%' : '') + '"></div></td></tr>';
+          '<td><div class="dom-bar ' + barCls + '" class="so-pct-fill" data-so-pct="' + barW + '" title="' + (pct != null ? pct + '%' : '') + '"></div></td></tr>';
 
       });
 

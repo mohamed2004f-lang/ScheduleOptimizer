@@ -72,7 +72,7 @@
         <div class="card-body">
           <p class="small text-muted" id="editorModeHint"></p>
           <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
-            <input type="search" id="rosterFilter" class="form-control form-control-sm" style="max-width:18rem" placeholder="بحث بالاسم أو الرقم…" autocomplete="off">
+            <input type="search" id="rosterFilter" class="form-control form-control-sm so-max-18rem" placeholder="بحث بالاسم أو الرقم…" autocomplete="off">
             <span class="small text-muted" id="rosterCount"></span>
             <span class="small text-muted ms-auto" id="autoSaveStatus"></span>
           </div>
@@ -212,11 +212,11 @@
           <div class="p-2 border-bottom bg-light">
             <div class="d-flex gap-2 flex-wrap align-items-center">
               <span class="small text-muted">إجراء سريع:</span>
-              <select id="quickPendingSelect" class="form-select form-select-sm" style="max-width:420px;">
+              <select id="quickPendingSelect" class="form-select form-select-sm so-max-420">
                 <option value="">اختر مسودة مرسلة...</option>
               </select>
               <button type="button" class="btn btn-sm btn-danger" id="btnQuickRejectPending">رفض وإرجاع</button>
-              <select id="pendingInstructorFilter" class="form-select form-select-sm" style="max-width:220px;" title="تصفية حسب الأستاذ">
+              <select id="pendingInstructorFilter" class="form-select form-select-sm so-max-220" title="تصفية حسب الأستاذ">
                 <option value="">كل الأساتذة</option>
               </select>
               <div class="form-check mb-0">
@@ -394,10 +394,15 @@
     }
 
     function esc(s) {
+      if (typeof window.escapeHtml === 'function') return window.escapeHtml(s);
       if (s == null) return '';
       const d = document.createElement('div');
       d.textContent = String(s);
       return d.innerHTML;
+    }
+    function escAttr(s) {
+      if (typeof window.escapeAttr === 'function') return window.escapeAttr(s);
+      return esc(s).replace(/"/g, '&quot;');
     }
 
     function computeTotal(coursework, midterm, finalExam, partial, final_, total) {
@@ -495,21 +500,21 @@
       ];
       if (phase === 'partial' || phase === 'combined') {
         cells.push(
-          '<td class="col-grade"><input type="number" min="0" max="100" step="0.01" class="form-control form-control-sm inp-coursework" data-idx="' + idx + '"' + (isReadOnly ? ' disabled' : '') + ' value="' + (row.coursework != null ? row.coursework : '') + '"></td>',
-          '<td class="col-grade"><input type="number" min="0" max="100" step="0.01" class="form-control form-control-sm inp-midterm" data-idx="' + idx + '"' + (isReadOnly || row.absent_midterm ? ' disabled' : '') + ' value="' + (row.midterm != null ? row.midterm : '') + '"></td>',
+          '<td class="col-grade"><input type="number" min="0" max="100" step="0.01" class="form-control form-control-sm inp-coursework" data-idx="' + idx + '"' + (isReadOnly ? ' disabled' : '') + ' value="' + escAttr(row.coursework != null ? row.coursework : '') + '"></td>',
+          '<td class="col-grade"><input type="number" min="0" max="100" step="0.01" class="form-control form-control-sm inp-midterm" data-idx="' + idx + '"' + (isReadOnly || row.absent_midterm ? ' disabled' : '') + ' value="' + escAttr(row.midterm != null ? row.midterm : '') + '"></td>',
           '<td class="col-grade text-center"><input type="checkbox" class="form-check-input inp-abs-midterm" data-idx="' + idx + '"' + (isReadOnly ? ' disabled' : '') + (row.absent_midterm ? ' checked' : '') + '></td>'
         );
       }
       if (phase === 'final') {
-        cells.push('<td class="col-grade mono carried-cell">' + fmtNum(carried) + '</td>');
+        cells.push('<td class="col-grade mono carried-cell">' + esc(fmtNum(carried)) + '</td>');
       }
       if (phase === 'final' || phase === 'combined') {
         cells.push(
-          '<td class="col-grade"><input type="number" min="0" max="100" step="0.01" class="form-control form-control-sm inp-final-exam" data-idx="' + idx + '"' + (isReadOnly || row.absent_final_exam ? ' disabled' : '') + ' value="' + (row.final_exam != null ? row.final_exam : '') + '"></td>',
+          '<td class="col-grade"><input type="number" min="0" max="100" step="0.01" class="form-control form-control-sm inp-final-exam" data-idx="' + idx + '"' + (isReadOnly || row.absent_final_exam ? ' disabled' : '') + ' value="' + escAttr(row.final_exam != null ? row.final_exam : '') + '"></td>',
           '<td class="col-grade text-center"><input type="checkbox" class="form-check-input inp-abs-final" data-idx="' + idx + '"' + (isReadOnly ? ' disabled' : '') + (row.absent_final_exam ? ' checked' : '') + '></td>'
         );
       }
-      cells.push('<td class="mono comp-cell">' + fmtNum(comp) + '</td>');
+      cells.push('<td class="mono comp-cell">' + esc(fmtNum(comp)) + '</td>');
       return cells.join('');
     }
 
@@ -942,9 +947,9 @@
         });
 
         const blocking = drafts.find(d => d.status === 'Draft' || d.status === 'Submitted');
-        let html = '<p class="small text-muted mb-2">الفصل: <strong>' + (sem || '—') + '</strong></p>';
+        let html = '<p class="small text-muted mb-2">الفصل: <strong>' + esc(sem || '—') + '</strong></p>';
         if (blocking) {
-          html += '<div class="alert alert-warning py-2 small">مسودة نشطة: <strong>' + blocking.course_name + '</strong> (' + blocking.status + '). أكملها أو سلّمها قبل بدء مقرر آخر.</div>';
+          html += '<div class="alert alert-warning py-2 small">مسودة نشطة: <strong>' + esc(blocking.course_name) + '</strong> (' + esc(blocking.status) + '). أكملها أو سلّمها قبل بدء مقرر آخر.</div>';
         }
         if (courses.length && !sections.length) {
           html += '<div class="alert alert-warning py-2 small">تنبيه: المقررات تظهر بدون <strong>مجموعة تدريس</strong> مرتبطة. روستر الطلاب يتطلب ربط التسجيلات بمجموعة التدريس أو صفاً في الجدول للفصل الحالي.</div>';
@@ -959,46 +964,46 @@
           const dPartial = bySection[key + '::partial'];
           const dFinal = bySection[key + '::final'];
           const d = dPartial || dFinal || bySection[key] || (!sid && !tgid ? bySection[String(cn) + '::'] : null);
-          const escCn = String(cn || '').replace(/"/g, '&quot;');
+          const escCn = escAttr(cn);
           const surveyLink = tgid
-            ? (' <a class="btn btn-sm btn-outline-secondary" href="/course_delivery_page?teaching_group_id=' + tgid + '">تقرير المقرر</a>')
+            ? (' <a class="btn btn-sm btn-outline-secondary" href="/course_delivery_page?teaching_group_id=' + escAttr(tgid) + '">تقرير المقرر</a>')
             : '';
           if (tgid || dPartial || dFinal) {
             html += '<div class="list-group-item flex-wrap gap-2" data-course-name="' + escCn + '">';
             html += '<div class="d-flex w-100 justify-content-between align-items-center flex-wrap gap-2">';
-            html += '<span>' + cn + (sub ? (' <span class="text-muted small">(' + sub + ')</span>') : '') + '</span>' + surveyLink + '</div>';
+            html += '<span>' + esc(cn) + (sub ? (' <span class="text-muted small">(' + esc(sub) + ')</span>') : '') + '</span>' + surveyLink + '</div>';
             html += '<div class="d-flex gap-2 flex-wrap mt-1">';
             ['partial', 'final'].forEach(ph => {
               const dd = ph === 'partial' ? dPartial : dFinal;
               const label = ph === 'partial' ? 'مسودة الجزئي' : 'مسودة النهائي';
               if (dd) {
-                html += '<span class="badge bg-secondary">' + label + ': ' + dd.status + '</span>';
-                html += '<button type="button" class="btn btn-sm btn-primary" data-open-draft="' + dd.id + '">' + label + ' — متابعة</button>';
+                html += '<span class="badge bg-secondary">' + label + ': ' + esc(dd.status) + '</span>';
+                html += '<button type="button" class="btn btn-sm btn-primary" data-open-draft="' + escAttr(dd.id) + '">' + label + ' — متابعة</button>';
               } else if (!blocking) {
                 html += '<button type="button" class="btn btn-sm btn-outline-primary js-new-draft" data-draft-phase="' + ph +
-                  '" data-new-course="' + encodeURIComponent(cn) + '" data-section-id="' + (sid || '') +
-                  '" data-teaching-group-id="' + tgid + '">' + label + ' — بدء</button>';
+                  '" data-new-course="' + encodeURIComponent(cn) + '" data-section-id="' + escAttr(sid || '') +
+                  '" data-teaching-group-id="' + escAttr(tgid) + '">' + label + ' — بدء</button>';
               }
             });
             html += '</div></div>';
           } else if (d) {
             const rejectNote = (d.note || '').trim();
             const rejectNoteHtml = (d.status === 'Rejected' && rejectNote)
-              ? ('<div class="small text-danger mt-1">سبب الإرجاع: ' + rejectNote + '</div>')
+              ? ('<div class="small text-danger mt-1">سبب الإرجاع: ' + esc(rejectNote) + '</div>')
               : '';
             html += '<div class="list-group-item d-flex justify-content-between align-items-center flex-wrap gap-2" data-course-name="' + escCn + '">';
-            html += '<span>' + cn + (sub ? (' <span class="text-muted small">(' + sub + ')</span>') : '') + '</span><span>';
-            html += '<span class="badge bg-secondary me-1">' + d.status + '</span>';
-            html += '<button type="button" class="btn btn-sm btn-primary" data-open-draft="' + d.id + '">متابعة</button>';
+            html += '<span>' + esc(cn) + (sub ? (' <span class="text-muted small">(' + esc(sub) + ')</span>') : '') + '</span><span>';
+            html += '<span class="badge bg-secondary me-1">' + esc(d.status) + '</span>';
+            html += '<button type="button" class="btn btn-sm btn-primary" data-open-draft="' + escAttr(d.id) + '">متابعة</button>';
             html += '</span>' + rejectNoteHtml + surveyLink + '</div>';
           } else {
             const disabled = blocking ? ' disabled' : '';
             html += '<div class="list-group-item d-flex justify-content-between align-items-center flex-wrap gap-2" data-course-name="' + escCn + '">';
-            html += '<span>' + cn + (sub ? (' <span class="text-muted small">(' + sub + ')</span>') : '') + '</span><span>';
+            html += '<span>' + esc(cn) + (sub ? (' <span class="text-muted small">(' + esc(sub) + ')</span>') : '') + '</span><span>';
             html += surveyLink;
             html += '<button type="button" class="btn btn-sm btn-outline-primary js-new-draft"' + disabled +
-              ' data-draft-phase="partial" data-new-course="' + encodeURIComponent(cn) + '" data-section-id="' + (sid || '') +
-              '" data-teaching-group-id="' + tgid + '">بدء مسودة</button>';
+              ' data-draft-phase="partial" data-new-course="' + encodeURIComponent(cn) + '" data-section-id="' + escAttr(sid || '') +
+              '" data-teaching-group-id="' + escAttr(tgid) + '">بدء مسودة</button>';
             html += '</span></div>';
           }
         });
@@ -1380,15 +1385,15 @@
         return;
       }
       let html = '<table class="table table-sm table-bordered"><thead><tr><th>الطالب</th>';
-      state.oaItems.forEach(it => { html += '<th class="small">' + (it.label || it.clo_code) + '</th>'; });
+      state.oaItems.forEach(it => { html += '<th class="small">' + esc(it.label || it.clo_code) + '</th>'; });
       html += '</tr></thead><tbody>';
       state.roster.forEach(st => {
-        html += '<tr><td class="small">' + st.student_id + '</td>';
+        html += '<tr><td class="small">' + esc(st.student_id) + '</td>';
         state.oaItems.forEach(it => {
           const k = it.id + '::' + st.student_id;
           const ex = state.oaScores[k] || {};
           const v = ex.score != null ? ex.score : '';
-          html += '<td><input type="number" step="0.01" min="0" class="form-control form-control-sm oa-score-inp" data-item="' + it.id + '" data-student="' + st.student_id + '" value="' + v + '"' + (readOnly ? ' disabled' : '') + '></td>';
+          html += '<td><input type="number" step="0.01" min="0" class="form-control form-control-sm oa-score-inp" data-item="' + escAttr(it.id) + '" data-student="' + escAttr(st.student_id) + '" value="' + escAttr(v) + '"' + (readOnly ? ' disabled' : '') + '></td>';
         });
         html += '</tr>';
       });
@@ -1560,7 +1565,7 @@
               const topicCount = (b.topics || []).length;
               tr.innerHTML = '<td>' + esc(b.course_name || '') + '</td><td>' + esc(b.created_by || '—') + '</td><td>' +
                 esc(b.version || 1) + '</td><td>' + esc(topicCount) + '</td><td>' +
-                '<div class="d-grid gap-1" style="min-width:130px;">' +
+                '<div class="d-grid gap-1 min-w-130">' +
                 '<a class="btn btn-sm btn-outline-primary" href="/course_delivery_hod_page">مراجعة</a>' +
                 '<button type="button" class="btn btn-sm btn-success" data-syllabus-approve="' + esc(b.id) + '">اعتماد</button>' +
                 '<button type="button" class="btn btn-sm btn-danger" data-syllabus-reject="' + esc(b.id) + '">إرجاع</button>' +
@@ -1699,7 +1704,7 @@
         }
         const tr = document.createElement('tr');
         tr.innerHTML = '<td>' + formatCourseGroupCell(p.course_name, p) + '</td><td>' + esc(p.instructor_name || '') + '</td><td>' + esc(p.submitted_at || '—') + '</td><td>' +
-          '<div class="d-grid gap-1" style="min-width:130px;">' +
+          '<div class="d-grid gap-1 min-w-130">' +
           '<button type="button" class="btn btn-sm btn-danger" data-return="' + esc(p.id) + '">رفض وإرجاع</button>' +
           '<button type="button" class="btn btn-sm btn-success" data-approve="' + esc(p.id) + '">اعتماد</button>' +
           '<button type="button" class="btn btn-sm btn-outline-secondary" data-preview="' + esc(p.id) + '">معاينة</button>' +
@@ -1726,7 +1731,7 @@
       if (p === 'partial') return 'جزئي';
       if (p === 'final') return 'نهائي';
       if (p === 'combined') return 'مجمّع';
-      return ph || '—';
+      return esc(ph || '—');
     }
 
     function draftStatusLabelAr(st) {
@@ -1735,7 +1740,7 @@
       if (s === 'Approved') return 'معتمدة';
       if (s === 'Rejected') return 'مرفوضة';
       if (s === 'Draft') return 'مسودة';
-      return s || '—';
+      return esc(s || '—');
     }
 
     async function openApproverCourseOverview(courseName) {

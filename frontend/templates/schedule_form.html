@@ -74,11 +74,11 @@
             </button>
           </div>
           <details class="mt-1" id="timeSlotsSettingsDetails">
-            <summary class="small text-muted" style="cursor:pointer">إعدادات الوقت (ملخص / متقدم) — التعديل اليومي من «تعديل فترات اليوم» داخل نافذة إدارة المقررات</summary>
+            <summary class="small text-muted so-cursor-pointer">إعدادات الوقت (ملخص / متقدم) — التعديل اليومي من «تعديل فترات اليوم» داخل نافذة إدارة المقررات</summary>
             <div class="mt-2">
               <div id="timeSlotsByDayEditor" class="time-slots-by-day-editor"></div>
               <details class="mt-2" id="legacyUnionSlotsDetails">
-                <summary class="small text-muted" style="cursor:pointer">قائمة موحّدة لكل الأيام (للتوافق)</summary>
+                <summary class="small text-muted so-cursor-pointer">قائمة موحّدة لكل الأيام (للتوافق)</summary>
                 <div class="mt-2">
                   <input id="customTimeSlotsInput" class="form-control form-control-sm"
                          placeholder="مثال: 08:00-10:00, 10:00-12:00, 12:00-14:00">
@@ -108,12 +108,12 @@
             <div class="col-md-3">
               <label class="form-label small mb-0" for="isdSemesterSeason">الفصل (اختياري)</label>
               <div class="d-flex gap-1">
-                <select id="isdSemesterSeason" class="form-select form-select-sm" style="max-width:6.5rem">
+                <select id="isdSemesterSeason" class="form-select form-select-sm so-max-6_5rem">
                   <option value="">—</option>
                   <option value="خريف">خريف</option>
                   <option value="ربيع">ربيع</option>
                 </select>
-                <select id="isdSemesterYear" class="form-select form-select-sm" dir="ltr" style="min-width:8rem">
+                <select id="isdSemesterYear" class="form-select form-select-sm so-min-8rem" dir="ltr">
                   <option value="">العام</option>
                 </select>
               </div>
@@ -129,7 +129,7 @@
               <button type="button" class="btn btn-outline-secondary btn-sm py-0" id="btnIsdSelectAllCourses">تحديد الكل</button>
               <button type="button" class="btn btn-outline-secondary btn-sm py-0" id="btnIsdClearCourses">إلغاء التحديد</button>
             </div>
-            <div id="isdCoursesList" class="border rounded p-2 bg-light" style="max-height:10rem;overflow:auto"></div>
+            <div id="isdCoursesList" class="border rounded p-2 bg-light so-scroll-10rem"></div>
           </div>
           <div id="isdOut" class="small mt-2"></div>
         </div>
@@ -149,7 +149,7 @@
               <span id="scheduleChartAdminBtns" class="d-inline-flex flex-wrap gap-1 align-items-center">
                 <div class="dropdown">
                   <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" id="btnScheduleViewMenu" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">عرض</button>
-                  <div class="dropdown-menu dropdown-menu-end p-2 schedule-view-menu" aria-labelledby="btnScheduleViewMenu" style="min-width: 15rem;">
+                  <div class="dropdown-menu dropdown-menu-end p-2 schedule-view-menu so-min-15rem" aria-labelledby="btnScheduleViewMenu">
                     <div class="form-check mb-1">
                       <input class="form-check-input" type="checkbox" id="optCompactView">
                       <label class="form-check-label" for="optCompactView">عرض مضغوط</label>
@@ -438,12 +438,22 @@
 <script src="/static/js/term-year-picker.js"></script>
 <script>
 /* ---------- Helpers ---------- */
-function escapeHtml(s){ return String(s||'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'); }
-function escapeAttr(s){ return String(s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;'); }
+function escapeHtml(s){
+  if (typeof window.escapeHtml === 'function' && window.escapeHtml !== escapeHtml) return window.escapeHtml(s);
+  return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+function escapeAttr(s){
+  if (typeof window.escapeAttr === 'function' && window.escapeAttr !== escapeAttr) return window.escapeAttr(s);
+  return String(s??'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/'/g,'&#39;').replace(/</g,'&lt;');
+}
 function showMsg(text, type='info', timeout=4000, targetId='sd_msg'){
   const box = document.getElementById(targetId);
   if(!box) return;
-  box.innerHTML = `<div class="alert alert-${type}">${text}</div>`;
+  if (typeof setSafeAlert === 'function') {
+    setSafeAlert(box, type, text || '');
+  } else {
+    box.innerHTML = text ? `<div class="alert alert-${type}">${escapeHtml(text)}</div>` : '';
+  }
   if(timeout>0){ setTimeout(()=> { box.innerHTML = ''; }, timeout); }
 }
 async function fetchJSON(url, opts){ const r = await fetch(url, opts); const j = await r.json().catch(()=>null); return {ok:r.ok, status:r.status, json:j}; }
@@ -2001,7 +2011,7 @@ function applyEditDaySlotsModal(){
 function renderTimeSlotsByDayEditor(){
   const host = document.getElementById('timeSlotsByDayEditor');
   if (!host) return;
-  let html = '<div class="table-responsive"><table class="table table-sm table-bordered mb-0 align-middle"><thead class="table-light"><tr><th style="width:7rem">اليوم</th><th>الفترات</th><th style="width:9rem"></th></tr></thead><tbody>';
+  let html = '<div class="table-responsive"><table class="table table-sm table-bordered mb-0 align-middle"><thead class="table-light"><tr><th class="so-w-7rem">اليوم</th><th>الفترات</th><th class="so-w-9rem"></th></tr></thead><tbody>';
   (DAYS || []).forEach(day => {
     const slots = (TIME_SLOTS_BY_DAY[day] || []).slice();
     const val = slots.length ? slots.join(', ') : '';
@@ -2326,7 +2336,13 @@ async function submitNormalizeTimes(){
     await loadSchedule();
     buildNormalizeTimesUI();
   } else {
-    if (msg) msg.innerHTML = `<div class="alert alert-danger p-2 mb-0">فشل التنفيذ: ${(j && j.message) ? j.message : resp.statusText}</div>`;
+    if (msg) {
+      if (typeof setSafeAlert === 'function') {
+        setSafeAlert(msg, 'danger', 'فشل التنفيذ: ' + ((j && j.message) ? j.message : resp.statusText));
+      } else {
+        msg.innerHTML = `<div class="alert alert-danger p-2 mb-0">فشل التنفيذ: ${escapeHtml((j && j.message) ? j.message : resp.statusText)}</div>`;
+      }
+    }
   }
 }
 
@@ -2756,8 +2772,17 @@ async function setupInstructorDeptStudentPanel(auth) {
   if (yearEl && window.TermYearPicker) {
     window.TermYearPicker.fetchOptions().then((j) => {
       const years = j.academic_years || [];
-      yearEl.innerHTML = '<option value=\"\">العام</option>' +
-        years.map((y) => `<option value=\"${y}\">${y}</option>`).join('');
+      yearEl.innerHTML = '';
+      const opt0 = document.createElement('option');
+      opt0.value = '';
+      opt0.textContent = 'العام';
+      yearEl.appendChild(opt0);
+      years.forEach((y) => {
+        const o = document.createElement('option');
+        o.value = String(y);
+        o.textContent = String(y);
+        yearEl.appendChild(o);
+      });
     }).catch(() => {});
   }
   seasonEl?.addEventListener('change', syncIsdSemester);
@@ -3111,7 +3136,7 @@ async function refreshGeneralGroupsPanel(){
         `<div class="flex-grow-1">` +
         `<div><strong>${_ggEsc(name)}</strong> ${badges.join(' ')}</div>` +
         (metaLine ? `<div class="text-muted">${_ggEsc(metaLine)}</div>` : '') +
-        (preview ? `<div class="small mt-1" style="direction:rtl">${preview}</div>` : '<div class="small text-muted mt-1">لا أوقات معلنة بعد من الاتجاه العام</div>') +
+        (preview ? `<div class="small mt-1 so-dir-rtl">${preview}</div>` : '<div class="small text-muted mt-1">لا أوقات معلنة بعد من الاتجاه العام</div>') +
         `</div>` +
         `<div class="d-flex flex-wrap gap-1">` +
         (c.times_changed
@@ -3180,7 +3205,7 @@ async function openGeneralGroupPicker(courseName){
         : 'عرض التوزيع فقط — عيّن المجموعة من الخطة أو التسجيل الفعلي.';
     }
     body.innerHTML = opts.map(o => {
-      const slots = (o.slots || []).map(s => `${s.day || ''} ${s.time || ''}`).filter(Boolean).join('<br>') || '—';
+      const slots = (o.slots || []).map(s => _ggEsc([s.day, s.time].filter(Boolean).join(' '))).filter(Boolean).join('<br>') || '—';
       const enrolled = Number(o.enrolled_count || 0);
       const capMax = (o.capacity_max != null && Number(o.capacity_max) > 0) ? Number(o.capacity_max) : null;
       const cap = capMax != null ? `${enrolled} / ${capMax}` : (enrolled > 0 ? `${enrolled} · بلا حد` : 'بلا حد');

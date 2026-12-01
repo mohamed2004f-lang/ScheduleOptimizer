@@ -65,13 +65,24 @@ def test_nav_role_secondary_and_expanded_order_config():
     assert "COMPACT_PRIMARY_ORDER" not in NAV_JS
     assert "navDensityToggleWrap" not in NAV
     assert "navStaffCompactMoreWrap" not in NAV
-    assert "nav-staff-expanded" in NAV
+    # الصنف يُضاف من JS وليس من القالب الثابت
+    assert "nav-staff-expanded" in NAV_JS
     # رئيس القسم: الجودة primary مثل القيادات + اعتماد القسم في الترتيب
     assert "'head_of_department'" in NAV_CODE
     assert "navHodCourseDeliveryWrap" in NAV
     hod_block_start = NAV_JS.find("head_of_department: [")
     assert hod_block_start > 0
     assert "navHodCourseDeliveryWrap" in NAV_JS[hod_block_start : hod_block_start + 2500]
+
+
+def test_nav_freeze_guards_after_dropdown_patch():
+    assert "dispose()" not in NAV_SHELL
+    assert "display: 'static'" in NAV_SHELL or 'display: "static"' in NAV_SHELL
+    m = __import__("re").search(
+        r"function\s+navHide\s*\(\s*el\s*\)\s*\{([^}]{0,240})\}",
+        NAV_JS,
+    )
+    assert m and "navHide(" not in m.group(1)
 
 
 def test_hod_head_ops_caps_and_quality():

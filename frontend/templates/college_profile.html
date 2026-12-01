@@ -437,7 +437,7 @@
         glos.forEach(glo => {
           const k = ig.code + '|' + glo.code;
           const on = cellMap[k];
-          html += '<td class="text-center ig-glo-cell' + (editOn() ? ' cursor-pointer' : '') + '" data-ig="' + esc(ig.code) + '" data-glo="' + esc(glo.code) + '" style="background:' + (on ? '#d1e7dd' : '#f8f9fa') + '">' + (on ? '●' : '·') + '</td>';
+          html += '<td class="text-center ig-glo-cell' + (editOn() ? ' cursor-pointer' : '') + '" data-ig="' + esc(ig.code) + '" data-glo="' + esc(glo.code) + '" class="' + (on ? 'so-bg-ok' : 'so-bg-f8') + '">' + (on ? '●' : '·') + '</td>';
         });
         html += '</tr>';
       });

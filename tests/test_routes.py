@@ -46,14 +46,13 @@ class TestPublicRoutes:
             resp = c.get("/admin/system_diagnostics")
             assert resp.status_code in (401, 403, 302)
 
-    def test_login_page_accessible(self, client):
-        """GET /login يجب أن يكون متاحاً (200 أو 500 إذا كان القالب غير موجود في بيئة الاختبار)."""
-        resp = client.get("/login")
-        # In test environment templates may not be available, so 500 is acceptable.
-        # The key assertion is that it does NOT return 401/403 (i.e., it's not auth-protected).
-        assert resp.status_code in (200, 500)
-        assert resp.status_code != 401
-        assert resp.status_code != 403
+    def test_login_page_accessible(self, app):
+        """GET /login متاح للزائر؛ إن وُجدت جلسة قد يُحوَّل (302) وهذا مقبول."""
+        with app.test_client() as c:
+            resp = c.get("/login", follow_redirects=False)
+            # 200 صفحة الدخول؛ 302 إن كان مسجّلاً؛ 500 إن غاب القالب في بيئة ناقصة
+            assert resp.status_code in (200, 302, 500)
+            assert resp.status_code not in (401, 403)
 
 
 # ═══════════════════════════════════════════════════════

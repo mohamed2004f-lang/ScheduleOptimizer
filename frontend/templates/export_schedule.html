@@ -35,14 +35,14 @@
       {% for r in rows %}
       <tr>
         <td>{{ r.section_id if r.section_id is defined else '' }}</td>
-        <td style="text-align:right">{{ r.course_name if r.course_name is defined else '' }}</td>
+        <td class="so-text-end">{{ r.course_name if r.course_name is defined else '' }}</td>
         <td>{{ r.day if r.day is defined else '' }}</td>
         <td>{{ r.time if r.time is defined else '' }}</td>
         <td>{{ r.room if r.room is defined else '' }}</td>
         <td>{{ r.instructor if r.instructor is defined else '' }}</td>
       </tr>
       {% else %}
-      <tr><td colspan="6" style="text-align:center">لا توجد بيانات</td></tr>
+      <tr><td class="so-text-center" colspan="6">لا توجد بيانات</td></tr>
       {% endfor %}
     </tbody>
   </table>

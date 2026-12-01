@@ -3,156 +3,12 @@
 {% set nis = nav_shell_instructor|default(ui_context.nav_shell_instructor|default(false)) if ui_context is defined else nav_shell_instructor|default(false) %}
 {% set nsss = nav_shell_supervisor|default(ui_context.nav_shell_supervisor|default(false)) if ui_context is defined else nav_shell_supervisor|default(false) %}
 {% set nstaff = nav_shell_staff|default(ui_context.nav_shell_staff|default(false)) if ui_context is defined else nav_shell_staff|default(false) %}
+<link rel="stylesheet" href="/static/css/nav-shell-critical.css?v=20261201">
 {% if nss %}
-<style id="navShellStudentCritical">
-  html.nav-shell-student-pending .app-navbar .navbar-nav > .nav-item:not(#navStudentPortalWrap):not(#navStudentRegistrationsWrap):not(#navStudentMoreWrap),
-  .nav-shell-student #navDashboardWrap,
-  .nav-shell-student #navStudentAffairsWrap,
-  .nav-shell-student #navAcademicRecordsMenuWrap,
-  .nav-shell-student #navPlanningMenuWrap,
-  .nav-shell-student #navCatalogWrap,
-  .nav-shell-student #navFacultySupervisionWrap,
-  .nav-shell-student #navAdminSettingsWrap,
-  .nav-shell-student #navQualityAccreditationWrap,
-  .nav-shell-student #navArchivesMenuWrap,
-  .nav-shell-student #navMyCoursesWrap,
-  .nav-shell-student #navInstructorMoreWrap,
-  .nav-shell-student #navInstructorGradeDraftsWrap,
-  .nav-shell-student #navInsLibraryWrap,
-  .nav-shell-student #navInsQualityHubWrap,
-  .nav-shell-student #navInsIloCatalogWrap,
-  .nav-shell-student #navInstructorRowBreak,
-  .nav-shell-student #navInsMyScheduleWrap,
-  .nav-shell-student #navInsMyExamsWrap,
-  .nav-shell-student #navInsMyAttendanceWrap,
-  .nav-shell-student #navInsScheduleWrap,
-  .nav-shell-student #navInsCalendarWrap,
-  .nav-shell-student #navInsMidtermsWrap,
-  .nav-shell-student #navInsFinalsWrap,
-  .nav-shell-student #navInsAttendanceWrap,
-  .nav-shell-student #navInsSupervisorWrap,
-  .nav-shell-student #navInsQualityAssistantWrap,
-  .nav-shell-student #navInsStudentLoWrap {
-    display: none !important;
-    pointer-events: none !important;
-  }
-  .nav-shell-student #navStudentPortalWrap,
-  .nav-shell-student #navStudentRegistrationsWrap,
-  .nav-shell-student #navStudentMoreWrap { display: list-item !important; }
-</style>
 <script nonce="{{ csp_nonce }}" src="/static/js/nav-shell-pending.js?v=20260816" data-nav-shell="student"></script>
 {% elif nis %}
-<style id="navShellInstructorCritical">
-  html.nav-shell-instructor-pending .app-navbar .navbar-nav > .nav-item:not(#navMyCoursesWrap):not(#navInstructorGradeDraftsWrap):not(#navInsLibraryWrap):not(#navInsQualityHubWrap):not(#navInsIloCatalogWrap):not(#navInstructorRowBreak):not(#navInsMyScheduleWrap):not(#navInsMyExamsWrap):not(#navInsMyAttendanceWrap):not(#navInsCalendarWrap):not(#navInsMidtermsWrap):not(#navInsFinalsWrap):not(#navInsAttendanceWrap):not(#navInsSupervisorWrap):not(#navInsQualityAssistantWrap):not(#navInsStudentLoWrap):not(#navArchivesMenuWrap),
-  .nav-shell-instructor #navDashboardWrap,
-  .nav-shell-instructor #navStudentAffairsWrap,
-  .nav-shell-instructor #navAcademicRecordsMenuWrap,
-  .nav-shell-instructor #navPlanningMenuWrap,
-  .nav-shell-instructor #navCatalogWrap,
-  .nav-shell-instructor #navFacultySupervisionWrap,
-  .nav-shell-instructor #navAdminSettingsWrap,
-  .nav-shell-instructor #navQualityAccreditationWrap,
-  .nav-shell-instructor #navSupervisorPortalWrap,
-  .nav-shell-instructor #navHodCourseDeliveryWrap,
-  .nav-shell-instructor #navStudentPortalWrap,
-  .nav-shell-instructor #navStudentRegistrationsWrap,
-  .nav-shell-instructor #navStudentMoreWrap,
-  .nav-shell-instructor #navInstructorMoreWrap {
-    display: none !important;
-    pointer-events: none !important;
-  }
-  .nav-shell-instructor #mainNav > .navbar-nav {
-    display: flex !important;
-    flex-wrap: wrap !important;
-    align-items: center;
-    width: 100%;
-    row-gap: 0.15rem;
-  }
-  .nav-shell-instructor .instructor-nav-break {
-    flex-basis: 100% !important;
-    width: 100% !important;
-    height: 0 !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    overflow: hidden !important;
-    border: 0 !important;
-    list-style: none !important;
-  }
-  .nav-shell-instructor #navMyCoursesWrap,
-  .nav-shell-instructor #navInstructorGradeDraftsWrap,
-  .nav-shell-instructor #navInsLibraryWrap,
-  .nav-shell-instructor #navInsQualityHubWrap,
-  .nav-shell-instructor #navInsIloCatalogWrap,
-  .nav-shell-instructor #navInstructorRowBreak,
-  .nav-shell-instructor #navInsMyScheduleWrap,
-  .nav-shell-instructor #navInsMyExamsWrap,
-  .nav-shell-instructor #navInsMyAttendanceWrap,
-  .nav-shell-instructor #navInsCalendarWrap,
-  .nav-shell-instructor #navInsMidtermsWrap,
-  .nav-shell-instructor #navInsFinalsWrap,
-  .nav-shell-instructor #navInsAttendanceWrap {
-    display: list-item !important;
-  }
-  /* الجدول الدراسي محرر للإدارة/رئيس القسم — ليس في قائمة الأستاذ */
-  .nav-shell-instructor #navInsScheduleWrap {
-    display: none !important;
-    pointer-events: none !important;
-  }
-  .nav-shell-instructor #navArchivesMenuWrap { display: list-item !important; }
-  .nav-shell-instructor .navbar-nav > .nav-item > .nav-link {
-    padding-top: 0.35rem;
-    padding-bottom: 0.35rem;
-    white-space: nowrap;
-  }
-</style>
 <script nonce="{{ csp_nonce }}" src="/static/js/nav-shell-pending.js?v=20260816" data-nav-shell="instructor"></script>
 {% elif nsss %}
-<style id="navShellSupervisorCritical">
-  html.nav-shell-supervisor-pending .app-navbar .navbar-nav > .nav-item:not(#navSupervisorPortalWrap):not(#navSupervisorSurveysWrap):not(#navSupQualityReportWrap):not(#navSupTranscriptWrap):not(#navSupPerformanceWrap):not(#navSupSummaryPdfWrap):not(#navSupSurveysFullWrap),
-  .nav-shell-supervisor #navDashboardWrap,
-  .nav-shell-supervisor #navStudentAffairsWrap,
-  .nav-shell-supervisor #navAcademicRecordsMenuWrap,
-  .nav-shell-supervisor #navDeptReportsMenuWrap,
-  .nav-shell-supervisor #navPlanningMenuWrap,
-  .nav-shell-supervisor #navCatalogWrap,
-  .nav-shell-supervisor #navFacultySupervisionWrap,
-  .nav-shell-supervisor #navAdminSettingsWrap,
-  .nav-shell-supervisor #navQualityAccreditationWrap,
-  .nav-shell-supervisor #navArchivesMenuWrap,
-  .nav-shell-supervisor #navMyCoursesWrap,
-  .nav-shell-supervisor #navInstructorMoreWrap,
-  .nav-shell-supervisor #navInstructorGradeDraftsWrap,
-  .nav-shell-supervisor #navInsLibraryWrap,
-  .nav-shell-supervisor #navInsQualityHubWrap,
-  .nav-shell-supervisor #navInsIloCatalogWrap,
-  .nav-shell-supervisor #navInstructorRowBreak,
-  .nav-shell-supervisor #navInsMyScheduleWrap,
-  .nav-shell-supervisor #navInsMyExamsWrap,
-  .nav-shell-supervisor #navInsMyAttendanceWrap,
-  .nav-shell-supervisor #navInsScheduleWrap,
-  .nav-shell-supervisor #navInsCalendarWrap,
-  .nav-shell-supervisor #navInsMidtermsWrap,
-  .nav-shell-supervisor #navInsFinalsWrap,
-  .nav-shell-supervisor #navInsAttendanceWrap,
-  .nav-shell-supervisor #navInsSupervisorWrap,
-  .nav-shell-supervisor #navInsQualityAssistantWrap,
-  .nav-shell-supervisor #navInsStudentLoWrap,
-  .nav-shell-supervisor #navHodCourseDeliveryWrap,
-  .nav-shell-supervisor #navStudentPortalWrap,
-  .nav-shell-supervisor #navStudentRegistrationsWrap,
-  .nav-shell-supervisor #navStudentMoreWrap,
-  .nav-shell-supervisor #navSupCollegeStoryWrap {
-    display: none !important;
-    pointer-events: none !important;
-  }
-  .nav-shell-supervisor #navSupervisorPortalWrap,
-  .nav-shell-supervisor #navSupervisorSurveysWrap,
-  .nav-shell-supervisor #navSupQualityReportWrap,
-  .nav-shell-supervisor #navSupTranscriptWrap,
-  .nav-shell-supervisor #navSupPerformanceWrap,
-  .nav-shell-supervisor #navSupSummaryPdfWrap,
-  .nav-shell-supervisor #navSupSurveysFullWrap { display: list-item !important; }
-</style>
 <script nonce="{{ csp_nonce }}" src="/static/js/nav-shell-pending.js?v=20260816" data-nav-shell="supervisor"></script>
 {% endif %}
 <link rel="stylesheet" href="/static/styles.css?v=20261117conflict">
@@ -160,68 +16,16 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/css/theme-mechanical-engineering.css">
-<link rel="stylesheet" href="/static/css/ui-consistency.css?v=20260912a">
-<style id="navLabelCritical">
-  /* منع تكرار التسميات قبل/بدون تحميل ورقة الأنماط — الموسع دائماً */
-  .app-navbar .nav-label-full { display: none !important; }
-  .app-navbar .nav-label-short { display: inline !important; }
-  .app-navbar.nav-staff-expanded .navbar-collapse .navbar-nav,
-  .app-navbar.nav-staff-expanded #mainNav .navbar-nav,
-  .app-navbar.nav-shell-supervisor .navbar-collapse .navbar-nav,
-  .app-navbar.nav-shell-supervisor #mainNav .navbar-nav {
-    display: grid !important;
-    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
-    grid-auto-flow: row !important;
-    width: 100% !important;
-  }
-  .app-navbar.nav-staff-expanded .navbar-collapse,
-  .app-navbar.nav-staff-expanded #mainNav,
-  .app-navbar.nav-shell-supervisor .navbar-collapse,
-  .app-navbar.nav-shell-supervisor #mainNav {
-    width: 100% !important;
-    flex-basis: 100% !important;
-  }
-  .app-navbar.nav-staff-expanded .navbar-nav > .nav-item > .nav-link,
-  .app-navbar.nav-shell-supervisor .navbar-nav > .nav-item > .nav-link {
-    font-size: 0.875rem !important;
-  }
-  @media (max-width: 991.98px) {
-    .app-navbar.nav-staff-expanded .navbar-collapse .navbar-nav,
-    .app-navbar.nav-staff-expanded #mainNav .navbar-nav,
-    .app-navbar.nav-shell-supervisor .navbar-collapse .navbar-nav,
-    .app-navbar.nav-shell-supervisor #mainNav .navbar-nav {
-      display: flex !important;
-      flex-direction: column !important;
-      flex-wrap: nowrap !important;
-      grid-template-columns: none !important;
-      align-items: stretch !important;
-      gap: 0 !important;
-      padding: 0.25rem 0 !important;
-    }
-  }
-  #qualityAccreditationMenuList,
-  #academicRecordsMenuList {
-    max-height: min(70vh, 32rem);
-    overflow-y: auto;
-  }
-</style>
+<link rel="stylesheet" href="/static/css/ui-consistency.css?v=20261201c">
 <link rel="stylesheet" href="/static/css/page-guide.css">
 <link rel="stylesheet" href="/static/css/page-hints.css">
 <link rel="stylesheet" href="/static/css/term-help.css">
 <link rel="stylesheet" href="/static/vendor/fontawesome/all.min.css">
 <meta name="csrf-token" content="{{ csrf_token() }}">
-<script nonce="{{ csp_nonce }}">
-(function(){
-  var m = document.querySelector('meta[name="csrf-token"]');
-  var t = m ? (m.getAttribute('content') || '') : '';
-  window.__CSRF_TOKEN__ = t;
-  if (m && document.head && m.parentNode !== document.head && !document.head.querySelector('meta[name="csrf-token"]')) {
-    document.head.appendChild(m.cloneNode(true));
-  }
-})();
-</script>
+<meta name="csp-nonce" content="{{ csp_nonce }}">
+<script nonce="{{ csp_nonce }}" src="/static/js/csrf-bootstrap.js?v=20261201"></script>
 <meta name="show-dev-hints" content="{{ '1' if show_dev_hints else '0' }}">
-<script nonce="{{ csp_nonce }}" src="/static/js/common.js?v=20260817"></script>
+<script nonce="{{ csp_nonce }}" src="/static/js/common.js?v=20261201csp"></script>
 <script nonce="{{ csp_nonce }}" src="/static/js/capability-ui.js?v=20261010caps"></script>
 <script nonce="{{ csp_nonce }}" src="/static/js/schedule-stage-grid.js?v=20261117packd"></script>
 <script nonce="{{ csp_nonce }}" src="/static/js/guide-catalog.js"></script>
@@ -232,7 +36,7 @@
 
 <!-- Loading Overlay -->
 <div class="loading-overlay" id="loadingOverlay" aria-hidden="true">
-  <div class="spinner-border" role="status" style="width: 3rem; height: 3rem;">
+  <div class="spinner-border so-spinner-3" role="status">
     <span class="visually-hidden">جاري التحميل...</span>
   </div>
 </div>
@@ -242,7 +46,12 @@
 <!-- top banner with logo and small subtitle -->
 <header class="app-topbar">
   <div class="container-fluid">
-    <div id="scheduleChangeBanner" class="alert alert-warning py-2 px-3 mb-2 d-none" style="border-radius:10px;">
+    <div id="mfaSoftNagBanner" class="alert alert-warning py-2 px-3 mb-2 d-none" role="status">
+      تنبيه أمني: يلزم تفعيل المصادقة الثنائية لحسابك الأكاديمي.
+      حمّل تطبيق Authenticator ثم
+      <a href="/mfa/setup" class="alert-link ms-1">أكمل الإعداد من هنا</a>.
+    </div>
+    <div id="scheduleChangeBanner" class="alert alert-warning py-2 px-3 mb-2 d-none rounded-10">
       <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
         <div>
           <strong>تنبيه</strong>: تم تعديل الجدول الدراسي بعد اعتماده.
@@ -269,7 +78,7 @@
       <div class="app-actions">
         <a class="btn-topbar-notify position-relative" id="navNotificationsTop" href="/notifications_center" title="الإشعارات" aria-label="الإشعارات">
           <i class="fa-regular fa-bell" aria-hidden="true"></i>
-          <span class="badge rounded-pill bg-danger position-absolute top-0 start-100 translate-middle d-none" id="navNotificationsBadge" style="font-size:0.65rem;">0</span>
+          <span class="badge rounded-pill bg-danger position-absolute top-0 start-100 translate-middle d-none so-fs-65" id="navNotificationsBadge">0</span>
         </a>
         <button type="button" class="btn-theme-toggle" id="themeToggleBtn" aria-label="تبديل الوضع الليلي" title="الوضع الليلي">
           <i class="fa-solid fa-moon" aria-hidden="true"></i>
@@ -319,17 +128,17 @@
 {% endif %}
 
 <!-- تبديل وضع العمل: أستاذ/مشرف (حساب مُشرف) أو رئيس قسم/أستاذ/مشرف -->
-<div id="activeModeBanner" class="container-fluid py-2 mb-0 d-none alert alert-info rounded-0 border-0 border-bottom border-primary border-3" role="region" aria-label="تبديل وضع العمل" style="border-radius:0!important;">
+<div id="activeModeBanner" class="container-fluid py-2 mb-0 d-none alert alert-info rounded-0 border-0 border-bottom border-primary border-3 rounded-0-important" role="region" aria-label="تبديل وضع العمل">
   <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
     <div class="small fw-semibold">
       <i class="fa-solid fa-right-left ms-1" aria-hidden="true"></i>
       <span id="activeModeBannerLabel">وضع العمل</span>
     </div>
-    <div class="btn-group btn-group-sm" role="group" aria-label="تبديل وضع العمل — أستاذ ومشرف" id="activeModeDualGroup" style="display:none;">
+    <div class="btn-group btn-group-sm d-none" role="group" aria-label="تبديل وضع العمل — أستاذ ومشرف" id="activeModeDualGroup">
       <button type="button" class="btn btn-outline-primary" id="btnActiveModeInstructor">وضع الأستاذ</button>
       <button type="button" class="btn btn-outline-primary" id="btnActiveModeSupervisor">وضع المشرف الأكاديمي</button>
     </div>
-    <div class="btn-group btn-group-sm flex-wrap" role="group" aria-label="تبديل وضع العمل — رئيس قسم" id="activeModeTripleGroup" style="display:none;">
+    <div class="btn-group btn-group-sm flex-wrap d-none" role="group" aria-label="تبديل وضع العمل — رئيس قسم" id="activeModeTripleGroup">
       <button type="button" class="btn btn-outline-primary" id="btnActiveModeHead">رئيس القسم</button>
       <button type="button" class="btn btn-outline-primary" id="btnHodInstructor">وضع الأستاذ</button>
       <button type="button" class="btn btn-outline-primary" id="btnHodSupervisor">وضع المشرف الأكاديمي</button>
@@ -338,7 +147,7 @@
 </div>
 
 <!-- سياق قسم المسؤول: تصفية بيانات (لا يغيّر الدور الوظيفي) -->
-<div id="adminDeptScopeBanner" class="container-fluid py-2 mb-0 d-none border-bottom border-secondary border-opacity-25 bg-body-tertiary" role="region" aria-label="نطاق عرض البيانات" style="border-radius:0!important;">
+<div id="adminDeptScopeBanner" class="container-fluid py-2 mb-0 d-none border-bottom border-secondary border-opacity-25 bg-body-tertiary rounded-0-important" role="region" aria-label="نطاق عرض البيانات">
   <div class="d-flex flex-wrap align-items-center gap-2">
     <div class="small fw-semibold text-body-secondary d-flex align-items-center gap-1 flex-wrap">
       <i class="fa-solid fa-building-columns ms-1" aria-hidden="true"></i>
@@ -390,161 +199,161 @@
     <div class="collapse navbar-collapse" id="mainNav">
       <ul class="navbar-nav me-auto mb-2 mb-lg-0">
         <!-- عام -->
-        <li class="nav-item" id="navDashboardWrap" style="display:{% if nss or nis %}none{% elif nstaff %}list-item{% else %}none{% endif %};">
+        <li class="nav-item {% if nss or nis or not nstaff %}d-none{% endif %}" id="navDashboardWrap">
           <a class="nav-link" id="navDashboard" href="/dashboard">
             <i class="fa-solid fa-gauge-high ms-1"></i>
             <span class="nav-label-full">لوحة القيادة</span><span class="nav-label-short">لوحة القيادة</span>
           </a>
         </li>
-        <li class="nav-item" id="navMyCoursesWrap" style="display:{% if nis %}list-item{% else %}none{% endif %};">
+        <li class="nav-item {% if not nis %}d-none{% endif %}" id="navMyCoursesWrap">
           <a class="nav-link" id="navMyCourses" href="/my_courses">
             <i class="fa-solid fa-chalkboard-user ms-1"></i> مقرراتي
           </a>
         </li>
-        <li class="nav-item" id="navSupervisorPortalWrap" style="display:none;">
+        <li class="nav-item d-none" id="navSupervisorPortalWrap">
           <a class="nav-link" id="navSupervisorPortal" href="/enrollment_plans" title="الإشراف وتسجيل المقررات">
             <i class="fa-solid fa-user-tie ms-1"></i> الإشراف وتسجيل المقررات
           </a>
         </li>
-        <li class="nav-item" id="navSupervisorSurveysWrap" style="display:none;">
+        <li class="nav-item d-none" id="navSupervisorSurveysWrap">
           <a class="nav-link" id="navSupervisorSurveys" href="/academic_quality/supervisor/quality-hub" title="استبيانات المشرف">
             <i class="fa-solid fa-pen-to-square ms-1"></i> استبياناتي
             <span class="badge rounded-pill bg-warning text-dark ms-1 d-none" id="navSupervisorSurveysBadge">0</span>
           </a>
         </li>
-        <li class="nav-item" id="navSupCollegeStoryWrap" style="display:none;">
+        <li class="nav-item d-none" id="navSupCollegeStoryWrap">
           <a class="nav-link" id="navSupCollegeStory" href="/academic_quality/ilo/outcomes-map" title="هوية الكلية وبرنامجك">
             <i class="fa-solid fa-building-columns ms-1"></i> هوية الكلية
           </a>
         </li>
-        <li class="nav-item" id="navSupQualityReportWrap" style="display:none;">
+        <li class="nav-item d-none" id="navSupQualityReportWrap">
           <a class="nav-link" id="navSupQualityReport" href="/supervisor_quality_report_page" title="تقرير الإرشاد (كمي)">
             <i class="fa-solid fa-chart-line ms-1"></i> تقرير الإرشاد
           </a>
         </li>
-        <li class="nav-item" id="navSupTranscriptWrap" style="display:none;">
+        <li class="nav-item d-none" id="navSupTranscriptWrap">
           <a class="nav-link" id="navSupTranscript" href="/transcript_page" title="كشف درجات طالب">
             <i class="fa-regular fa-file-lines ms-1"></i> كشف طالب
           </a>
         </li>
-        <li class="nav-item" id="navSupPerformanceWrap" style="display:none;">
+        <li class="nav-item d-none" id="navSupPerformanceWrap">
           <a class="nav-link" id="navSupPerformance" href="/performance_report" title="تقرير الأداء">
             <i class="fa-solid fa-user-graduate ms-1"></i> تقرير الأداء
           </a>
         </li>
-        <li class="nav-item" id="navSupSummaryPdfWrap" style="display:none;">
+        <li class="nav-item d-none" id="navSupSummaryPdfWrap">
           <a class="nav-link" id="navSupSummaryPdf" href="/supervisors/summary.pdf" target="_blank" title="PDF ملخص الفصل">
             <i class="fa-regular fa-file-pdf ms-1"></i> PDF ملخص
           </a>
         </li>
-        <li class="nav-item" id="navSupSurveysFullWrap" style="display:none;">
+        <li class="nav-item d-none" id="navSupSurveysFullWrap">
           <a class="nav-link" id="navSupSurveysFull" href="/academic_quality/surveys" title="صفحة التعبئة الكاملة">
             <i class="fa-solid fa-list-check ms-1"></i> تعبئة كاملة
           </a>
         </li>
-        <li class="nav-item" id="navInstructorGradeDraftsWrap" style="display:{% if nis %}list-item{% else %}none{% endif %};">
+        <li class="nav-item {% if not nis %}d-none{% endif %}" id="navInstructorGradeDraftsWrap">
           <a class="nav-link" id="navInstructorGradeDrafts" href="/grade_drafts">
             <i class="fa-solid fa-file-pen ms-1"></i> مسودات الدرجات
           </a>
         </li>
         <!-- شريط الأستاذ الموسّع — سطر 1: تشغيل المقرر -->
-        <li class="nav-item" id="navInsLibraryWrap" style="display:{% if nis %}list-item{% else %}none{% endif %};">
+        <li class="nav-item {% if not nis %}d-none{% endif %}" id="navInsLibraryWrap">
           <a class="nav-link" id="navInsLibrary" href="/instructor_library">
             <i class="fa-solid fa-folder-open ms-1"></i> مكتبي
           </a>
         </li>
-        <li class="nav-item" id="navInsMyContactWrap" style="display:{% if nis %}list-item{% else %}none{% endif %};">
+        <li class="nav-item {% if not nis %}d-none{% endif %}" id="navInsMyContactWrap">
           <a class="nav-link" id="navInsMyContact" href="/my_contact">
             <i class="fa-solid fa-address-card ms-1"></i> تواصلي
           </a>
         </li>
-        <li class="nav-item" id="navInsQualityHubWrap" style="display:{% if nis %}list-item{% else %}none{% endif %};">
+        <li class="nav-item {% if not nis %}d-none{% endif %}" id="navInsQualityHubWrap">
           <a class="nav-link" id="navInsQualityHub" href="/academic_quality/instructor/quality-hub">
             <i class="fa-solid fa-shield-halved ms-1"></i> ضمان الجودة
           </a>
         </li>
-        <li class="nav-item" id="navInsIloCatalogWrap" style="display:{% if nis %}list-item{% else %}none{% endif %};">
+        <li class="nav-item {% if not nis %}d-none{% endif %}" id="navInsIloCatalogWrap">
           <a class="nav-link" id="navInsIloCatalog" href="/academic_quality/ilo/outcomes-map">
             <i class="fa-solid fa-diagram-project ms-1"></i> هوية الكلية وبرنامجك
           </a>
         </li>
-        <li class="nav-item instructor-nav-break" id="navInstructorRowBreak" style="display:{% if nis %}list-item{% else %}none{% endif %};" aria-hidden="true"></li>
+        <li class="nav-item instructor-nav-break {% if not nis %}d-none{% endif %}" id="navInstructorRowBreak" aria-hidden="true"></li>
         <!-- سطر 2: جداول ومتابعة -->
-        <li class="nav-item" id="navInsMyScheduleWrap" style="display:{% if nis %}list-item{% else %}none{% endif %};">
+        <li class="nav-item {% if not nis %}d-none{% endif %}" id="navInsMyScheduleWrap">
           <a class="nav-link" id="navInsMySchedule" href="/my_schedule">
             <i class="fa-solid fa-calendar-week ms-1"></i> جدولي
           </a>
         </li>
-        <li class="nav-item" id="navInsMyExamsWrap" style="display:{% if nis %}list-item{% else %}none{% endif %};">
+        <li class="nav-item {% if not nis %}d-none{% endif %}" id="navInsMyExamsWrap">
           <a class="nav-link" id="navInsMyExams" href="/my_exams">
             <i class="fa-solid fa-file-circle-check ms-1"></i> امتحاناتي
           </a>
         </li>
-        <li class="nav-item" id="navInsMyAttendanceWrap" style="display:{% if nis %}list-item{% else %}none{% endif %};">
+        <li class="nav-item {% if not nis %}d-none{% endif %}" id="navInsMyAttendanceWrap">
           <a class="nav-link" id="navInsMyAttendance" href="/my_attendance">
             <i class="fa-solid fa-user-check ms-1"></i> حضور مقرراتي
           </a>
         </li>
-        <li class="nav-item" id="navInsScheduleWrap" style="display:none;">
+        <li class="nav-item d-none" id="navInsScheduleWrap">
           <a class="nav-link" id="navInsSchedule" href="/schedule_form">
             <i class="fa-solid fa-table ms-1"></i> الجدول الدراسي
           </a>
         </li>
-        <li class="nav-item" id="navInsCalendarWrap" style="display:{% if nis %}list-item{% else %}none{% endif %};">
+        <li class="nav-item {% if not nis %}d-none{% endif %}" id="navInsCalendarWrap">
           <a class="nav-link" id="navInsCalendar" href="/academic_calendar_page">
             <i class="fa-regular fa-calendar ms-1"></i> التقويم
           </a>
         </li>
-        <li class="nav-item" id="navInsMidtermsWrap" style="display:{% if nis %}list-item{% else %}none{% endif %};">
+        <li class="nav-item {% if not nis %}d-none{% endif %}" id="navInsMidtermsWrap">
           <a class="nav-link" id="navInsMidterms" href="/exams/midterms">
             <i class="fa-solid fa-pen ms-1"></i> امتحانات جزئية
           </a>
         </li>
-        <li class="nav-item" id="navInsFinalsWrap" style="display:{% if nis %}list-item{% else %}none{% endif %};">
+        <li class="nav-item {% if not nis %}d-none{% endif %}" id="navInsFinalsWrap">
           <a class="nav-link" id="navInsFinals" href="/exams/finals">
             <i class="fa-solid fa-graduation-cap ms-1"></i> امتحانات نهائية
           </a>
         </li>
-        <li class="nav-item" id="navInsAttendanceWrap" style="display:{% if nis %}list-item{% else %}none{% endif %};">
+        <li class="nav-item {% if not nis %}d-none{% endif %}" id="navInsAttendanceWrap">
           <a class="nav-link" id="navInsAttendance" href="/attendance_export">
             <i class="fa-solid fa-clipboard-user ms-1"></i> الحضور والغياب
           </a>
         </li>
-        <li class="nav-item" id="navInsSupervisorWrap" style="display:none;">
+        <li class="nav-item d-none" id="navInsSupervisorWrap">
           <a class="nav-link" id="navInsSupervisor" href="/enrollment_plans">
             <i class="fa-solid fa-user-tie ms-1"></i> الإشراف وتسجيل المقررات
           </a>
         </li>
-        <li class="nav-item" id="navInsQualityAssistantWrap" style="display:none;">
+        <li class="nav-item d-none" id="navInsQualityAssistantWrap">
           <a class="nav-link" id="navInsQualityAssistant" href="/academic_quality/assistant?mode=instructor">
             <i class="fa-solid fa-robot ms-1"></i> المساعد الذكي
           </a>
         </li>
-        <li class="nav-item" id="navInsStudentLoWrap" style="display:none;">
+        <li class="nav-item d-none" id="navInsStudentLoWrap">
           <a class="nav-link" id="navInsStudentLo" href="/academic_quality/ilo/student/learning-outcomes">
             <i class="fa-solid fa-chart-line ms-1"></i> مخرجاتي التعليمية
           </a>
         </li>
         <!-- توافق خلفي: قائمة المزيد مخفية دائماً في وضع الأستاذ -->
-        <li class="nav-item dropdown d-none" id="navInstructorMoreWrap" style="display:none !important;" aria-hidden="true"></li>
-        <li class="nav-item" id="navHodCourseDeliveryWrap" style="display:none;" data-nav-tier="primary">
+        <li class="nav-item dropdown d-none" id="navInstructorMoreWrap" aria-hidden="true"></li>
+        <li class="nav-item d-none" id="navHodCourseDeliveryWrap" data-nav-tier="primary">
           <a class="nav-link" id="navHodCourseDeliveryTop" href="/course_delivery_hod_page">
             <i class="fa-solid fa-clipboard-check ms-1"></i>
             <span class="nav-label-full">لوحة اعتماد رئيس القسم</span><span class="nav-label-short">اعتماد القسم</span>
             <span class="badge rounded-pill bg-danger ms-1 d-none" id="navHodCourseDeliveryBadge">0</span>
           </a>
         </li>
-        <li class="nav-item" id="navStudentPortalWrap" style="display:{% if nss %}list-item{% else %}none{% endif %};">
+        <li class="nav-item {% if not nss %}d-none{% endif %}" id="navStudentPortalWrap">
           <a class="nav-link" id="navStudentPortal" href="/my_portal">
             <i class="fa-solid fa-house-user ms-1"></i> بوابتي
           </a>
         </li>
-        <li class="nav-item" id="navStudentRegistrationsWrap" style="display:{% if nss %}list-item{% else %}none{% endif %};">
+        <li class="nav-item {% if not nss %}d-none{% endif %}" id="navStudentRegistrationsWrap">
           <a class="nav-link" id="navStudentRegistrations" href="/my_registrations">
             <i class="fa-solid fa-clipboard-list ms-1"></i> تسجيلاتي
           </a>
         </li>
-        <li class="nav-item dropdown" id="navStudentMoreWrap" style="display:{% if nss %}list-item{% else %}none{% endif %};">
+        <li class="nav-item dropdown {% if not nss %}d-none{% endif %}" id="navStudentMoreWrap">
           <a class="nav-link dropdown-toggle" href="#" id="studentMoreMenu" role="button" data-bs-toggle="dropdown" aria-expanded="false">
             <i class="fa-solid fa-ellipsis ms-1"></i> المزيد
           </a>
@@ -573,7 +382,7 @@
         </li>
 
         <!-- شؤون الطلبة -->
-        <li class="nav-item dropdown" id="navStudentAffairsWrap" data-nav-tier="primary" style="display:{% if nss or nis %}none{% elif nstaff %}list-item{% else %}none{% endif %};">
+        <li class="nav-item dropdown {% if nss or nis or not nstaff %}d-none{% endif %}" id="navStudentAffairsWrap" data-nav-tier="primary">
           <a class="nav-link dropdown-toggle" href="#" id="studentAffairsMenu" role="button" data-bs-toggle="dropdown" aria-expanded="false">
             <i class="fa-solid fa-user-graduate ms-1"></i>
             <span class="nav-label-full">شؤون الطلبة</span><span class="nav-label-short">شؤون الطلبة</span>
@@ -583,7 +392,7 @@
             <li><a class="dropdown-item" id="navRegistrations" href="/registrations_form">التسجيلات الفعلية</a></li>
             <li><a class="dropdown-item" id="navEnrollmentPlans" href="/enrollment_plans">الإشراف وتسجيل المقررات</a></li>
             <li><a class="dropdown-item" id="navRegistrationRequests" href="/registration_requests_page">طلبات الإضافة والإسقاط</a></li>
-            <li><a class="dropdown-item" id="navStudentAccountRequests" href="/student_account/approvals" style="display:none;">طلبات إنشاء حساب طالب</a></li>
+            <li><a class="dropdown-item d-none" id="navStudentAccountRequests" href="/student_account/approvals">طلبات إنشاء حساب طالب</a></li>
             <li><a class="dropdown-item" id="navTermOpsAffairs" href="/term_ops">تشغيل الفصل</a></li>
             <li><a class="dropdown-item" id="navAttendance" href="/attendance_export">الحضور والغياب</a></li>
             <li><a class="dropdown-item" id="navGraduates" href="/graduates_page">قائمة الخريجين</a></li>
@@ -592,21 +401,21 @@
         </li>
 
         <!-- السجل الأكاديمي (تشغيل الدرجات والكشوف) -->
-        <li class="nav-item dropdown" id="navAcademicRecordsMenuWrap" data-nav-tier="secondary" style="display:none;">
+        <li class="nav-item dropdown d-none" id="navAcademicRecordsMenuWrap" data-nav-tier="secondary">
           <a class="nav-link dropdown-toggle" href="#" id="academicRecordsMenu" role="button" data-bs-toggle="dropdown" aria-expanded="false">
             <i class="fa-regular fa-file-lines ms-1"></i>
             <span class="nav-label-full">السجل الأكاديمي</span><span class="nav-label-short">السجل الأكاديمي</span>
           </a>
           <ul class="dropdown-menu" aria-labelledby="academicRecordsMenu" id="academicRecordsMenuList">
-            <li><a class="dropdown-item" id="navDeanFinalBatches" href="/grades_dean_final_batches" style="display:none;">اعتماد حزم الدرجات النهائية</a></li>
-            <li><a class="dropdown-item" id="navHodFinalBatch" href="/grades_hod_final_batch" style="display:none;">حزمة الدرجات النهائية</a></li>
-            <li><a class="dropdown-item" id="navGradeDrafts" href="/grade_drafts" style="display:none;">مسودات الدرجات</a></li>
+            <li><a class="dropdown-item d-none" id="navDeanFinalBatches" href="/grades_dean_final_batches">اعتماد حزم الدرجات النهائية</a></li>
+            <li><a class="dropdown-item d-none" id="navHodFinalBatch" href="/grades_hod_final_batch">حزمة الدرجات النهائية</a></li>
+            <li><a class="dropdown-item d-none" id="navGradeDrafts" href="/grade_drafts">مسودات الدرجات</a></li>
             <li><a class="dropdown-item" id="navTranscript" href="/transcript_page">كشف الدرجات</a></li>
           </ul>
         </li>
 
         <!-- تقارير القسم (قراءة وتحليل) -->
-        <li class="nav-item dropdown" id="navDeptReportsMenuWrap" data-nav-tier="secondary" style="display:none;">
+        <li class="nav-item dropdown d-none" id="navDeptReportsMenuWrap" data-nav-tier="secondary">
           <a class="nav-link dropdown-toggle" href="#" id="deptReportsMenu" role="button" data-bs-toggle="dropdown" aria-expanded="false">
             <i class="fa-solid fa-chart-column ms-1"></i>
             <span class="nav-label-full">تقارير القسم</span><span class="nav-label-short">تقارير القسم</span>
@@ -622,14 +431,14 @@
             <li><a class="dropdown-item" id="navUncompletedCoursesReport" href="/uncompleted_courses_report_page">تقرير المقررات غير المنجزة (حسب طالب)</a></li>
             <li><a class="dropdown-item" id="navPrereqRegistrationReport" href="/registration_review_report_page">مراجعة التسجيل (أسبقية ووحدات)</a></li>
             <li><a class="dropdown-item" id="navGradeCourseAudit" href="/grade_course_mapping_audit_page">تدقيق ترميز المقررات</a></li>
-            <li><a class="dropdown-item" id="navCourseRegistrationReport" href="/course_registration_report_page" style="display:none;">أعداد التسجيل الفعلي بالمقررات</a></li>
+            <li><a class="dropdown-item d-none" id="navCourseRegistrationReport" href="/course_registration_report_page">أعداد التسجيل الفعلي بالمقررات</a></li>
             <li><hr class="dropdown-divider" id="navDeptReportsAnalyticsDivider"></li>
             <li><a class="dropdown-item" id="navAnalytics" href="/analytics">التحليلات الأكاديمية</a></li>
           </ul>
         </li>
 
         <!-- التخطيط والجدولة -->
-        <li class="nav-item dropdown" id="navPlanningMenuWrap" data-nav-tier="primary" style="display:{% if nss or nis %}none{% elif nstaff %}list-item{% else %}none{% endif %};">
+        <li class="nav-item dropdown {% if nss or nis or not nstaff %}d-none{% endif %}" id="navPlanningMenuWrap" data-nav-tier="primary">
           <a class="nav-link dropdown-toggle" href="#" id="planningMenu" role="button" data-bs-toggle="dropdown" aria-expanded="false">
             <i class="fa-solid fa-calendar-check ms-1"></i>
             <span class="nav-label-full">التخطيط والجدولة</span><span class="nav-label-short">التخطيط والجدولة</span>
@@ -640,8 +449,8 @@
             <li><a class="dropdown-item" id="navTermOfferings" href="/term_offerings">عرض مقررات الفصل</a></li>
             <li><a class="dropdown-item" id="navScheduleForm" href="/schedule_form">الجدول الدراسي</a></li>
             <li><a class="dropdown-item" id="navResults" href="/results">تعارضات الجدول الدراسي</a></li>
-            <li><a class="dropdown-item" id="navScheduleVersions" href="/schedule_versions_page" style="display:none;">أرشيف نسخ الجدول الدراسي</a></li>
-            <li><a class="dropdown-item" id="navExamScheduleVersions" href="/exam_schedule_versions_page" style="display:none;">أرشيف جداول الامتحانات</a></li>
+            <li><a class="dropdown-item d-none" id="navScheduleVersions" href="/schedule_versions_page">أرشيف نسخ الجدول الدراسي</a></li>
+            <li><a class="dropdown-item d-none" id="navExamScheduleVersions" href="/exam_schedule_versions_page">أرشيف جداول الامتحانات</a></li>
             <li><hr class="dropdown-divider"></li>
             <li><a class="dropdown-item" id="navExamsMidterms" href="/exams/midterms">الامتحانات الجزئية</a></li>
             <li><a class="dropdown-item" id="navExamsFinals" href="/exams/finals">الامتحانات النهائية</a></li>
@@ -650,15 +459,15 @@
         </li>
 
         <!-- المقررات الدراسية ومتطلباتها -->
-        <li class="nav-item dropdown" id="navCatalogWrap" data-nav-tier="secondary" style="display:none;">
+        <li class="nav-item dropdown d-none" id="navCatalogWrap" data-nav-tier="secondary">
           <a class="nav-link dropdown-toggle" href="#" id="catalogMenu" role="button" data-bs-toggle="dropdown" aria-expanded="false">
             <i class="fa-solid fa-book ms-1"></i>
             <span class="nav-label-full">المقررات الدراسية ومتطلباتها</span><span class="nav-label-short">المقررات والمتطلبات</span>
           </a>
           <ul class="dropdown-menu" aria-labelledby="catalogMenu">
-            <li><a class="dropdown-item" id="navCollegeCatalogCourses" href="/college_catalog_page" style="display:none;">كتالوج الأقسام والخطط (إداري)</a></li>
-            <li><a class="dropdown-item" id="navCollegeSharedCatalogCourses" href="/college_shared_catalog_page" style="display:none;">سجل المقررات المشتركة</a></li>
-            <li><hr class="dropdown-divider" id="navCollegeCatalogCoursesDivider" style="display:none;"></li>
+            <li><a class="dropdown-item d-none" id="navCollegeCatalogCourses" href="/college_catalog_page">كتالوج الأقسام والخطط (إداري)</a></li>
+            <li><a class="dropdown-item d-none" id="navCollegeSharedCatalogCourses" href="/college_shared_catalog_page">سجل المقررات المشتركة</a></li>
+            <li><hr class="dropdown-divider d-none" id="navCollegeCatalogCoursesDivider"></li>
             <li><a class="dropdown-item" id="navCourses" href="/courses_form">المقررات</a></li>
             <li><a class="dropdown-item" id="navPrereqs" href="/prereqs_form">المتطلبات المسبقة</a></li>
             <li><a class="dropdown-item" id="navPrereqsFlowchart" href="/prereqs_flowchart">خريطة المتطلبات</a></li>
@@ -666,7 +475,7 @@
         </li>
 
         <!-- الأساتذة والإشراف -->
-        <li class="nav-item dropdown" id="navFacultySupervisionWrap" data-nav-tier="secondary" style="display:none;">
+        <li class="nav-item dropdown d-none" id="navFacultySupervisionWrap" data-nav-tier="secondary">
           <a class="nav-link dropdown-toggle" href="#" id="facultySupervisionMenu" role="button" data-bs-toggle="dropdown" aria-expanded="false">
             <i class="fa-solid fa-user-tie ms-1"></i>
             <span class="nav-label-full">الأساتذة والإشراف</span><span class="nav-label-short">الأساتذة والإشراف</span>
@@ -675,74 +484,74 @@
             <li><a class="dropdown-item" id="navInstructors" href="/instructors_form">أعضاء هيئة التدريس</a></li>
             <li><a class="dropdown-item" id="navSupervision" href="/supervision_form">الإشراف الأكاديمي</a></li>
             <li><a class="dropdown-item" id="navSupervisorDashboard" href="/supervisor_dashboard">لوحة المشرف</a></li>
-            <li><a class="dropdown-item" id="navSupervisorQualityReport" href="/supervisor_quality_report_page" style="display:none;">تقرير الإرشاد (جودة)</a></li>
-            <li><hr class="dropdown-divider" id="navFacultyQualityDivider" style="display:none;"></li>
-            <li><a class="dropdown-item" id="navCourseClosureReports" href="/course_closure_reports_page" style="display:none;">تقارير إقفال المقررات</a></li>
-            <li><a class="dropdown-item" id="navHodCourseDeliveryFaculty" href="/course_delivery_hod_page" style="display:none;">لوحة اعتماد رئيس القسم</a></li>
-            <li><a class="dropdown-item" id="navHodCoursePagesFaculty" href="/course_pages_hod" style="display:none;">صفحات المقررات</a></li>
-            <li><a class="dropdown-item" id="navFacultyScorecards" href="/faculty_scorecards_page" style="display:none;">مؤشرات إنجاز الشعب</a></li>
-            <li><a class="dropdown-item" id="navFacultyFinalDossier" href="/faculty_final_dossier_page" style="display:none;">الملف النهائي الموحّد</a></li>
+            <li><a class="dropdown-item d-none" id="navSupervisorQualityReport" href="/supervisor_quality_report_page">تقرير الإرشاد (جودة)</a></li>
+            <li><hr class="dropdown-divider d-none" id="navFacultyQualityDivider"></li>
+            <li><a class="dropdown-item d-none" id="navCourseClosureReports" href="/course_closure_reports_page">تقارير إقفال المقررات</a></li>
+            <li><a class="dropdown-item d-none" id="navHodCourseDeliveryFaculty" href="/course_delivery_hod_page">لوحة اعتماد رئيس القسم</a></li>
+            <li><a class="dropdown-item d-none" id="navHodCoursePagesFaculty" href="/course_pages_hod">صفحات المقررات</a></li>
+            <li><a class="dropdown-item d-none" id="navFacultyScorecards" href="/faculty_scorecards_page">مؤشرات إنجاز الشعب</a></li>
+            <li><a class="dropdown-item d-none" id="navFacultyFinalDossier" href="/faculty_final_dossier_page">الملف النهائي الموحّد</a></li>
           </ul>
         </li>
 
         <!-- ضمان الجودة والاعتماد (إدارة) — مجموعات مرتبة -->
-        <li class="nav-item dropdown d-none" id="navQualityAccreditationWrap" style="display:none;" data-nav-tier="secondary">
+        <li class="nav-item dropdown d-none" id="navQualityAccreditationWrap" data-nav-tier="secondary">
           <a class="nav-link dropdown-toggle" href="#" id="qualityAccreditationMenu" role="button" data-bs-toggle="dropdown" aria-expanded="false">
             <i class="fa-solid fa-award ms-1"></i>
             <span class="nav-label-full">ضمان الجودة والاعتماد</span><span class="nav-label-short">ضمان الجودة</span>
           </a>
           <ul class="dropdown-menu" aria-labelledby="qualityAccreditationMenu" id="qualityAccreditationMenuList">
             <li><h6 class="dropdown-header qa-nav-group" data-qa-group="overview">نظرة عامة</h6></li>
-            <li><a class="dropdown-item" id="navAcademicQuality" href="/academic_quality/dashboard" style="display:none;" data-qa-group="overview">لوحة الجودة</a></li>
-            <li><a class="dropdown-item" id="navQualityAssistant" href="/academic_quality/assistant" style="display:none;" data-qa-group="overview">المساعد الذكي للجودة</a></li>
-            <li><a class="dropdown-item" id="navQualityKnowledge" href="/academic_quality/assistant/knowledge" style="display:none;" data-qa-group="overview">مكتبة معرفة المساعد</a></li>
+            <li><a class="dropdown-item d-none" id="navAcademicQuality" href="/academic_quality/dashboard" data-qa-group="overview">لوحة الجودة</a></li>
+            <li><a class="dropdown-item d-none" id="navQualityAssistant" href="/academic_quality/assistant" data-qa-group="overview">المساعد الذكي للجودة</a></li>
+            <li><a class="dropdown-item d-none" id="navQualityKnowledge" href="/academic_quality/assistant/knowledge" data-qa-group="overview">مكتبة معرفة المساعد</a></li>
             <li><a class="dropdown-item" id="navQualityGlossary" href="/academic_quality/glossary" data-qa-group="overview">دليل المصطلحات</a></li>
 
             <li><hr class="dropdown-divider qa-nav-group" data-qa-group="surveys"></li>
             <li><h6 class="dropdown-header qa-nav-group" data-qa-group="surveys">الاستبيانات</h6></li>
-            <li><a class="dropdown-item" id="navSurveysHub" href="/academic_quality/surveys" style="display:none;" data-qa-group="surveys">تعبئة الاستبيانات (دوري)</a></li>
-            <li><a class="dropdown-item" id="navSurveysResults" href="/academic_quality/surveys/results" style="display:none;" data-qa-group="surveys">نتائج الاستبيانات (مجمّعة)</a></li>
-            <li><a class="dropdown-item" id="navCourseQualityCollege" href="/academic_quality/course_reports" style="display:none;" data-qa-group="surveys">تقارير جودة المقررات</a></li>
-            <li><a class="dropdown-item" id="navSurveysCompletion" href="/academic_quality/surveys/completion" style="display:none;" data-qa-group="surveys">تغطية التعبئة</a></li>
-            <li><a class="dropdown-item" id="navSurveysTrends" href="/academic_quality/surveys/trends" style="display:none;" data-qa-group="surveys">اتجاهات الاستبيانات</a></li>
-            <li><a class="dropdown-item" id="navSurveysInvites" href="/academic_quality/surveys/invites" style="display:none;" data-qa-group="surveys">دعوات الاستبيانات الخارجية</a></li>
-            <li><a class="dropdown-item" id="navEvaluationSurveyAdmin" href="/academic_quality/survey_admin" style="display:none;" data-qa-group="surveys">إعداد بنود الاستبيانات</a></li>
+            <li><a class="dropdown-item d-none" id="navSurveysHub" href="/academic_quality/surveys" data-qa-group="surveys">تعبئة الاستبيانات (دوري)</a></li>
+            <li><a class="dropdown-item d-none" id="navSurveysResults" href="/academic_quality/surveys/results" data-qa-group="surveys">نتائج الاستبيانات (مجمّعة)</a></li>
+            <li><a class="dropdown-item d-none" id="navCourseQualityCollege" href="/academic_quality/course_reports" data-qa-group="surveys">تقارير جودة المقررات</a></li>
+            <li><a class="dropdown-item d-none" id="navSurveysCompletion" href="/academic_quality/surveys/completion" data-qa-group="surveys">تغطية التعبئة</a></li>
+            <li><a class="dropdown-item d-none" id="navSurveysTrends" href="/academic_quality/surveys/trends" data-qa-group="surveys">اتجاهات الاستبيانات</a></li>
+            <li><a class="dropdown-item d-none" id="navSurveysInvites" href="/academic_quality/surveys/invites" data-qa-group="surveys">دعوات الاستبيانات الخارجية</a></li>
+            <li><a class="dropdown-item d-none" id="navEvaluationSurveyAdmin" href="/academic_quality/survey_admin" data-qa-group="surveys">إعداد بنود الاستبيانات</a></li>
 
             <li><hr class="dropdown-divider qa-nav-group" data-qa-group="closure"></li>
             <li><h6 class="dropdown-header qa-nav-group" data-qa-group="closure">إغلاق وتشغيل الفصل</h6></li>
-            <li><a class="dropdown-item" id="navTermClosure" href="/academic_quality/term_closure" style="display:none;" data-qa-group="closure">إغلاق الفصل (موحّد)</a></li>
+            <li><a class="dropdown-item d-none" id="navTermClosure" href="/academic_quality/term_closure" data-qa-group="closure">إغلاق الفصل (موحّد)</a></li>
 
             <li><hr class="dropdown-divider qa-nav-group" data-qa-group="accred"></li>
             <li><h6 class="dropdown-header qa-nav-group" data-qa-group="accred">الاعتماد</h6></li>
-            <li><a class="dropdown-item" id="navAccreditationMap" href="/academic_quality/accreditation/map?scope=inst" style="display:none;" data-qa-group="accred">امتثال — اعتماد مؤسسي</a></li>
-            <li><a class="dropdown-item" id="navAccreditationMapProg" href="/academic_quality/accreditation/map?scope=prog" style="display:none;" data-qa-group="accred">امتثال — اعتماد برامجي</a></li>
+            <li><a class="dropdown-item d-none" id="navAccreditationMap" href="/academic_quality/accreditation/map?scope=inst" data-qa-group="accred">امتثال — اعتماد مؤسسي</a></li>
+            <li><a class="dropdown-item d-none" id="navAccreditationMapProg" href="/academic_quality/accreditation/map?scope=prog" data-qa-group="accred">امتثال — اعتماد برامجي</a></li>
 
             <li><hr class="dropdown-divider qa-nav-group" data-qa-group="college"></li>
             <li><h6 class="dropdown-header qa-nav-group" data-qa-group="college">الكلية والمخرجات</h6></li>
-            <li><a class="dropdown-item" id="navCollegeProfile" href="/academic_quality/college" style="display:none;" data-qa-group="college">هوية الكلية</a></li>
-            <li><a class="dropdown-item" id="navProgramsPortal" href="/academic_quality/programs" style="display:none;" data-qa-group="college">برامج الكلية</a></li>
-            <li><a class="dropdown-item" id="navIloCatalog" href="/academic_quality/ilo/catalog" style="display:none;" data-qa-group="college">كتالوج مخرجات التعلم</a></li>
-            <li><a class="dropdown-item" id="navDepartmentLoDashboard" href="/academic_quality/ilo/department/dashboard" style="display:none;" data-qa-group="college">لوحة مخرجات القسم</a></li>
+            <li><a class="dropdown-item d-none" id="navCollegeProfile" href="/academic_quality/college" data-qa-group="college">هوية الكلية</a></li>
+            <li><a class="dropdown-item d-none" id="navProgramsPortal" href="/academic_quality/programs" data-qa-group="college">برامج الكلية</a></li>
+            <li><a class="dropdown-item d-none" id="navIloCatalog" href="/academic_quality/ilo/catalog" data-qa-group="college">كتالوج مخرجات التعلم</a></li>
+            <li><a class="dropdown-item d-none" id="navDepartmentLoDashboard" href="/academic_quality/ilo/department/dashboard" data-qa-group="college">لوحة مخرجات القسم</a></li>
           </ul>
         </li>
-        <li class="nav-item dropdown d-none" id="navArchivesMenuWrap" style="display:none;" data-nav-tier="primary">
+        <li class="nav-item dropdown d-none" id="navArchivesMenuWrap" data-nav-tier="primary">
           <a class="nav-link dropdown-toggle" href="#" id="archivesMenu" role="button" data-bs-toggle="dropdown" aria-expanded="false">
             <i class="fa-solid fa-box-archive ms-1"></i>
             <span class="nav-label-full">الأرشيف</span><span class="nav-label-short">أرشيف الوثائق</span>
           </a>
           <ul class="dropdown-menu" aria-labelledby="archivesMenu" id="archivesMenuList">
             <li><h6 class="dropdown-header">ضمان الجودة</h6></li>
-            <li><a class="dropdown-item" id="navDeptArchive" href="/academic_quality/archive" style="display:none;">أرشيف القسم</a></li>
-            <li><a class="dropdown-item" id="navCollegeArchive" href="/academic_quality/college-archive" style="display:none;">أرشيف الكلية</a></li>
-            <li><a class="dropdown-item" id="navArchiveShared" href="/academic_quality/archive/shared" style="display:none;">مشارَك معي</a></li>
-            <li><a class="dropdown-item" id="navDeptArchiveGuide" href="/academic_quality/archive/guide" style="display:none;">دليل الأرشفة</a></li>
-            <li><hr class="dropdown-divider" id="navArchivesOpsDivider" style="display:none;"></li>
-            <li><h6 class="dropdown-header" id="navArchivesOpsHeader" style="display:none;">نسخ تشغيلية</h6></li>
-            <li><a class="dropdown-item" id="navArchiveScheduleVersions" href="/schedule_versions_page" style="display:none;">أرشيف نسخ الجدول الدراسي</a></li>
-            <li><a class="dropdown-item" id="navArchiveExamScheduleVersions" href="/exam_schedule_versions_page" style="display:none;">أرشيف جداول الامتحانات</a></li>
+            <li><a class="dropdown-item d-none" id="navDeptArchive" href="/academic_quality/archive">أرشيف القسم</a></li>
+            <li><a class="dropdown-item d-none" id="navCollegeArchive" href="/academic_quality/college-archive">أرشيف الكلية</a></li>
+            <li><a class="dropdown-item d-none" id="navArchiveShared" href="/academic_quality/archive/shared">مشارَك معي</a></li>
+            <li><a class="dropdown-item d-none" id="navDeptArchiveGuide" href="/academic_quality/archive/guide">دليل الأرشفة</a></li>
+            <li><hr class="dropdown-divider d-none" id="navArchivesOpsDivider"></li>
+            <li><h6 class="dropdown-header d-none" id="navArchivesOpsHeader">نسخ تشغيلية</h6></li>
+            <li><a class="dropdown-item d-none" id="navArchiveScheduleVersions" href="/schedule_versions_page">أرشيف نسخ الجدول الدراسي</a></li>
+            <li><a class="dropdown-item d-none" id="navArchiveExamScheduleVersions" href="/exam_schedule_versions_page">أرشيف جداول الامتحانات</a></li>
           </ul>
         </li>
-        <li class="nav-item dropdown" id="navAdminSettingsWrap" data-nav-tier="secondary" style="display:none;">
+        <li class="nav-item dropdown d-none" id="navAdminSettingsWrap" data-nav-tier="secondary">
           <a class="nav-link dropdown-toggle" href="#" id="adminSettingsMenu" role="button" data-bs-toggle="dropdown" aria-expanded="false">
             <i class="fa-solid fa-gear ms-1"></i>
             <span class="nav-label-full" id="adminSettingsMenuLabelFull">الإدارة والإعدادات</span>
@@ -750,10 +559,10 @@
           </a>
           <ul class="dropdown-menu" aria-labelledby="adminSettingsMenu" id="adminSettingsMenuList">
             <li><a class="dropdown-item" id="navUsersAdmin" href="/users_admin">المستخدمون</a></li>
-            <li><a class="dropdown-item" id="navPermissionsAdmin" href="/users_admin?tab=profiles" style="display:none;" aria-hidden="true">قوالب الأدوار</a></li>
-            <li><a class="dropdown-item" id="navDepartmentPolicyHead" href="/department_policy_head_page" style="display:none;">اقتراح سياسة نظام التخرج</a></li>
-            <li><a class="dropdown-item" id="navDepartmentPolicyApprovals" href="/department_policy_approvals_page" style="display:none;">اعتماد سياسات الأقسام</a></li>
-            <li><a class="dropdown-item" id="navAdminBackup" href="/admin/backup_page" style="display:none;">النسخ الاحتياطي الكامل</a></li>
+            <li><a class="dropdown-item d-none" id="navPermissionsAdmin" href="/users_admin?tab=profiles" aria-hidden="true">قوالب الأدوار</a></li>
+            <li><a class="dropdown-item d-none" id="navDepartmentPolicyHead" href="/department_policy_head_page">اقتراح سياسة نظام التخرج</a></li>
+            <li><a class="dropdown-item d-none" id="navDepartmentPolicyApprovals" href="/department_policy_approvals_page">اعتماد سياسات الأقسام</a></li>
+            <li><a class="dropdown-item d-none" id="navAdminBackup" href="/admin/backup_page">النسخ الاحتياطي الكامل</a></li>
             <li><a class="dropdown-item" id="navProjectStatus" href="/admin/project_status">إصدار المشروع وآخر تحديث</a></li>
             <li><a class="dropdown-item" id="navAcademicRules" href="/academic_rules_page">لائحة الإنذارات والفصل</a></li>
             <li><a class="dropdown-item" id="navCollegeCatalog" href="/college_catalog_page">كتالوج الأقسام والخطط</a></li>
@@ -767,5 +576,5 @@
 </nav>
 
 <script nonce="{{ csp_nonce }}" src="/static/vendor/bootstrap/bootstrap.bundle.min.js"></script>
-<script nonce="{{ csp_nonce }}" src="/static/js/nav-shell.js?v=20260914a"></script>
-<script nonce="{{ csp_nonce }}" src="/static/js/nav-auth.js?v=20261020regreview"></script>
+<script nonce="{{ csp_nonce }}" src="/static/js/nav-shell.js?v=20261201csp"></script>
+<script nonce="{{ csp_nonce }}" src="/static/js/nav-auth.js?v=20261201csp"></script>

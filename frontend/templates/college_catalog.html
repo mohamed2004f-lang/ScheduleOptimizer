@@ -87,7 +87,7 @@
       <div class="card-header d-flex flex-wrap gap-2 align-items-center justify-content-between">
         <strong>البرامج والشعب (مسارات التخصص)</strong>
         <div class="d-flex gap-2 flex-wrap">
-          <select id="selProgDept" class="form-select form-select-sm" style="min-width:12rem;"></select>
+          <select id="selProgDept" class="form-select form-select-sm so-min-12rem"></select>
           <button type="button" class="btn btn-sm btn-outline-secondary" id="btnEnsureTrackPrograms" title="إنشاء MECH + قوالب الشعب">تهيئة قوالب الشعب</button>
           <button type="button" class="btn btn-sm btn-outline-success" id="btnProgNew">برنامج / شعبة جديدة</button>
           <button type="button" class="btn btn-sm btn-outline-primary" id="btnProgRefresh">تحديث</button>
@@ -123,7 +123,7 @@
           <div class="col-md-3 d-none" id="progTrackCustomWrap">
             <label class="form-label small">رمز الشعبة (track_group)</label>
             <input class="form-control form-control-sm" id="progTrackCustom" placeholder="مثل ROB أو SOL" maxlength="16" autocomplete="off">
-            <span class="text-muted" style="font-size:0.72rem">أحرف إنجليزية/أرقام — يُحوَّل تلقائياً لأحرف كبيرة</span>
+            <span class="text-muted fs-xs-72">أحرف إنجليزية/أرقام — يُحوَّل تلقائياً لأحرف كبيرة</span>
           </div>
           <div class="col-md-3 d-none" id="progTrackLabelWrap">
             <label class="form-label small">تسمية الشعبة (اختياري)</label>
@@ -166,7 +166,7 @@
         </div>
         <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
           <label class="small mb-0">فلتر الحالة:</label>
-          <select class="form-select form-select-sm" id="cmLifecycleFilter" style="width:12rem;">
+          <select class="form-select form-select-sm so-w-12rem" id="cmLifecycleFilter">
             <option value="all">الكل</option>
             <option value="standard">معياري (خطة القسم)</option>
             <option value="transitional">انتقالي (قديم)</option>
@@ -290,8 +290,8 @@
       <div class="card-header d-flex flex-wrap gap-2 align-items-center justify-content-between">
         <strong>مقررات الخطة</strong>
         <div class="d-flex gap-2">
-          <select class="form-select form-select-sm" id="pcProgSelect" style="min-width:16rem; display:none;"></select>
-          <input type="number" class="form-control form-control-sm" id="pcProgFilter" placeholder="program_id" style="width:7rem;">
+          <select class="form-select form-select-sm so-min-16rem d-none" id="pcProgSelect"></select>
+          <input type="number" class="form-control form-control-sm so-w-7rem" id="pcProgFilter" placeholder="program_id">
           <button type="button" class="btn btn-sm btn-outline-primary" id="btnPcRefresh">تحديث بُنود الخطة</button>
           <button type="button" class="btn btn-sm btn-outline-secondary" id="btnPcViewGrid">شبكة المستويات</button>
           <a class="btn btn-sm btn-outline-success" id="btnPcExportPlan" href="#" target="_blank" rel="noopener">Excel الخطة</a>
@@ -318,35 +318,35 @@
             <div class="border rounded p-2 text-center small bg-warning bg-opacity-10">
               <span class="text-muted d-block">اتجاه عام</span>
               <span class="fw-bold d-block fs-6" id="pcStatCollegeGen">0</span>
-              <span class="text-muted" style="font-size:0.72rem" id="pcStatCollegeGenUnits">0 و.</span>
+              <span class="text-muted fs-xs-72" id="pcStatCollegeGenUnits">0 و.</span>
             </div>
           </div>
           <div class="col-6 col-md-4 col-lg-2">
             <div class="border rounded p-2 text-center small">
               <span class="text-muted d-block">قبل الشعبة</span>
               <span class="fw-bold d-block fs-6" id="pcStatPre">0</span>
-              <span class="text-muted" style="font-size:0.72rem" id="pcStatPreUnits">0 و.</span>
+              <span class="text-muted fs-xs-72" id="pcStatPreUnits">0 و.</span>
             </div>
           </div>
           <div class="col-6 col-md-4 col-lg-2">
             <div class="border rounded p-2 text-center small">
               <span class="text-muted d-block">شعبة</span>
               <span class="fw-bold d-block fs-6" id="pcStatTrack">0</span>
-              <span class="text-muted" style="font-size:0.72rem" id="pcStatTrackUnits">0 و.</span>
+              <span class="text-muted fs-xs-72" id="pcStatTrackUnits">0 و.</span>
             </div>
           </div>
           <div class="col-6 col-md-4 col-lg-2">
             <div class="border rounded p-2 text-center small bg-light">
               <span class="text-muted d-block">مجموع الوحدات</span>
               <span class="fw-bold d-block fs-6" id="pcStatPlanUnits">0</span>
-              <span class="text-muted" style="font-size:0.72rem">/ <span id="pcGradTargetSuffix">—</span></span>
+              <span class="text-muted fs-xs-72">/ <span id="pcGradTargetSuffix">—</span></span>
             </div>
           </div>
         </div>
         <div class="border rounded p-2 mb-2 small bg-white" id="studentPathwayPreviewWrap">
           <div class="d-flex flex-wrap gap-2 align-items-center">
             <strong class="text-muted">معاينة مسار طالب</strong>
-            <input type="text" class="form-control form-control-sm" id="sppStudentId" placeholder="الرقم الدراسي" style="max-width:11rem;">
+            <input type="text" class="form-control form-control-sm so-max-11rem" id="sppStudentId" placeholder="الرقم الدراسي">
             <button type="button" class="btn btn-sm btn-outline-info" id="btnStudentPathwayPreview">عرض الملخص</button>
             <a class="btn btn-sm btn-outline-success d-none" id="btnStudentPathwayExcel" href="#" target="_blank" rel="noopener">Excel</a>
           </div>
@@ -357,11 +357,11 @@
             <strong class="text-muted">آخر التغييرات (هذه الجلسة)</strong>
             <button type="button" class="btn btn-link btn-sm p-0" id="btnClearCatalogLog">مسح</button>
           </div>
-          <ul id="catalogChangeLogList" class="mb-0 ps-3 text-muted" style="max-height:6rem;overflow-y:auto;"></ul>
+          <ul id="catalogChangeLogList" class="mb-0 ps-3 text-muted so-scroll-6rem"></ul>
         </div>
         <div class="d-flex flex-wrap gap-2 align-items-center mb-2 small border rounded p-2 bg-light">
           <label class="mb-0"><input type="checkbox" id="pcSelectAll" class="form-check-input me-1"> تحديد الكل</label>
-          <select id="pcBulkScope" class="form-select form-select-sm" style="width:13rem;">
+          <select id="pcBulkScope" class="form-select form-select-sm so-w-13rem">
             <option value="college_general">اتجاه عام (كلية)</option>
             <option value="pre_track">قبل اختيار الشعبة</option>
             <option value="track">شعبة / تخصص</option>
@@ -369,7 +369,7 @@
           </select>
           <button type="button" class="btn btn-sm btn-primary" id="btnPcBulkScope">تطبيق على المحدد</button>
           <button type="button" class="btn btn-sm btn-outline-primary" id="btnPcSuggestScope">اقتراح من المستوى</button>
-          <select id="pcFilterScope" class="form-select form-select-sm" style="width:11rem;">
+          <select id="pcFilterScope" class="form-select form-select-sm so-w-11rem">
             <option value="">كل النطاقات</option>
             <option value="college_general">اتجاه عام فقط</option>
             <option value="pre_track">قبل الشعبة</option>
@@ -386,15 +386,15 @@
           <div class="mt-2 border-top pt-2">
             <strong class="small text-muted">متطلب سابق (من → إلى)</strong>
             <div class="d-flex flex-wrap gap-1 mt-1">
-              <select class="form-select form-select-sm" id="pcPrereqFrom" style="max-width:12rem;"></select>
-              <select class="form-select form-select-sm" id="pcPrereqTo" style="max-width:12rem;"></select>
+              <select class="form-select form-select-sm so-max-12rem" id="pcPrereqFrom"></select>
+              <select class="form-select form-select-sm so-max-12rem" id="pcPrereqTo"></select>
               <button type="button" class="btn btn-sm btn-outline-primary" id="btnPcPrereqSave">إضافة رابط</button>
             </div>
             <ul id="pcPrereqList" class="small text-muted mb-0 mt-1 ps-3"></ul>
           </div>
         </div>
         <div class="table-responsive" id="pcTableWrap"><table class="table table-sm" id="tblPc"><thead><tr>
-          <th style="width:2rem"></th><th>id</th><th>رمز</th><th>عنوان</th><th>نطاق</th><th>نوع عام</th><th>مستوى</th><th></th></tr></thead><tbody></tbody></table></div>
+          <th class="so-w-2rem"></th><th>id</th><th>رمز</th><th>عنوان</th><th>نطاق</th><th>نوع عام</th><th>مستوى</th><th></th></tr></thead><tbody></tbody></table></div>
         <div class="row g-2 align-items-end border-top pt-2 small">
           <input type="hidden" id="pcId">
           <input type="hidden" id="pcProgId">
@@ -405,7 +405,7 @@
             <input type="search" class="form-control form-control-sm mb-1" id="pcMasterFilter" placeholder="فلترة بالاسم أو الرمز…" autocomplete="off">
             <select class="form-select form-select-sm" id="pcMasterSelect"></select>
           </div>
-          <div class="col-md-3" id="pcNewCourseWrap" style="display:none;">
+          <div class="col-md-3 d-none" id="pcNewCourseWrap">
             <label class="form-label small">اسم مقرر جديد (خاص بالخطة)</label>
             <input class="form-control form-control-sm" id="pcNewCourseTitleAr" placeholder="مثال: مشاريع ميكانيكية متقدمة">
           </div>
@@ -418,7 +418,7 @@
               <option value="elective">اختياري</option>
             </select>
           </div>
-          <div class="col-md-2" id="pcGeneralComponentWrap" style="display:none;">
+          <div class="col-md-2 d-none" id="pcGeneralComponentWrap">
             <label class="form-label small">نوع الاتجاه العام</label>
             <select class="form-select form-select-sm" id="pcGeneralComponent">
               <option value="">تلقائي</option>
@@ -457,7 +457,7 @@
         <strong>بنود لائحة المسار الأكاديمي</strong>
         <div class="d-flex gap-2 align-items-center flex-wrap">
           <label class="small mb-0 text-muted" for="pathwayDeptSelect">قسم اللائحة:</label>
-          <select id="pathwayDeptSelect" class="form-select form-select-sm" style="min-width:16rem;"></select>
+          <select id="pathwayDeptSelect" class="form-select form-select-sm so-min-16rem"></select>
           <button type="button" class="btn btn-sm btn-outline-primary" id="btnPathwayRegsRefresh">تحديث</button>
         </div>
       </div>
@@ -1479,14 +1479,14 @@
         const sc = x.requirement_scope || 'dept_common';
         const gc = x.college_general_component || '';
         const gcCell = sc === 'college_general'
-          ? `<select class="form-select form-select-sm pc-inline-gc" data-id="${x.id}" style="min-width:7rem;">${GENERAL_COMPONENT_OPTIONS}</select>`
+          ? `<select class="form-select form-select-sm pc-inline-gc so-min-7rem" data-id="${x.id}">${GENERAL_COMPONENT_OPTIONS}</select>`
           : '<span class="text-muted">—</span>';
         tbody.insertAdjacentHTML('beforeend', `<tr data-pc-id="${x.id}" data-scope="${sc}">
           <td><input type="checkbox" class="form-check-input pc-row-cb" value="${x.id}"></td>
           <td>${x.id}</td>
           <td><code>${x.course_code}</code>${sharedCatalogBadge(x)}</td>
           <td class="small">${(x.master_title_ar||'').slice(0,40)}</td>
-          <td><select class="form-select form-select-sm pc-inline-scope" data-id="${x.id}" style="min-width:9rem;">${SCOPE_OPTIONS}</select></td>
+          <td><select class="form-select form-select-sm pc-inline-scope so-min-9rem" data-id="${x.id}">${SCOPE_OPTIONS}</select></td>
           <td>${gcCell}</td>
           <td>${x.level_no}</td>
           <td class="text-nowrap">
@@ -2168,7 +2168,7 @@
         : '<span class="text-muted small">للاطلاع</span>';
       return `<tr>
         <td><div class="fw-semibold small">${item.title || item.rule_key}</div>
-          <div class="text-muted" style="font-size:0.72rem">${item.rule_key || ''}</div></td>
+          <div class="text-muted fs-xs-72">${item.rule_key || ''}</div></td>
         <td><strong>${val}</strong></td>
         <td class="small">${item.category_label || item.category || ''}${desc ? '<br><span class="text-muted">' + desc + '</span>' : ''}</td>
         <td>${editBtn}</td></tr>`;

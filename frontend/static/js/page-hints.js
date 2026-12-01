@@ -34,11 +34,11 @@
     hints.forEach(function (el) {
       var forRole = el.getAttribute('data-for-role');
       if (forRole && role && forRole.indexOf(role) === -1) {
-        el.style.display = 'none';
+        el.classList.add('d-none');
         return;
       }
       var hintId = el.getAttribute('data-hint-id') || el.getAttribute('data-hint').substring(0, 30);
-      if (isDismissed(hintId)) { el.style.display = 'none'; return; }
+      if (isDismissed(hintId)) { el.classList.add('d-none'); return; }
 
       var icon = el.getAttribute('data-hint-icon') || '\uD83D\uDCA1';
       var text = el.getAttribute('data-hint');
@@ -51,8 +51,7 @@
         '<button class="hint-close" title="\u0625\u063a\u0644\u0627\u0642">&times;</button>';
 
       card.querySelector('.hint-close').addEventListener('click', function () {
-        card.style.opacity = '0';
-        card.style.transform = 'translateY(-6px)';
+        card.classList.add('ctx-hint-leaving');
         setTimeout(function () { card.remove(); }, 200);
         dismiss(hintId);
       });
@@ -104,12 +103,12 @@
         '</table>' +
         '<div class="badge-cycle mt-2">' +
         '<span>\u0622\u0644\u064a\u0629 \u0627\u0644\u0646\u0642\u0631:</span> ' +
-        '<span style="background:#fff3cd;color:#664d03;">\u0642\u064a\u062f \u0627\u0644\u0645\u062a\u0627\u0628\u0639\u0629</span> \u2192 ' +
-        '<span style="background:#d1e7dd;color:#0f5132;">\u0645\u0646\u062c\u0632</span> \u2192 ' +
-        '<span style="background:#e9ecef;color:#6c757d;">\u0644\u0627 \u064a\u0646\u0637\u0628\u0642</span>' +
+        '<span class="so-badge-pending">\u0642\u064a\u062f \u0627\u0644\u0645\u062a\u0627\u0628\u0639\u0629</span> \u2192 ' +
+        '<span class="so-badge-ok">\u0645\u0646\u062c\u0632</span> \u2192 ' +
+        '<span class="so-badge-muted">\u0644\u0627 \u064a\u0646\u0637\u0628\u0642</span>' +
         '</div>';
 
-      container.style.position = 'relative';
+      container.classList.add('position-relative');
       container.insertBefore(btn, container.firstChild);
       container.appendChild(pop);
 

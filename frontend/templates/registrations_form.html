@@ -77,7 +77,7 @@ const WITHDRAWN_MODE = {{ 'true' if withdrawn_mode else 'false' }};
         <h6 class="card-title mb-2">الفصل الحالي (للتسجيلات والترحيل)</h6>
         <p class="small text-muted mb-2">يُعيَّن من <a href="/term_ops">لوحة تشغيل الفصل</a> بقوائم خريف/ربيع + العام الدراسي.</p>
         <div class="d-flex flex-wrap align-items-end gap-2">
-          <div style="min-width:280px;max-width:420px;flex:1;">
+          <div class="so-flex-280-420">
             {% set typ_id = 'regTermPicker' %}
             {% set typ_season_id = 'currentRegistrationTerm' %}
             {% set typ_year_id = 'currentRegistrationYear' %}
@@ -90,7 +90,7 @@ const WITHDRAWN_MODE = {{ 'true' if withdrawn_mode else 'false' }};
         <div class="mt-3 border-top pt-3 d-none" id="regMigrateTermWrap">
           <div class="small fw-semibold mb-1">ترحيل إلى كشف الدرجات — اختيار فصل (أدمن رئيسي)</div>
           <div class="d-flex flex-wrap align-items-end gap-2">
-            <div style="min-width:280px;max-width:420px;flex:1;">
+            <div class="so-flex-280-420">
               {% set typ_id = 'regMigratePicker' %}
               {% set typ_season_id = 'migrateTermSeason' %}
               {% set typ_year_id = 'migrateTermYear' %}
@@ -123,7 +123,7 @@ const WITHDRAWN_MODE = {{ 'true' if withdrawn_mode else 'false' }};
       </div>
     </div>
 
-    <div class="card mb-3" id="specializationSummaryCard" style="display:none;">
+    <div class="card mb-3 d-none" id="specializationSummaryCard">
       <div class="card-body">
         <div class="d-flex justify-content-between align-items-center mb-2">
           <h6 class="mb-0">ملخص التخصص/المسارات</h6>
@@ -137,7 +137,7 @@ const WITHDRAWN_MODE = {{ 'true' if withdrawn_mode else 'false' }};
     <div class="card chart-container">
       <div class="card-body">
         <div class="mb-2 d-flex align-items-center gap-2 flex-wrap">
-          <input id="searchInput" class="form-control form-control-sm" placeholder="بحث باسم الطالب أو الرقم" style="max-width:420px">
+          <input id="searchInput" class="form-control form-control-sm so-max-420" placeholder="بحث باسم الطالب أو الرقم">
           <div id="stats" class="small text-muted ms-auto d-flex flex-wrap gap-1 align-items-center justify-content-end"></div>
         </div>
         <div class="row g-2 mb-3 align-items-end filter-section">
@@ -195,7 +195,7 @@ const WITHDRAWN_MODE = {{ 'true' if withdrawn_mode else 'false' }};
     </div>
   </div>
 
-  <div id="registrationsStudent" style="display:none;">
+  <div id="registrationsStudent" class="d-none">
     <div class="card chart-container">
       <div class="card-body">
         <p class="mb-2">التسجيلات الحالية الخاصة بك (عرض فقط):</p>
@@ -271,7 +271,7 @@ const WITHDRAWN_MODE = {{ 'true' if withdrawn_mode else 'false' }};
                 <label class="form-label mb-1 small">إرفاق النموذج (PDF/صورة)</label>
                 <input class="form-control form-control-sm" type="file" id="regSignedFile" accept=".pdf,.png,.jpg,.jpeg,.webp">
                 <div class="small mt-1">
-                  <a id="regSignedFileLink" href="#" target="_blank" style="display:none;">تحميل المرفق الحالي</a>
+                  <a id="regSignedFileLink" href="#" target="_blank" class="d-none">تحميل المرفق الحالي</a>
                   <span id="regSignedFileMsg" class="text-muted"></span>
                 </div>
               </div>
@@ -298,7 +298,7 @@ const WITHDRAWN_MODE = {{ 'true' if withdrawn_mode else 'false' }};
         <div class="mb-3">
           <div class="d-flex justify-content-between align-items-center mb-2">
             <h6 class="mb-0">مقررات متاحة للإضافة</h6>
-            <input id="eligibleSearch" class="form-control form-control-sm" placeholder="بحث باسم المقرر أو الرمز" style="max-width: 260px">
+            <input id="eligibleSearch" class="form-control form-control-sm so-max-260" placeholder="بحث باسم المقرر أو الرمز">
           </div>
           <div id="eligibleCoursesList" class="list-group small"></div>
         </div>
@@ -309,7 +309,7 @@ const WITHDRAWN_MODE = {{ 'true' if withdrawn_mode else 'false' }};
         <div id="editMsg" class="mt-2"></div>
       </div>
       <div class="modal-footer">
-        <div id="overrideReasonWrap" class="me-auto" style="display:none; width: 100%;">
+        <div id="overrideReasonWrap" class="me-auto d-none w-100">
           <label class="form-label mb-1 small">سبب التجاوز (مطلوب عند تجاوز حد الوحدات)</label>
           <textarea id="overrideReason" class="form-control form-control-sm" rows="2" placeholder="اكتب سبب التجاوز..."></textarea>
         </div>
@@ -414,12 +414,12 @@ function refreshRegGroupPickers(){
     const selId = 'regTgPanel_' + String(cn).replace(/\W/g, '_');
     return `<div class="mb-2">
       <label class="form-label mb-0" for="${selId}">${escapeHtml(cn)}</label>
-      <select class="form-select form-select-sm reg-tg-panel-sel" data-course="${escapeHtml(cn)}" id="${selId}">
+      <select class="form-select form-select-sm reg-tg-panel-sel" data-course="${(typeof escapeAttr==='function'?escapeAttr:escapeHtml)(cn)}" id="${selId}">
         <option value="">— اختر مجموعة A/B —</option>
         ${opts.map(o => {
           const gid = o.teaching_group_id || o.id;
           const sel = String(gid) === String(curId) ? ' selected' : '';
-          return `<option value="${gid}"${sel}>${escapeHtml(o.display_label || o.group_code_label || ('مجموعة ' + (o.group_code || '')))}</option>`;
+          return `<option value="${escapeHtml(gid)}"${sel}>${escapeHtml(o.display_label || o.group_code_label || ('مجموعة ' + (o.group_code || '')))}</option>`;
         }).join('')}
       </select>
     </div>`;
@@ -570,9 +570,18 @@ async function fetchJSON(url, opts){
 }
 function el(tag, cls, html){ const e=document.createElement(tag); if(cls) e.className=cls; if(html!==undefined) e.innerHTML=html; return e; }
 function setEditMsg(kind, text){
-  const normalized = String(text || '').replaceAll('\n', '<br>');
-  document.getElementById('editMsg').innerHTML = `<div class="alert alert-${kind} p-2 mb-0">${normalized}</div>`;
-  setTimeout(()=>document.getElementById('editMsg').innerHTML='',3000);
+  const el = document.getElementById('editMsg');
+  if (!el) return;
+  if (typeof setSafeAlert === 'function') {
+    setSafeAlert(el, kind, text || '', { allowBreaks: true });
+  } else {
+    const esc = (typeof escapeHtml === 'function')
+      ? escapeHtml
+      : (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    const normalized = esc(String(text || '')).replace(/\n/g, '<br>');
+    el.innerHTML = text ? `<div class="alert alert-${kind} p-2 mb-0">${normalized}</div>` : '';
+  }
+  setTimeout(()=>{ if (el) el.innerHTML=''; },3000);
 }
 function buildPlanWarningsText(planWarnings){
   const arr = Array.isArray(planWarnings) ? planWarnings : [];
@@ -1005,7 +1014,7 @@ function renderStudents(list){
     if((s.registrations||[]).length){
       s.registrations.forEach(cn=>{
         const cobj = COURSES.find(x => x.course_name === cn) || {};
-        let inner = `<span class="badge-course"><span>${escapeHtml(cn)}</span>${cobj.course_code ? '<span class="code text-white" style="opacity:.95"> — '+escapeHtml(cobj.course_code)+'</span>' : ''}</span>`;
+        let inner = `<span class="badge-course"><span>${escapeHtml(cn)}</span>${cobj.course_code ? '<span class="code text-white so-op-95"> — '+escapeHtml(cobj.course_code)+'</span>' : ''}</span>`;
         if (CURRENT_ROLE === 'student') {
           inner += ` <button type="button" class="btn btn-sm btn-outline-light text-danger ms-1 btn-drop-request">إسقاط</button>`;
         }

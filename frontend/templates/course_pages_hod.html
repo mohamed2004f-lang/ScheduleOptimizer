@@ -112,7 +112,7 @@
         '<td>'+stBadge(fs.objectives)+'</td>' +
         '<td>'+stBadge(fs.outcomes)+'</td>' +
         '<td>'+stBadge(fs.topics)+'</td>' +
-        '<td><div class="progress" style="height:6px;min-width:80px"><div class="progress-bar" style="width:'+c.completeness+'%"></div></div> '+c.completeness+'%</td>' +
+        '<td><div class="progress so-h-6px so-min-80"><div class="progress-bar" class="so-pct-fill" data-so-pct="' + c.completeness + '"></div></div> '+c.completeness+'%</td>' +
         '<td><a class="btn btn-sm btn-outline-primary" href="/course_page?course_name='+encodeURIComponent(c.course_name)+'">فتح</a></td>' +
         '</tr>';
     }).join('') || '<tr><td colspan="7" class="text-muted">لا مقررات.</td></tr>';

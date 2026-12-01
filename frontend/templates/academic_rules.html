@@ -34,12 +34,12 @@
           <table class="table table-sm align-middle stats-table" id="rulesTable">
             <thead>
               <tr>
-                <th style="width: 20%;">العنصر</th>
-                <th style="width: 35%;">الوصف المختصر</th>
-                <th style="width: 10%;">قيمة رقمية</th>
-                <th style="width: 25%;">ملاحظة/نص إضافي</th>
-                <th style="width: 10%;">مفعل؟</th>
-                <th style="width: 10%;"></th>
+                <th class="so-w-20p">العنصر</th>
+                <th class="so-w-35p">الوصف المختصر</th>
+                <th class="so-w-10p">قيمة رقمية</th>
+                <th class="so-w-25p">ملاحظة/نص إضافي</th>
+                <th class="so-w-10p">مفعل؟</th>
+                <th class="so-w-10p"></th>
               </tr>
             </thead>
             <tbody></tbody>
@@ -80,7 +80,7 @@
           <td>
             <textarea class="form-control form-control-sm" rows="2" data-field="description" data-id="${rule.id}">${rule.description || ''}</textarea>
           </td>
-          <td style="max-width:110px;">
+          <td class="so-max-110">
             <input type="number" step="0.01" class="form-control form-control-sm" data-field="value_number" data-id="${rule.id}" value="${rule.value_number != null ? rule.value_number : ''}">
           </td>
           <td>

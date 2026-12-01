@@ -30,7 +30,7 @@
             </div>
             <form id="students-import-form" class="d-flex flex-wrap align-items-center gap-1" enctype="multipart/form-data">
               <label class="form-label mb-0 me-1">📂 استيراد طلاب (Excel):</label>
-              <input class="form-control form-control-sm" style="max-width: 280px;" type="file" name="file" accept=".xlsx,.xls" aria-label="ملف استيراد الطلبة" />
+              <input class="form-control form-control-sm max-w-280" type="file" name="file" accept=".xlsx,.xls" aria-label="ملف استيراد الطلبة" />
               <button type="button" class="btn btn-primary btn-sm" id="btnImportStudents">استيراد</button>
               <a class="btn btn-outline-secondary btn-sm" href="/index/template/students" title="عمودان: student_id و student_name">تنزيل قالب</a>
             </form>
@@ -55,7 +55,7 @@
               <div class="col-md-3" id="studentGradPlanWrap">
                 <label class="form-label" id="student_graduation_plan_label">خطة التخرج</label>
                 <div id="student_grad_target_hint" class="form-control-plaintext small py-1 text-muted">—</div>
-                <select id="student_graduation_plan" class="form-select" style="display:none;">
+                <select id="student_graduation_plan" class="form-select d-none">
                   <option value="">— غير محدد —</option>
                 </select>
                 <div id="student_grad_plan_help" class="form-text small"></div>
@@ -87,7 +87,7 @@
       <div class="card chart-container">
         <div class="card-body">
           <h6>قائمة الطلبة</h6>
-          <input type="search" id="studentsListSearch" class="form-control form-control-sm mb-2" placeholder="بحث بالرقم أو الاسم…" style="max-width:320px;">
+          <input type="search" id="studentsListSearch" class="form-control form-control-sm mb-2 max-w-320" placeholder="بحث بالرقم أو الاسم…">
           <div class="row g-2 align-items-end mb-2">
             <div class="col-md-3">
               <label class="form-label small mb-0">من يُعرض في القائمة</label>
@@ -169,11 +169,11 @@
                   <option value="graduated">خريج</option>
                 </select>
               </div>
-              <div class="mb-2" id="st_status_phone_wrap" style="display: none;">
+              <div class="mb-2 d-none" id="st_status_phone_wrap">
                 <label class="form-label">رقم الهاتف (اختياري - للخريجين)</label>
                 <input type="text" id="st_status_phone" class="form-control" placeholder="مثال: 05xxxxxxxx">
               </div>
-              <div class="mb-2" id="st_status_term_wrap" style="display: none;">
+              <div class="mb-2 d-none" id="st_status_term_wrap">
                 <label class="form-label">فصل وسنة الإجراء (مطلوب لسحب الملف وإيقاف القيد)</label>
                 <div class="row g-2">
                   <div class="col-sm-6">
@@ -224,7 +224,7 @@
             <div class="mb-2" id="esGradPlanWrap">
               <label class="form-label" id="es_graduation_plan_label">خطة التخرج</label>
               <div id="es_grad_target_hint" class="form-control-plaintext small py-1 text-muted">—</div>
-              <select id="es_graduation_plan" class="form-select" style="display:none;">
+              <select id="es_graduation_plan" class="form-select d-none">
                 <option value="">— غير محدد —</option>
               </select>
               <div id="es_grad_plan_help" class="form-text small"></div>
@@ -307,7 +307,7 @@
               <select id="pw_stage_select" class="form-select"></select>
               <div class="form-text small">الوضع الحالي: طلاب ميكانيك بعد الاتجاه العام.</div>
             </div>
-            <div class="mb-2" id="pw_track_wrap" style="display:none;">
+            <div class="mb-2 d-none" id="pw_track_wrap">
               <label class="form-label">رمز الشعبة (track_code)</label>
               <input id="pw_track_code" class="form-control" placeholder="مثل PWR أو MFG" maxlength="16">
             </div>

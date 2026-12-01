@@ -29,7 +29,7 @@
             </div>
             <form id="courses-import-form" class="d-flex flex-wrap align-items-center gap-1" enctype="multipart/form-data">
               <label class="form-label mb-0 me-1">📂 استيراد مقررات (Excel):</label>
-              <input class="form-control form-control-sm" style="max-width: 280px;" type="file" name="file" accept=".xlsx,.xls" aria-label="ملف استيراد المقررات" />
+              <input class="form-control form-control-sm max-w-280" type="file" name="file" accept=".xlsx,.xls" aria-label="ملف استيراد المقررات" />
               <button type="button" class="btn btn-primary btn-sm" id="btnImportCourses">استيراد</button>
               <a class="btn btn-outline-secondary btn-sm" href="/index/template/courses" title="أعمدة: course_name و course_code و units و category">تنزيل قالب</a>
             </form>
@@ -98,7 +98,7 @@
           <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
             <h6 class="mb-0">قائمة المقررات</h6>
             <div class="d-flex flex-wrap gap-2 align-items-center">
-              <input id="filterInput" class="form-control form-control-sm" placeholder="فلترة بالاسم/الرمز (مثال: CIEN)" style="max-width: 240px;">
+              <input id="filterInput" class="form-control form-control-sm so-max-240" placeholder="فلترة بالاسم/الرمز (مثال: CIEN)">
               <div id="coursesBulkToolbar" class="d-none d-flex flex-wrap gap-2">
                 <button type="button" class="btn btn-outline-secondary btn-sm" id="btnSelectFiltered">تحديد نتائج الفلتر</button>
                 <button type="button" class="btn btn-outline-secondary btn-sm" id="btnClearSelection">إلغاء التحديد</button>
@@ -461,7 +461,7 @@ function renderCoursesTable(list){
   table.innerHTML = `
     <thead class="table-light">
       <tr>
-        ${IS_ADMIN ? '<th class="text-center" style="width:2.5rem"><input type="checkbox" id="chkSelectPage" title="تحديد الصفحة"></th>' : ''}
+        ${IS_ADMIN ? '<th class="text-center so-w-2_5rem"><input type="checkbox" id="chkSelectPage" title="تحديد الصفحة"></th>' : ''}
         <th>الاسم</th>
         <th>الرمز</th>
         <th class="text-center">الوحدات</th>

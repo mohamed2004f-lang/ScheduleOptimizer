@@ -8,17 +8,17 @@
   <div class="chart-static-grid">
     {% if chart_images.distribution %}
     <div class="chart-static-item">
-      <img src="data:image/png;base64,{{ chart_images.distribution }}" alt="توزيع التصنيف" style="max-width:100%;height:auto;">
+      <img class="so-img-fluid-auto" src="data:image/png;base64,{{ chart_images.distribution }}" alt="توزيع التصنيف">
     </div>
     {% endif %}
     {% if chart_images.items_bar %}
     <div class="chart-static-item">
-      <img src="data:image/png;base64,{{ chart_images.items_bar }}" alt="نسب البنود" style="max-width:100%;height:auto;">
+      <img class="so-img-fluid-auto" src="data:image/png;base64,{{ chart_images.items_bar }}" alt="نسب البنود">
     </div>
     {% endif %}
     {% if chart_images.surveys_bar %}
     <div class="chart-static-item">
-      <img src="data:image/png;base64,{{ chart_images.surveys_bar }}" alt="نتائج الاستبيانات" style="max-width:100%;height:auto;">
+      <img class="so-img-fluid-auto" src="data:image/png;base64,{{ chart_images.surveys_bar }}" alt="نتائج الاستبيانات">
     </div>
     {% endif %}
   </div>

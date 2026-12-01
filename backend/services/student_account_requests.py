@@ -12,11 +12,13 @@ from backend.core.auth import role_required
 from backend.core.auth_password import hash_password
 from backend.core.department_scope_policy import head_home_department_id
 from backend.core.instructor_contact_policy import normalize_whatsapp_phone
+from backend.core.security import rate_limit, rate_limit_prod_enabled
 from backend.database.database import is_postgresql
 from backend.services.utilities import get_connection, log_activity
 
 student_account_bp = Blueprint("student_account", __name__)
 logger = logging.getLogger(__name__)
+_RL_PROD = rate_limit_prod_enabled()
 
 _STATUS_PENDING = "pending"
 _STATUS_APPROVED = "approved"
@@ -233,6 +235,7 @@ def lookup_student():
 
 
 @student_account_bp.route("/request", methods=["POST"])
+@rate_limit(max_requests=10, window_seconds=900, enabled=_RL_PROD)
 def submit_request():
     data = request.get_json(force=True) or {}
     student_id = (data.get("student_id") or "").strip()

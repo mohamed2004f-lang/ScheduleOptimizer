@@ -148,7 +148,7 @@
               <button type="button" class="btn btn-outline-primary btn-sm" id="btnGaps">نواقص الأرشيف</button>
               <button type="button" class="btn btn-outline-primary btn-sm" id="btnAssistHelp">ماذا يفعل؟</button>
             </div>
-            <pre class="small bg-light border rounded p-2 mb-0" id="assistantOut" style="white-space:pre-wrap;min-height:4rem;"></pre>
+            <pre class="small bg-light border rounded p-2 mb-0 so-pre-wrap so-min-h-4" id="assistantOut"></pre>
           </div>
         </div>
       </div>
@@ -177,7 +177,7 @@
                     <td class="small">{{ it.record_type_label_ar }}</td>
                     <td>
                       <div class="fw-semibold small">{{ it.title_ar }}</div>
-                      <div class="text-muted" style="font-size:0.75rem;">{{ it.ref_number or '—' }} · {{ it.party_ar or '' }}</div>
+                      <div class="text-muted so-fs-75">{{ it.ref_number or '—' }} · {{ it.party_ar or '' }}</div>
                     </td>
                     <td class="small">{{ it.doc_date or '—' }}</td>
                     <td class="small">

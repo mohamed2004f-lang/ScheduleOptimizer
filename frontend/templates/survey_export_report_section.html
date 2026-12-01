@@ -1,12 +1,12 @@
 {# مقطع استبيان واحد — يُستخدم في PDF الموحّد والمفرد #}
 <div class="section-block">
-  <h2>{{ report.title_ar }}{% if report.template_code %} <span class="text-muted" style="font-size:11px;">({{ report.template_code }})</span>{% endif %}</h2>
+  <h2>{{ report.title_ar }}{% if report.template_code %} <span class="text-muted so-fs-11">({{ report.template_code }})</span>{% endif %}</h2>
   {% if report.course_name %}
   <p class="meta"><strong>المقرر:</strong> {{ report.course_name }}{% if report.instructor_name %} — <strong>الأستاذ:</strong> {{ report.instructor_name }}{% endif %}{% if report.section_id %} — <strong>الشعبة:</strong> {{ report.section_id }}{% endif %}</p>
   {% endif %}
   <table>
     <tbody>
-      <tr><th style="width:28%">فئة المستجيب</th><td>{{ report.respondent_label or '—' }}</td></tr>
+      <tr><th class="so-w-28p">فئة المستجيب</th><td>{{ report.respondent_label or '—' }}</td></tr>
       <tr><th>عدد الإجابات / الحد الأدنى</th><td>{{ report.response_count or 0 }} / {{ report.min_aggregate or '—' }}</td></tr>
       <tr><th>حالة التجميع</th><td>{% if report.aggregated %}مكتمل{% else %}ناقص — لا تُعرض بنود تفصيلية{% endif %}</td></tr>
       <tr><th>النتيجة الإجمالية</th><td>{% if report.overall_score_percent is not none %}{{ report.overall_score_percent }}%{% else %}—{% endif %}</td></tr>

@@ -37,7 +37,7 @@
         <div class="card-body">
           <div class="mb-3">
             <div class="d-flex justify-content-between small mb-1"><span id="pathUnitsLabel">—</span><span id="pathPctLabel">—</span></div>
-            <div class="progress path-progress"><div class="progress-bar bg-primary" id="pathBar" style="width:0%"></div></div>
+            <div class="progress path-progress"><div class="progress-bar bg-primary so-w-0p" id="pathBar"></div></div>
           </div>
           <div class="row g-2 mb-3" id="scopeCards"></div>
           <details class="mb-0">
@@ -77,7 +77,7 @@
       document.getElementById('scopeCards').innerHTML = scopeOrder.filter(k => byScope[k] && byScope[k].courses_required).map(k => {
         const b = byScope[k];
         const p = b.courses_required ? Math.round(100 * b.courses_completed / b.courses_required) : 0;
-        return '<div class="col-md-6 col-lg-4"><div class="border rounded p-2 h-100"><div class="small fw-semibold">'+esc(b.label||k)+'</div><div class="small text-muted">'+b.courses_completed+'/'+b.courses_required+' مقرر · '+b.completed_units+'/'+b.required_units+' و</div><div class="progress path-progress mt-1"><div class="progress-bar bg-success" style="width:'+p+'%"></div></div></div></div>';
+        return '<div class="col-md-6 col-lg-4"><div class="border rounded p-2 h-100"><div class="small fw-semibold">'+esc(b.label||k)+'</div><div class="small text-muted">'+b.courses_completed+'/'+b.courses_required+' مقرر · '+b.completed_units+'/'+b.required_units+' و</div><div class="progress path-progress mt-1"><div class="progress-bar bg-success" class="so-pct-fill" data-so-pct="' + p + '"></div></div></div></div>';
       }).join('');
 
       const courses = pw.courses || [];

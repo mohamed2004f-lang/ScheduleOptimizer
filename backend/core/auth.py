@@ -273,7 +273,8 @@ login_manager = LoginManager() if LoginManager is not None else None
 if login_manager is not None:
     login_manager.login_view = "login_page"  # endpoint في app.py لمسار /login
     login_manager.login_message = "يجب تسجيل الدخول للوصول إلى هذه الصفحة."
-    # خلف Cloudflare Tunnel قد يتغيّر IP بين الطلبات — لا تُبطل الجلسة بسبب ذلك
+    # خلف Cloudflare Tunnel قد يتغيّر IP بين الطلبات — لا تُبطل الجلسة بسبب ذلك.
+    # المصادقة الفعلية تعتمد على SESSION_KEY + بصمة UA؛ Flask-Login مرآة اختيارية فقط.
     login_manager.session_protection = None
 
 
@@ -408,6 +409,13 @@ def perform_logout() -> None:
         logger.exception("failed to clear session on logout")
 
 
+def _session_ua_fingerprint(username: str) -> str:
+    """بصمة جلسة مستقرة خلف Cloudflare (User-Agent فقط — بلا IP)."""
+    ua = (request.headers.get("User-Agent") or "").strip()
+    raw = f"{ua}|{(username or '').strip().lower()}"
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:32]
+
+
 def _redirect_to_login():
     """توجيه لصفحة الدخول؛ إذا جاء بعد محاولة login ناجحة لكن بدون جلسة، أظهر السبب."""
     if request.args.get("logged_in") == "1" or request.cookies.get(LOGIN_PROBE_COOKIE):
@@ -460,6 +468,16 @@ def complete_login_session(login_ctx: dict, *, wants_json: bool):
         session[SESSION_ACTIVE_MODE] = "vice_dean"
     session[SESSION_LOGIN_TIME] = str(os.times())
     session["_auth_fresh"] = True
+    session["_sess_ua_fp"] = _session_ua_fingerprint(canonical_user)
+    try:
+        from backend.core.mfa import SESSION_MFA_SOFT_NAG
+
+        if login_ctx.get("_mfa_soft_nag"):
+            session[SESSION_MFA_SOFT_NAG] = True
+        else:
+            session.pop(SESSION_MFA_SOFT_NAG, None)
+    except Exception:
+        pass
     if student_id:
         session["student_id"] = student_id
     if role in ("supervisor", "instructor", "head_of_department", "college_dean", "academic_vice_dean"):
@@ -566,17 +584,8 @@ def admin_required(f):
                 'message': 'يجب تسجيل الدخول للوصول إلى هذه الصفحة',
                 'code': 'UNAUTHORIZED'
             }), 401
-        # يمكن إضافة فحص الصلاحيات هنا لاحقاً
-        user_role = None
-        if current_user is not None:
-            try:
-                if current_user.is_authenticated:
-                    user_role = getattr(current_user, "role", None)
-            except Exception:
-                user_role = None
-        if not user_role:
-            user_role = session.get('user_role', 'user')
-        user_role = _normalize_role(user_role)
+        # مصدر الحقيقة: جلسة so_session فقط (لا Flask-Login)
+        user_role = _normalize_role(session.get('user_role', 'user'))
         if user_role != "admin_main":
             return jsonify({
                 'status': 'error',
@@ -608,15 +617,8 @@ def role_required(*roles):
                         'code': 'UNAUTHORIZED'
                     }), 401
                 return _redirect_to_login()
-            user_role = None
-            if current_user is not None:
-                try:
-                    if current_user.is_authenticated:
-                        user_role = getattr(current_user, "role", None)
-                except Exception:
-                    user_role = None
-            if not user_role:
-                user_role = session.get('user_role')
+            # مصدر الحقيقة: جلسة so_session فقط (لا Flask-Login)
+            user_role = session.get('user_role')
             normalized_allowed = {_normalize_role(r) for r in roles}
             effective = _effective_roles(user_role)
             if _dual_role_admin_blocked_path(
@@ -903,13 +905,52 @@ def init_auth(app):
 
     _login_rl_enabled = (os.environ.get("FLASK_ENV") or "").strip().lower() == "production"
     try:
-        _login_rl_max = max(5, int(os.environ.get("LOGIN_RATE_LIMIT_MAX", "20")))
+        # كلية خلف NAT/Cloudflare: 20 كانت ضيقة مع إعادة المحاولات
+        _login_rl_max = max(5, int(os.environ.get("LOGIN_RATE_LIMIT_MAX", "60")))
     except ValueError:
-        _login_rl_max = 20
+        _login_rl_max = 60
     try:
         _login_rl_win = max(10, int(os.environ.get("LOGIN_RATE_LIMIT_WINDOW", "60")))
     except ValueError:
         _login_rl_win = 60
+
+    @app.before_request
+    def _enforce_session_ua_fingerprint():
+        """إبطال الجلسة عند تغيّر User-Agent (سرقة كوكي على متصفح آخر) دون الاعتماد على IP."""
+        if not session.get(SESSION_KEY):
+            return None
+        path = (request.path or "")
+        if path.startswith("/static/"):
+            return None
+        user = (session.get(SESSION_USER) or "").strip()
+        if not user:
+            return None
+        stored = session.get("_sess_ua_fp")
+        expected = _session_ua_fingerprint(user)
+        if not stored:
+            # جلسات قديمة قبل التحصين: ثبّت البصمة دون إخراج المستخدم
+            session["_sess_ua_fp"] = expected
+            session.modified = True
+            return None
+        if stored == expected:
+            return None
+        logger.warning("session UA fingerprint mismatch user=%s path=%s", user, path)
+        perform_logout()
+        accept = (request.headers.get("Accept") or "").lower()
+        ct = (request.content_type or "").lower()
+        wants_json = (
+            request.is_json
+            or "application/json" in ct
+            or ("application/json" in accept and "text/html" not in accept)
+            or (request.headers.get("X-Requested-With") or "").lower() == "xmlhttprequest"
+        )
+        if wants_json:
+            return jsonify({
+                "status": "error",
+                "message": "انتهت الجلسة لأسباب أمنية. يرجى تسجيل الدخول مجدداً.",
+                "code": "SESSION_FINGERPRINT",
+            }), 401
+        return redirect("/login?error=SESSION_FINGERPRINT")
 
     @auth_bp.route('/login', methods=['POST'])
     @rate_limit(
@@ -1290,6 +1331,19 @@ def init_auth(app):
                 if caps["alumni_mode"]:
                     apply_alumni_student_caps(caps)
 
+        mfa_soft_nag = False
+        if is_authenticated:
+            try:
+                from backend.core.mfa import SESSION_MFA_SOFT_NAG, user_mfa_state
+
+                mfa_soft_nag = bool(session.get(SESSION_MFA_SOFT_NAG))
+                if mfa_soft_nag and user:
+                    enabled, _sec = user_mfa_state(str(user))
+                    if enabled:
+                        session.pop(SESSION_MFA_SOFT_NAG, None)
+                        mfa_soft_nag = False
+            except Exception:
+                mfa_soft_nag = False
         resp = jsonify({
             'status': 'ok',
             'authenticated': is_authenticated,
@@ -1301,6 +1355,7 @@ def init_auth(app):
             'instructor_id': instructor_id_val if is_authenticated else None,
             'is_college_quality_lead': int(session.get('is_college_quality_lead') or 0) if is_authenticated else 0,
             'is_dept_quality_coordinator': int(session.get('is_dept_quality_coordinator') or 0) if is_authenticated else 0,
+            'mfa_soft_nag': mfa_soft_nag,
             'capabilities': caps,
             'admin_department_scope': admin_dept_scope,
         })
@@ -1890,6 +1945,12 @@ def init_auth(app):
         return out, 200
 
     @auth_bp.route('/change_password', methods=['POST'])
+    @rate_limit(
+        max_requests=10,
+        window_seconds=60,
+        enabled=_login_rl_enabled,
+        per_user=True,
+    )
     @login_required
     def change_password():
         """تغيير كلمة مرور الحساب المسجّل (جدول users). لا يُذكر مسار الأسرار."""

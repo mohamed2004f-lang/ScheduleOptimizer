@@ -41,7 +41,7 @@
     <div id="tab-assess" class="d-none">
       <div class="row g-3">
         <div class="col-md-6"><div class="card"><div class="card-header fw-semibold">طرق التقييم</div><div class="card-body" id="assessBox"></div></div></div>
-        <div class="col-md-6"><div class="card"><div class="card-header fw-semibold">المراجع</div><div class="card-body" id="refsBox" style="white-space:pre-wrap"></div></div></div>
+        <div class="col-md-6"><div class="card"><div class="card-header fw-semibold">المراجع</div><div class="card-body so-pre-wrap" id="refsBox"></div></div></div>
       </div>
     </div>
     <div id="tab-materials" class="d-none">
@@ -167,7 +167,7 @@
     }).join('') : '<div class="text-muted small">لا مواد منشورة.</div>';
     const anns = j.announcements || [];
     document.getElementById('annBox').innerHTML = anns.length ? anns.map(a =>
-      '<div class="list-group-item"><strong>'+esc(a.title||'إعلان')+'</strong><div class="small" style="white-space:pre-wrap">'+esc(a.body)+'</div><div class="small text-muted">'+esc(a.created_at||'')+'</div></div>'
+      '<div class="list-group-item"><strong>'+esc(a.title||'إعلان')+'</strong><div class="small so-pre-wrap">'+esc(a.body)+'</div><div class="small text-muted">'+esc(a.created_at||'')+'</div></div>'
     ).join('') : '<div class="text-muted small">لا إعلانات.</div>';
   }
   document.querySelectorAll('#stTabs [data-tab]').forEach(btn => {

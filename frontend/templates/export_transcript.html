@@ -156,7 +156,7 @@
         {% for c in transcript.get(sem, []) %}
         <tr>
           <td>{{ idx }}</td>
-          <td style="text-align:right">{{ c.course_name or '' }}</td>
+          <td class="so-text-end">{{ c.course_name or '' }}</td>
           <td>{{ c.course_code or '' }}</td>
           <td>{{ c.units or 0 }}</td>
           <td>{{ c.grade if c.grade is not none else '—' }}</td>
@@ -174,7 +174,7 @@
   {% endfor %}
 
   {% if academic_status %}
-  <div class="gpa-box" style="margin-top: 10px;">
+  <div class="gpa-box mt-2">
     <strong>ملاحظات أكاديمية:</strong>
     {{ academic_status.label or academic_status.status_label or '' }}
     {% if academic_status.extra_chance %}
@@ -183,7 +183,7 @@
   </div>
   {% endif %}
 
-  <div class="gpa-box" style="margin-top: 4px; font-size: 10pt;">
+  <div class="gpa-box so-print-sub">
     هذا الكشف لغرض <strong>المتابعة الداخلية فقط</strong>، ولا يُعتد به لأي إجراءات رسمية مثل النقل أو التسجيل الخارجي.
     الإجراء الأكاديمي والمالي الرسمي يتم حصراً عن طريق <strong>مكتب المسجّل</strong> و<strong>مكتب الدراسة والامتحانات بالكلية</strong>.
   </div>

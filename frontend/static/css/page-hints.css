@@ -41,6 +41,11 @@
   line-height: 1;
 }
 .ctx-hint .hint-close:hover { opacity: 1; }
+.ctx-hint.ctx-hint-leaving {
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: opacity .2s ease, transform .2s ease;
+}
 
 /* Tab Tooltip */
 .tab-tip-wrapper {

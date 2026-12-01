@@ -104,7 +104,7 @@
     </div>
 
     <!-- شريط الإحصائيات السريعة -->
-    <div class="row g-2 mb-3" id="statsBar" style="display:none;">
+    <div class="row g-2 mb-3 d-none" id="statsBar">
       <div class="col-6 col-md">
         <div class="card stat-card text-center border-primary">
           <div class="card-body py-2">
@@ -155,7 +155,7 @@
           <span class="small text-muted" id="timelineLabel"></span>
         </div>
         <div class="timeline-bar">
-          <div class="fill bg-primary" id="timelineFill" style="width:0%"></div>
+          <div class="fill bg-primary so-w-0p" id="timelineFill"></div>
         </div>
         <div class="d-flex justify-content-between mt-1">
           <span class="small text-muted" id="timelineStart"></span>
@@ -421,7 +421,7 @@
           '<span class="flex-grow-1 text-start">' +
           '<span class="d-block fw-semibold small">' + esc(c.label_ar) +
           (auto ? ' <span class="badge bg-info text-dark auto-pill">تلقائي</span>' : '') + '</span>' +
-          (hint ? ('<span class="d-block text-muted" style="font-size:.72rem">' + esc(hint) + '</span>') : '') +
+          (hint ? ('<span class="d-block text-muted fs-xs-72">' + esc(hint) + '</span>') : '') +
           '</span>' +
           '<span class="badge bg-' + badgeCls + ' axis-status-badge">' + axisStatusLabel(v) + '</span>' +
           (auto ? '</div>' : '</button>');
@@ -891,7 +891,7 @@
         '<strong>متابعة إنجاز المقرر</strong>' +
         '<span class="badge bg-primary">' + prog.done + ' / ' + prog.total + ' مكتمل</span>' +
         '</div>' +
-        '<div class="axes-progress"><div class="bar bg-success" style="width:' + prog.pct + '%"></div></div>' +
+        '<div class="axes-progress"><div class="bar bg-success" class="so-pct-fill" data-so-pct="' + prog.pct + '"></div></div>' +
         renderDeliveryCard(r) +
         '<div class="mt-3"><strong class="small d-block mb-2">مهام المقرر اليومية</strong>' +
         renderAxisChecklist(axes, sid, r.axes_meta || {}) + '</div></div>';
@@ -931,8 +931,8 @@
       }
       const done = rows.filter(p => p.lecture_status === 'done').length;
       const pct = Math.round((done / rows.length) * 100);
-      let html = '<div class="progress mt-1" style="height:6px;" title="' + done + '/' + rows.length + '">' +
-        '<div class="progress-bar bg-success" style="width:' + pct + '%"></div></div>' +
+      let html = '<div class="progress mt-1 so-h-6px" title="' + done + '/' + rows.length + '">' +
+        '<div class="progress-bar bg-success" class="so-pct-fill" data-so-pct="' + pct + '"></div></div>' +
         '<div class="small text-muted mb-1">' + done + ' منجز / ' + rows.length + ' أسبوع</div>';
       html += '<div class="table-responsive"><table class="table table-sm small mb-0"><thead><tr><th>أسبوع</th><th>الموضوع</th><th>الحالة</th><th>CLO</th></tr></thead><tbody>';
       rows.forEach(p => {
@@ -946,10 +946,10 @@
 
     function weekInputHtml(sid) {
       return '<div class="mt-1 d-flex gap-1 flex-wrap">' +
-        '<input class="form-control form-control-sm mc-week-no" data-section="' + sid + '" type="number" min="1" max="52" placeholder="الأسبوع" style="width:60px;">' +
-        '<select class="form-select form-select-sm mc-week-status" data-section="' + sid + '" style="width:80px;"><option value="planned">مخطط</option><option value="done">تم</option><option value="postponed">مؤجل</option><option value="compensated">تعويضي</option></select>' +
-        '<input class="form-control form-control-sm mc-week-topic" data-section="' + sid + '" placeholder="الموضوع" style="flex:1;min-width:100px;">' +
-        '<input class="form-control form-control-sm mc-week-clo" data-section="' + sid + '" placeholder="CLO" style="width:70px;">' +
+        '<input class="form-control form-control-sm mc-week-no so-w-60" data-section="' + sid + '" type="number" min="1" max="52" placeholder="الأسبوع">' +
+        '<select class="form-select form-select-sm mc-week-status so-w-80" data-section="' + sid + '"><option value="planned">مخطط</option><option value="done">تم</option><option value="postponed">مؤجل</option><option value="compensated">تعويضي</option></select>' +
+        '<input class="form-control form-control-sm mc-week-topic so-flex-1-min100" data-section="' + sid + '" placeholder="الموضوع">' +
+        '<input class="form-control form-control-sm mc-week-clo so-w-70" data-section="' + sid + '" placeholder="CLO">' +
         '<button type="button" class="btn btn-sm btn-outline-success mc-save-plan" data-section="' + sid + '">+</button></div>';
     }
 
@@ -1352,7 +1352,7 @@
         const pct = plan.length ? Math.round((done / plan.length) * 100) : 0;
         html += '<div class="mb-3 p-2 border rounded"><div class="fw-semibold">' + esc(row.course_name) + ' <span class="badge bg-primary section-badge">' + pct + '% مكتمل</span></div>';
         if (plan.length) {
-          html += '<div class="progress mt-1 mb-1" style="height:6px;"><div class="progress-bar bg-success" style="width:' + pct + '%"></div></div>';
+          html += '<div class="progress mt-1 mb-1 so-h-6px"><div class="progress-bar bg-success" class="so-pct-fill" data-so-pct="' + pct + '"></div></div>';
           html += '<table class="table table-sm small mb-0"><thead><tr><th>أسبوع</th><th>الموضوع</th><th>الحالة</th><th>CLO</th></tr></thead><tbody>';
           plan.forEach(p => {
             html += '<tr><td>' + p.week_no + '</td><td>' + esc(p.week_topic) + '</td><td><span class="badge bg-' + (p.lecture_status === 'done' ? 'success' : 'secondary') + ' section-badge">' + esc(p.lecture_status) + '</span></td><td>' + esc(p.linked_clo || '') + '</td></tr>';
