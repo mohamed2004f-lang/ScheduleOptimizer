@@ -6,74 +6,126 @@
   <title>مشارَك معي — الأرشيف</title>
   <link href="/static/vendor/bootstrap/bootstrap.rtl.min.css" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
+  <style>
+    .ash-row-meta { font-size: .78rem; color: var(--bs-secondary-color); }
+  </style>
 </head>
 <body>
   {% include "base_nav.html" %}
   <main class="container-main container-1100 theme-formal mt-4">
     {% set qa_crumb_title = 'مشارَك معي' %}
     {% include 'partials/quality_breadcrumb.html' %}
-    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+    <div class="page-header d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
       <div>
         <h1 class="page-title h4 mb-1"><i class="fa-solid fa-share-nodes text-primary"></i> مشارَك معي</h1>
-        <p class="text-muted small mb-0">بنود أُرسلت إليك للقراءة والتنزيل فقط — من أرشيف الكلية أو القسم.</p>
+        <p class="page-subtitle mb-0">وثائق أُرسلت إليك للقراءة والتنزيل فقط — من أرشيف الكلية أو القسم</p>
       </div>
       <div class="d-flex flex-wrap gap-2">
         {% if can_open_college %}
         <a class="btn btn-outline-primary btn-sm" href="/academic_quality/college-archive">أرشيف الكلية</a>
         {% endif %}
+        {% if can_open_dept %}
         <a class="btn btn-outline-secondary btn-sm" href="/academic_quality/archive">أرشيف القسم</a>
+        {% endif %}
       </div>
     </div>
 
-    <div class="card shadow-sm mb-3">
-      <div class="card-header bg-white"><strong>من أرشيف الكلية</strong>
-        <span class="badge bg-light text-dark border">{{ college_items|length }}</span>
+    <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+      <input id="ashSearch" class="form-control form-control-sm so-max-260" placeholder="بحث في العنوان أو النوع…">
+      <select id="ashSourceFilter" class="form-select form-select-sm so-max-180">
+        <option value="">الكل</option>
+        <option value="college">الكلية فقط</option>
+        <option value="dept">القسم فقط</option>
+      </select>
+      <span id="ashCount" class="small text-muted"></span>
+    </div>
+
+    <div class="card shadow-sm mb-3" id="ashCollegeCard" data-source="college">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <strong>من أرشيف الكلية</strong>
+        <span class="badge bg-light text-dark border" id="ashCollegeBadge">{{ college_items|length }}</span>
       </div>
-      <div class="card-body p-0">
-        <table class="table table-sm mb-0">
-          <thead class="table-light"><tr><th>النوع</th><th>العنوان</th><th>الخزينة</th><th>ملف</th></tr></thead>
-          <tbody>
-            {% for it in college_items %}
-            <tr>
-              <td class="small">{{ it.record_type_label_ar }}</td>
-              <td class="small fw-semibold">{{ it.title_ar }}</td>
-              <td class="small">{{ it.cabinet_title_ar }}</td>
-              <td class="small">
-                {% if it.has_file %}<a href="/academic_quality/api/college-archive/file/{{ it.id }}">تنزيل</a>{% else %}—{% endif %}
-              </td>
-            </tr>
-            {% else %}
-            <tr><td colspan="4" class="text-center text-muted py-3">لا مشاركات كلية بعد.</td></tr>
-            {% endfor %}
-          </tbody>
-        </table>
+      <div class="list-group list-group-flush" id="ashCollegeList">
+        {% for it in college_items %}
+        <div class="list-group-item ash-row" data-source="college" data-q="{{ (it.title_ar ~ ' ' ~ (it.record_type_label_ar or '') ~ ' ' ~ (it.cabinet_title_ar or ''))|e }}">
+          <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+            <div>
+              <div class="fw-semibold small">{{ it.title_ar }}</div>
+              <div class="ash-row-meta">{{ it.record_type_label_ar or '—' }} · {{ it.cabinet_title_ar or it.cabinet_code or '—' }}</div>
+            </div>
+            <div>
+              {% if it.has_file %}
+              <a class="btn btn-sm btn-outline-secondary" href="/academic_quality/api/college-archive/file/{{ it.id }}">تنزيل</a>
+              {% else %}
+              <span class="small text-muted">بدون ملف</span>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+        {% else %}
+        <div class="list-group-item text-muted small" data-empty="1">لا مشاركات كلية بعد.</div>
+        {% endfor %}
       </div>
     </div>
 
-    <div class="card shadow-sm">
-      <div class="card-header bg-white"><strong>من أرشيف القسم</strong>
-        <span class="badge bg-light text-dark border">{{ dept_items|length }}</span>
+    <div class="card shadow-sm" id="ashDeptCard" data-source="dept">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <strong>من أرشيف القسم</strong>
+        <span class="badge bg-light text-dark border" id="ashDeptBadge">{{ dept_items|length }}</span>
       </div>
-      <div class="card-body p-0">
-        <table class="table table-sm mb-0">
-          <thead class="table-light"><tr><th>النوع</th><th>العنوان</th><th>القسم</th><th>ملف</th></tr></thead>
-          <tbody>
-            {% for it in dept_items %}
-            <tr>
-              <td class="small">{{ it.record_type_label_ar }}</td>
-              <td class="small fw-semibold">{{ it.title_ar }}</td>
-              <td class="small">#{{ it.department_id }}</td>
-              <td class="small">
-                {% if it.has_file %}<a href="/academic_quality/api/archive/file/{{ it.id }}">تنزيل</a>{% else %}—{% endif %}
-              </td>
-            </tr>
-            {% else %}
-            <tr><td colspan="4" class="text-center text-muted py-3">لا مشاركات قسم بعد.</td></tr>
-            {% endfor %}
-          </tbody>
-        </table>
+      <div class="list-group list-group-flush" id="ashDeptList">
+        {% for it in dept_items %}
+        <div class="list-group-item ash-row" data-source="dept" data-q="{{ (it.title_ar ~ ' ' ~ (it.record_type_label_ar or '') ~ ' ' ~ (it.department_name_ar or ''))|e }}">
+          <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+            <div>
+              <div class="fw-semibold small">{{ it.title_ar }}</div>
+              <div class="ash-row-meta">{{ it.record_type_label_ar or '—' }} · {{ it.department_name_ar or ('قسم #' ~ it.department_id) }}</div>
+            </div>
+            <div>
+              {% if it.has_file %}
+              <a class="btn btn-sm btn-outline-secondary" href="/academic_quality/api/archive/file/{{ it.id }}">تنزيل</a>
+              {% else %}
+              <span class="small text-muted">بدون ملف</span>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+        {% else %}
+        <div class="list-group-item text-muted small" data-empty="1">لا مشاركات قسم بعد.</div>
+        {% endfor %}
       </div>
     </div>
   </main>
+  <script>
+  (function () {
+    function filterAsh() {
+      const q = (document.getElementById('ashSearch').value || '').trim().toLowerCase();
+      const src = document.getElementById('ashSourceFilter').value;
+      let total = 0;
+      ['college', 'dept'].forEach(function (s) {
+        const card = document.getElementById(s === 'college' ? 'ashCollegeCard' : 'ashDeptCard');
+        const badge = document.getElementById(s === 'college' ? 'ashCollegeBadge' : 'ashDeptBadge');
+        let n = 0;
+        card.querySelectorAll('.ash-row').forEach(function (row) {
+          const okSrc = !src || src === s;
+          const blob = (row.getAttribute('data-q') || '').toLowerCase();
+          const okQ = !q || blob.indexOf(q) !== -1;
+          const show = okSrc && okQ;
+          row.classList.toggle('d-none', !show);
+          if (show) n += 1;
+        });
+        const empty = card.querySelector('[data-empty="1"]');
+        if (empty) empty.classList.toggle('d-none', n > 0 || (src && src !== s));
+        badge.textContent = String(n);
+        card.classList.toggle('d-none', !!(src && src !== s));
+        total += n;
+      });
+      document.getElementById('ashCount').textContent = total ? (total + ' عنصر ظاهر') : 'لا نتائج';
+    }
+    document.getElementById('ashSearch').addEventListener('input', filterAsh);
+    document.getElementById('ashSourceFilter').addEventListener('change', filterAsh);
+    filterAsh();
+  })();
+  </script>
 </body>
 </html>

@@ -12,24 +12,33 @@
 <body class="auth-page">
   <div class="auth-card so-max-420">
     <h1 class="auth-title">تفعيل المصادقة الثنائية</h1>
-    <p class="auth-subtitle mb-2">إجراء إلزامي لأعضاء هيئة التدريس والقيادات الأكاديمية</p>
+    {% if mfa_mode|default('required') == 'recommended' %}
+    <p class="auth-subtitle mb-2">موصى به بشدة لحماية حساب عضو هيئة التدريس</p>
+    {% else %}
+    <p class="auth-subtitle mb-2">إجراء إلزامي للقيادات الأكاديمية قبل متابعة الدخول</p>
+    {% endif %}
 
     <div class="alert alert-primary p-3 small text-start" role="status" dir="rtl">
-      <p class="fw-semibold mb-2">تعميم أمن الحسابات</p>
+      <p class="fw-semibold mb-2">لماذا المصادقة الثنائية مهمة؟</p>
       <p class="mb-2">
-        حفاظاً على سرية البيانات الأكاديمية وسلامة منظومة إدارة الجداول والتسجيل،
-        يُطلب من جميع القيادات وأعضاء هيئة التدريس تفعيل
-        <strong>المصادقة الثنائية (2FA)</strong> على حساباتهم قبل متابعة استخدام النظام.
+        تقلّل خطر اختراق الحساب بكلمة المرور وحدها، وتحمي درجات الطلبة والجداول والتسجيل.
+        {% if mfa_mode|default('required') == 'recommended' %}
+        لأساتذة الكلية: الدخول متاح الآن دون حجب، مع تذكير قوي بالإعداد فوراً.
+        {% else %}
+        للقيادات: التفعيل مطلوب قبل استخدام النظام.
+        {% endif %}
       </p>
+      <p class="fw-semibold mb-1">خطوات الإعداد</p>
       <ol class="mb-2 pe-3">
-        <li>حمّل تطبيقاً موثوقاً للمصادقة على الجوال، مثل
-          <span dir="ltr">Google Authenticator</span> أو
+        <li>نزّل من متجر الجوال
+          <span dir="ltr">Google Authenticator</span>
+          أو
           <span dir="ltr">Microsoft Authenticator</span>.</li>
         <li>امسح رمز QR أدناه (أو انسخ المفتاح يدوياً إلى التطبيق).</li>
-        <li>أدخل الرمز المكوّن من 6 أرقام الظاهر في التطبيق، ثم اضغط «تفعيل».</li>
+        <li>أدخل الرمز المكوّن من 6 أرقام من التطبيق، ثم اضغط «تفعيل».</li>
       </ol>
       <p class="mb-0">
-        رابط الإعداد المباشر:
+        رابط الإعداد:
         <a href="/mfa/setup" class="alert-link" dir="ltr">/mfa/setup</a>
       </p>
     </div>

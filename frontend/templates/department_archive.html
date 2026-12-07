@@ -6,6 +6,10 @@
   <title>أرشيف القسم — ضمان الجودة</title>
   <link href="/static/vendor/bootstrap/bootstrap.rtl.min.css" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
+  <style>
+    .da-row-meta { font-size: .78rem; color: var(--bs-secondary-color); }
+    .da-actions .btn { white-space: nowrap; }
+  </style>
 </head>
 <body>
   {% include "base_nav.html" %}
@@ -13,26 +17,26 @@
     {% if page_error %}
     <div class="alert alert-danger">{{ page_error }}</div>
     {% endif %}
+    <div id="pageAlert" class="alert d-none mb-3" role="alert"></div>
 
     {% set qa_crumb_title = 'أرشيف القسم' %}
     {% include 'partials/quality_breadcrumb.html' %}
-    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+    <div class="page-header d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
       <div>
         <h1 class="page-title h4 mb-1"><i class="fa-solid fa-folder-open text-primary"></i> أرشيف القسم</h1>
-        <p class="text-muted small mb-0">
-          محاضر · قرارات · مراسلات · دفتر ملاحظات — الربط بالاعتماد يدوي بعد اقتراح المؤشر.
-        </p>
+        <p class="page-subtitle mb-0">محاضر وقرارات ومراسلات — القائمة أولاً، والإضافة عند الحاجة</p>
       </div>
       <div class="d-flex flex-wrap gap-2">
-        <a class="btn btn-outline-secondary btn-sm" href="/academic_quality/archive/guide">دليل الأرشفة والقوالب</a>
+        <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="collapse" data-bs-target="#panelCreate" aria-expanded="false">إضافة سجل</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="collapse" data-bs-target="#panelAssist" aria-expanded="false">المساعد</button>
+        <a class="btn btn-outline-secondary btn-sm" href="/academic_quality/archive/guide">الدليل</a>
         <a class="btn btn-outline-info btn-sm" href="/academic_quality/archive/shared">مشارَك معي</a>
+        {% if can_open_college %}
         <a class="btn btn-outline-primary btn-sm" href="/academic_quality/college-archive">أرشيف الكلية</a>
-        {% if show_accreditation_nav %}
-        <a class="btn btn-outline-primary btn-sm" href="/academic_quality/accreditation/map?scope=inst">امتثال مؤسسي</a>
-        <a class="btn btn-outline-primary btn-sm" href="/academic_quality/accreditation/map?scope=prog">امتثال برامجي</a>
         {% endif %}
-        <a class="btn btn-outline-secondary btn-sm" href="/academic_quality/surveys/results">نتائج الاستبيانات</a>
-        <a class="btn btn-outline-info btn-sm" href="/academic_quality/glossary">المصطلحات</a>
+        {% if show_accreditation_nav %}
+        <a class="btn btn-outline-primary btn-sm" href="/academic_quality/accreditation/map?scope=inst">امتثال</a>
+        {% endif %}
       </div>
     </div>
 
@@ -60,16 +64,16 @@
     </form>
 
     {% if checklist %}
-    <div class="card mb-3 border-0 bg-light">
+    <div class="card shadow-sm mb-3">
       <div class="card-body py-2">
-        <div class="d-flex justify-content-between align-items-center mb-2">
+        <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-1">
           <strong class="small">قائمة التحقق الفصلية</strong>
           <span class="badge {% if checklist.complete %}bg-success{% else %}bg-warning text-dark{% endif %}">{{ checklist.summary_ar }}</span>
         </div>
         <div class="row g-2 small">
           {% for row in checklist.rows %}
           <div class="col-md">
-            <div class="border rounded p-2 bg-white h-100">
+            <div class="border rounded p-2 h-100">
               <div class="fw-semibold">{{ row.title_ar }}</div>
               <div class="text-muted">{{ row.count }} سند — {{ row.hint_ar }}</div>
             </div>
@@ -80,137 +84,143 @@
     </div>
     {% endif %}
 
-    <div class="row g-3">
-      <div class="col-lg-5">
-        <div class="card shadow-sm">
-          <div class="card-header bg-white"><strong>إضافة سجل</strong></div>
-          <div class="card-body">
-            <form id="archiveCreateForm" enctype="multipart/form-data">
-              <input type="hidden" name="department_id" value="{{ department_id }}">
-              <input type="hidden" name="semester" value="{{ semester }}">
-              <div class="mb-2">
-                <label class="form-label small">النوع</label>
+    <div class="collapse mb-3" id="panelCreate">
+      <div class="card shadow-sm">
+        <div class="card-header fw-semibold">إضافة سجل</div>
+        <div class="card-body">
+          <form id="archiveCreateForm" enctype="multipart/form-data" autocomplete="off">
+            <input type="hidden" name="department_id" value="{{ department_id }}">
+            <input type="hidden" name="semester" value="{{ semester }}">
+            <div class="row g-2">
+              <div class="col-md-4">
+                <label class="form-label small" for="recordType">النوع</label>
                 <select class="form-select form-select-sm" name="record_type" id="recordType" required>
                   {% for t in record_types %}
                   <option value="{{ t.code }}">{{ t.title_ar }}</option>
                   {% endfor %}
                 </select>
               </div>
-              <div class="mb-2">
-                <label class="form-label small">العنوان</label>
+              <div class="col-md-8">
+                <label class="form-label small" for="titleAr">العنوان</label>
                 <input class="form-control form-control-sm" name="title_ar" id="titleAr" required>
               </div>
-              <div class="row g-2">
-                <div class="col-6">
-                  <label class="form-label small">التاريخ</label>
-                  <input type="date" class="form-control form-control-sm" name="doc_date">
-                </div>
-                <div class="col-6">
-                  <label class="form-label small">الرقم</label>
-                  <input class="form-control form-control-sm" name="ref_number">
-                </div>
+              <div class="col-md-3">
+                <label class="form-label small">التاريخ</label>
+                <input type="date" class="form-control form-control-sm" name="doc_date">
               </div>
-              <div class="mb-2 mt-2">
+              <div class="col-md-3">
+                <label class="form-label small">الرقم</label>
+                <input class="form-control form-control-sm" name="ref_number">
+              </div>
+              <div class="col-md-6">
                 <label class="form-label small">الجهة / الحضور</label>
                 <input class="form-control form-control-sm" name="party_ar">
               </div>
-              <div class="mb-2">
-                <label class="form-label small">الملخص / النص</label>
+              <div class="col-12">
+                <label class="form-label small" for="bodyText">الملخص / النص</label>
                 <textarea class="form-control form-control-sm" name="body_text" id="bodyText" rows="3"></textarea>
               </div>
-              <div class="mb-2">
-                <label class="form-label small">حالة المتابعة (للملاحظات)</label>
+              <div class="col-md-4">
+                <label class="form-label small">حالة المتابعة</label>
                 <select class="form-select form-select-sm" name="follow_up_status">
                   {% for s in catalog.follow_up_statuses %}
                   <option value="{{ s.code }}">{{ s.label_ar }}</option>
                   {% endfor %}
                 </select>
               </div>
-              <div class="mb-2">
-                <label class="form-label small">ملف مرفق (اختياري)</label>
+              <div class="col-md-8">
+                <label class="form-label small" for="archiveFile">ملف مرفق</label>
                 <input type="file" class="form-control form-control-sm" name="file" id="archiveFile">
               </div>
-              <div class="d-flex flex-wrap gap-2">
-                <button type="submit" class="btn btn-success btn-sm">حفظ</button>
-                <button type="button" class="btn btn-outline-secondary btn-sm" id="btnClassify">اقتراح تصنيف</button>
-                <button type="button" class="btn btn-outline-secondary btn-sm" id="btnDraft">مسودة من المساعد</button>
-              </div>
-              <div class="small text-muted mt-2" id="assistantHint"></div>
-            </form>
-          </div>
-        </div>
-
-        <div class="card shadow-sm mt-3">
-          <div class="card-header bg-white"><strong>المساعد الذكي</strong></div>
-          <div class="card-body">
-            <p class="small text-muted">اقتراح فقط — لا يغيّر حالة الامتثال تلقائياً.</p>
-            <div class="d-flex flex-wrap gap-2 mb-2">
-              <button type="button" class="btn btn-outline-primary btn-sm" id="btnGaps">نواقص الأرشيف</button>
-              <button type="button" class="btn btn-outline-primary btn-sm" id="btnAssistHelp">ماذا يفعل؟</button>
             </div>
-            <pre class="small bg-light border rounded p-2 mb-0 so-pre-wrap so-min-h-4" id="assistantOut"></pre>
+            <div class="d-flex flex-wrap gap-2 mt-3">
+              <button type="submit" class="btn btn-primary btn-sm" id="btnCreateSave">حفظ</button>
+              <button type="button" class="btn btn-outline-secondary btn-sm" id="btnClassify">اقتراح تصنيف</button>
+              <button type="button" class="btn btn-outline-secondary btn-sm" id="btnDraft">مسودة من المساعد</button>
+            </div>
+            <div class="small text-muted mt-2" id="assistantHint"></div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div class="collapse mb-3" id="panelAssist">
+      <div class="card shadow-sm">
+        <div class="card-header fw-semibold">المساعد الذكي</div>
+        <div class="card-body">
+          <p class="small text-muted mb-2">اقتراح فقط — لا يغيّر حالة الامتثال تلقائياً.</p>
+          <div class="d-flex flex-wrap gap-2 mb-2">
+            <button type="button" class="btn btn-outline-primary btn-sm" id="btnGaps">نواقص الأرشيف</button>
+            <button type="button" class="btn btn-outline-primary btn-sm" id="btnAssistHelp">ماذا يفعل؟</button>
+          </div>
+          <pre class="small bg-light border rounded p-2 mb-0 so-pre-wrap so-min-h-4" id="assistantOut"></pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="card shadow-sm mb-3">
+      <div class="card-header py-2">
+        <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between">
+          <div class="d-flex flex-wrap gap-2 align-items-center flex-grow-1">
+            <strong class="me-1">سجلات {{ department_name_ar or '' }}</strong>
+            <input id="daSearch" class="form-control form-control-sm so-max-220" placeholder="بحث في العنوان أو الرقم…">
+            <select id="daTypeFilter" class="form-select form-select-sm so-max-180">
+              <option value="">كل الأنواع</option>
+              {% for t in record_types %}
+              <option value="{{ t.code }}">{{ t.title_ar }}</option>
+              {% endfor %}
+            </select>
+            <span id="daCount" class="small text-muted">{{ items|length }} عنصر</span>
           </div>
         </div>
       </div>
-
-      <div class="col-lg-7">
-        <div class="card shadow-sm">
-          <div class="card-header bg-white d-flex justify-content-between align-items-center">
-            <strong>سجلات {{ department_name_ar or '' }}</strong>
-            <span class="badge bg-light text-dark border">{{ items|length }}</span>
-          </div>
-          <div class="card-body p-0">
-            <div class="table-responsive">
-              <table class="table table-sm table-hover mb-0 align-middle">
-                <thead class="table-light">
-                  <tr>
-                    <th>النوع</th>
-                    <th>العنوان</th>
-                    <th>التاريخ</th>
-                    <th>ملف</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {% for it in items %}
-                  <tr>
-                    <td class="small">{{ it.record_type_label_ar }}</td>
-                    <td>
-                      <div class="fw-semibold small">{{ it.title_ar }}</div>
-                      <div class="text-muted so-fs-75">{{ it.ref_number or '—' }} · {{ it.party_ar or '' }}</div>
-                    </td>
-                    <td class="small">{{ it.doc_date or '—' }}</td>
-                    <td class="small">
-                      {% if it.has_file %}
-                      <a href="/academic_quality/api/archive/file/{{ it.id }}">تنزيل</a>
-                      {% else %}—{% endif %}
-                    </td>
-                    <td class="text-nowrap">
-                      <button type="button" class="btn btn-outline-success btn-sm btn-share"
-                        data-id="{{ it.id }}" data-dept="{{ it.department_id }}">مشاركة</button>
-                      <button type="button" class="btn btn-outline-primary btn-sm btn-suggest"
-                        data-id="{{ it.id }}">ربط اعتماد</button>
-                      <button type="button" class="btn btn-outline-danger btn-sm btn-del"
-                        data-id="{{ it.id }}">حذف</button>
-                    </td>
-                  </tr>
-                  {% else %}
-                  <tr><td colspan="5" class="text-center text-muted py-4">لا سجلات لهذا الفصل بعد.</td></tr>
-                  {% endfor %}
-                </tbody>
-              </table>
-            </div>
-          </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm table-hover mb-0 align-middle" id="daTable">
+            <thead class="table-light">
+              <tr>
+                <th>النوع</th>
+                <th>العنوان</th>
+                <th>التاريخ</th>
+                <th>ملف</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for it in items %}
+              <tr class="da-row" data-type="{{ it.record_type }}" data-q="{{ (it.title_ar ~ ' ' ~ (it.ref_number or '') ~ ' ' ~ (it.party_ar or ''))|e }}">
+                <td class="small">{{ it.record_type_label_ar }}</td>
+                <td>
+                  <div class="fw-semibold small">{{ it.title_ar }}</div>
+                  <div class="da-row-meta">{{ it.ref_number or '—' }}{% if it.party_ar %} · {{ it.party_ar }}{% endif %}</div>
+                </td>
+                <td class="small" dir="ltr">{{ it.doc_date or '—' }}</td>
+                <td class="small">
+                  {% if it.has_file %}
+                  <a class="btn btn-sm btn-outline-secondary" href="/academic_quality/api/archive/file/{{ it.id }}">تنزيل</a>
+                  {% else %}—{% endif %}
+                </td>
+                <td class="text-nowrap da-actions">
+                  <button type="button" class="btn btn-outline-success btn-sm btn-share" data-id="{{ it.id }}">مشاركة</button>
+                  <button type="button" class="btn btn-outline-primary btn-sm btn-suggest" data-id="{{ it.id }}">ربط اعتماد</button>
+                  <button type="button" class="btn btn-outline-danger btn-sm btn-del" data-id="{{ it.id }}">حذف</button>
+                </td>
+              </tr>
+              {% else %}
+              <tr id="daEmptyRow"><td colspan="5" class="text-center text-muted py-4">لا سجلات لهذا الفصل بعد. ابدأ بـ «إضافة سجل».</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>
   </main>
 
   <div class="modal fade" id="linkModal" tabindex="-1">
-    <div class="modal-dialog modal-lg">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
       <div class="modal-content">
-        <div class="modal-header">
-          <h5 class="modal-title">اقتراح ربط يدوي بمؤشر اعتماد</h5>
+        <div class="modal-header py-2">
+          <h6 class="modal-title">اقتراح ربط يدوي بمؤشر اعتماد</h6>
           <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
         </div>
         <div class="modal-body">
@@ -222,10 +232,10 @@
   </div>
 
   <div class="modal fade" id="shareModal" tabindex="-1">
-    <div class="modal-dialog modal-lg">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
       <div class="modal-content">
-        <div class="modal-header">
-          <h5 class="modal-title">مشاركة سجل القسم (قراءة فقط)</h5>
+        <div class="modal-header py-2">
+          <h6 class="modal-title">مشاركة سجل القسم (قراءة فقط)</h6>
           <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
         </div>
         <div class="modal-body">
@@ -246,7 +256,7 @@
           </div>
           <p class="small text-muted mb-0" id="shareSummary">سيُتاح لـ 0 مستلم.</p>
         </div>
-        <div class="modal-footer">
+        <div class="modal-footer py-2">
           <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">إلغاء</button>
           <button type="button" class="btn btn-primary btn-sm" id="shareSaveBtn">حفظ المشاركة</button>
         </div>
@@ -273,6 +283,16 @@
     const semester = {{ semester | tojson }};
     const deptName = {{ (department_name_ar or '') | tojson }};
 
+    function pageMsg(msg, ok) {
+      const el = document.getElementById('pageAlert');
+      el.className = 'alert mb-3 alert-' + (ok ? 'success' : 'danger');
+      el.textContent = msg;
+      el.classList.remove('d-none');
+      el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      clearTimeout(pageMsg._t);
+      pageMsg._t = setTimeout(() => el.classList.add('d-none'), ok ? 4000 : 8000);
+    }
+
     const leadership = [
       { code: 'college_dean', label: 'عميد الكلية' },
       { code: 'academic_vice_dean', label: 'الوكيل العلمي' },
@@ -290,7 +310,7 @@
     function hdr() {
       const c = document.querySelector('meta[name=csrf-token]')?.content || '';
       const h = {};
-      if (c) h['X-CSRFToken'] = c;
+      if (c) { h['X-CSRFToken'] = c; h['X-CSRF-Token'] = c; }
       return h;
     }
 
@@ -298,6 +318,23 @@
       document.getElementById('assistantOut').textContent = msg || '';
       document.getElementById('assistantHint').textContent = msg || '';
     }
+
+    function filterRows() {
+      const q = (document.getElementById('daSearch').value || '').trim().toLowerCase();
+      const typeF = document.getElementById('daTypeFilter').value;
+      let n = 0;
+      document.querySelectorAll('#daTable .da-row').forEach(function (tr) {
+        const okType = !typeF || tr.getAttribute('data-type') === typeF;
+        const blob = (tr.getAttribute('data-q') || '').toLowerCase();
+        const okQ = !q || blob.indexOf(q) !== -1;
+        const show = okType && okQ;
+        tr.classList.toggle('d-none', !show);
+        if (show) n += 1;
+      });
+      document.getElementById('daCount').textContent = n + ' عنصر';
+    }
+    document.getElementById('daSearch')?.addEventListener('input', filterRows);
+    document.getElementById('daTypeFilter')?.addEventListener('change', filterRows);
 
     async function assist(body) {
       const r = await fetch('/academic_quality/api/archive/assistant', {
@@ -353,13 +390,25 @@
 
     document.getElementById('archiveCreateForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const fd = new FormData(e.target);
-      const r = await fetch('/academic_quality/api/archive/items', {
-        method: 'POST', credentials: 'include', headers: hdr(), body: fd,
-      });
-      const j = await r.json().catch(() => ({}));
-      if (r.ok) location.reload();
-      else alert(j.message || 'فشل الحفظ');
+      const btn = document.getElementById('btnCreateSave');
+      if (btn) btn.disabled = true;
+      try {
+        const fd = new FormData(e.target);
+        const r = await fetch('/academic_quality/api/archive/items', {
+          method: 'POST', credentials: 'include', headers: hdr(), body: fd,
+        });
+        const j = await r.json().catch(() => ({}));
+        if (r.ok) {
+          pageMsg('تم حفظ السجل.', true);
+          setTimeout(() => location.reload(), 600);
+        } else {
+          pageMsg(j.message || 'فشل الحفظ', false);
+        }
+      } catch (err) {
+        pageMsg('تعذر الاتصال بالخادم.', false);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
     });
 
     document.getElementById('btnClassify')?.addEventListener('click', async () => {
@@ -372,7 +421,7 @@
         });
         if (j.suggested_type) document.getElementById('recordType').value = j.suggested_type;
         setAssist(j.message_ar || '');
-      } catch (err) { alert(err.message); }
+      } catch (err) { pageMsg(err.message, false); }
     });
 
     document.getElementById('btnDraft')?.addEventListener('click', async () => {
@@ -387,21 +436,21 @@
         });
         document.getElementById('bodyText').value = j.draft_text || '';
         setAssist(j.message_ar || '');
-      } catch (err) { alert(err.message); }
+      } catch (err) { pageMsg(err.message, false); }
     });
 
     document.getElementById('btnGaps')?.addEventListener('click', async () => {
       try {
         const j = await assist({ intent: 'gaps' });
         setAssist((j.tips_ar || []).join('\n') || j.summary_ar || '');
-      } catch (err) { alert(err.message); }
+      } catch (err) { pageMsg(err.message, false); }
     });
 
     document.getElementById('btnAssistHelp')?.addEventListener('click', async () => {
       try {
         const j = await assist({ intent: 'help' });
         setAssist(j.message_ar || '');
-      } catch (err) { alert(err.message); }
+      } catch (err) { pageMsg(err.message, false); }
     });
 
     document.querySelectorAll('.btn-del').forEach((btn) => {
@@ -410,8 +459,9 @@
         const r = await fetch('/academic_quality/api/archive/items/' + btn.dataset.id, {
           method: 'DELETE', credentials: 'include', headers: hdr(),
         });
+        const j = await r.json().catch(() => ({}));
         if (r.ok) location.reload();
-        else alert('فشل الحذف');
+        else pageMsg(j.message || 'فشل الحذف', false);
       });
     });
 
@@ -429,6 +479,7 @@
           credentials: 'include',
         });
         const j = await r.json().catch(() => ({}));
+        if (!r.ok) { pageMsg(j.message || 'تعذر تحميل المشاركة', false); return; }
         const users = document.getElementById('shareUsers');
         (j.shares || []).forEach((s) => {
           if (s.target_kind === 'role') {
@@ -457,9 +508,9 @@
         body: JSON.stringify({ grants }),
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { alert(j.message || 'فشل حفظ المشاركة'); return; }
+      if (!r.ok) { pageMsg(j.message || 'فشل حفظ المشاركة', false); return; }
       if (shareModal) shareModal.hide();
-      alert('تم تحديث المشاركة (' + grants.length + ')');
+      pageMsg('تم تحديث المشاركة (' + grants.length + ')', true);
     });
 
     document.querySelectorAll('.btn-suggest').forEach((btn) => {
@@ -468,7 +519,7 @@
           credentials: 'include',
         });
         const j = await r.json().catch(() => ({}));
-        if (!r.ok) { alert(j.message || 'فشل'); return; }
+        if (!r.ok) { pageMsg(j.message || 'فشل الاقتراح', false); return; }
         document.getElementById('linkPolicy').textContent = j.policy_ar || '';
         const box = document.getElementById('linkSuggestions');
         box.innerHTML = '';
@@ -494,9 +545,9 @@
             });
             const jj = await rr.json().catch(() => ({}));
             if (rr.ok) {
-              alert(jj.policy_ar || 'تم الربط');
+              pageMsg(jj.policy_ar || 'تم الربط', true);
               linkModal().hide();
-            } else alert(jj.message || 'فشل الربط');
+            } else pageMsg(jj.message || 'فشل الربط', false);
           });
           row.appendChild(b);
           box.appendChild(row);

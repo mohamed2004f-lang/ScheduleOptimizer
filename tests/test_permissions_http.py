@@ -63,6 +63,7 @@ def test_resolve_capabilities_instructor_student_hod(app):
 def test_student_portal_path_allowlist():
     assert student_portal_path_allowed("/my_portal") is True
     assert student_portal_path_allowed("/my_transcript") is True
+    assert student_portal_path_allowed("/grades/student/term_grades") is True
     assert student_portal_path_allowed("/students/me") is True
     assert student_portal_path_allowed("/change_password") is True
     assert student_portal_path_allowed("/students/list") is False

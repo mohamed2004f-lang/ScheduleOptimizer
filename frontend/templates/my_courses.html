@@ -69,6 +69,25 @@
     .readiness-card .rd-chip.muted{background:#e9ecef;border-color:#adb5bd;color:#6c757d;}
     [data-bs-theme="dark"] .readiness-card{background:#212529;border-color:#373b3e;}
     [data-bs-theme="dark"] .readiness-card.ready{background:rgba(25,135,84,.12);border-color:#198754;}
+    .mc-ann-panel{border:1px solid #dee2e6;border-radius:.5rem;background:#f8fafc;padding:.75rem .85rem;}
+    .mc-ann-item{border:1px solid #e9ecef;border-radius:.4rem;background:#fff;padding:.55rem .65rem;margin-bottom:.45rem;}
+    .mc-ann-item:last-child{margin-bottom:0;}
+    .mc-ann-meta{font-size:.72rem;color:#6c757d;}
+    [data-bs-theme="dark"] .mc-ann-panel{background:#212529;border-color:#373b3e;}
+    [data-bs-theme="dark"] .mc-ann-item{background:#2b3035;border-color:#373b3e;}
+    .mc-toolbar{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin-bottom:.75rem;}
+    .mc-toolbar .form-control{max-width:240px;}
+    .mc-acc-title{display:flex;flex-direction:column;gap:.15rem;min-width:0;text-align:right;}
+    .mc-acc-title .mc-course{font-weight:600;}
+    .mc-acc-meta{font-size:.75rem;color:#6c757d;}
+    .mc-slot-chip{display:inline-block;padding:.1rem .4rem;border-radius:.3rem;background:#eef2f7;font-size:.7rem;margin-left:.2rem;}
+    [data-bs-theme="dark"] .mc-slot-chip{background:#2b3035;}
+    .mc-zone{border:1px solid #e9ecef;border-radius:.5rem;padding:.75rem .85rem;margin-bottom:.75rem;background:#fff;}
+    .mc-zone-title{font-size:.8rem;font-weight:700;margin-bottom:.5rem;color:#495057;}
+    [data-bs-theme="dark"] .mc-zone{background:#212529;border-color:#373b3e;}
+    .mc-action-more{cursor:pointer;}
+    .accordion-item.mc-filtered-out{display:none!important;}
+    .stat-card .card-body{padding:.65rem .4rem;}
   </style>
 </head>
 <body>
@@ -186,6 +205,12 @@
       <!-- تبويب: مجموعات التدريس -->
       <div class="tab-pane fade show active" id="tabSections" role="tabpanel">
         <span data-hint="إعداد المحتوى والنشر عبر «صفحة المقرر». هنا: متابعة يومية، مسودات، إعلانات، وخطة أسبوعية." data-hint-id="mc_sections" data-hint-icon="💡" data-for-role="instructor"></span>
+        <div class="mc-toolbar d-none" id="sectionsToolbar">
+          <input type="search" class="form-control form-control-sm" id="sectionFilter" placeholder="تصفية بالمقرر أو المجموعة…" autocomplete="off">
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="btnExpandAll">توسيع الكل</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="btnCollapseAll">طي الكل</button>
+          <span class="small text-muted" id="sectionsFilterMeta"></span>
+        </div>
         <div id="loadState" class="text-muted small">جاري التحميل…</div>
         <div id="emptyState" class="d-none alert alert-secondary mb-0">
           لا توجد صفوف جدول مرتبطة باسمك في دليل هيئة التدريس، أو لم يُسند إليك مقرر بعد.
@@ -275,9 +300,22 @@
     }
 
     // === Cache Layer ===
-    const MC_UI_VERSION = '8.8.0';
+    const MC_UI_VERSION = '9.0.0';
+    const ACTION_ITEMS_PREVIEW = 8;
     const HIDDEN_AXIS_KEYS = new Set(['documentation_quality']);
     const AUTO_AXIS_KEYS = new Set(['course_mgmt', 'teaching_content', 'assessment']);
+    const ANN_TYPE_LABELS = {
+      general: 'عام',
+      postponement: 'تأجيل',
+      makeup: 'محاضرة تعويضية',
+      extra_lecture: 'محاضرة إضافية'
+    };
+    const ANN_TYPE_BADGE = {
+      general: 'secondary',
+      postponement: 'warning text-dark',
+      makeup: 'info',
+      extra_lecture: 'primary'
+    };
     const REPORT_STATUS_AR = {
       draft: 'لم يُرسل', auto_approved: 'مقبول تلقائياً', gate_pending: 'بانتظار رئيس القسم',
       gate_approved: 'موافق عليه', gate_rejected: 'مرفوض', submitted: 'مُرسل'
@@ -518,7 +556,9 @@
         if (tl) { tl.textContent = 'الفصل الحالي: ' + d.term_label; tl.classList.remove('d-none'); }
       }
       if (d.sections_count > 0) {
-        document.getElementById('statsBar').style.display = '';
+        const statsBar = document.getElementById('statsBar');
+        statsBar.classList.remove('d-none');
+        statsBar.style.display = '';
         document.getElementById('statSections').textContent = d.sections_count;
         document.getElementById('statStudents').textContent = d.students_count || 0;
         document.getElementById('statCloAvg').textContent = d.clo_avg != null ? d.clo_avg + '%' : '—';
@@ -530,34 +570,74 @@
       }
       renderHubLinks(d);
       renderTimelineFromTerm(d.term_name, d.term_year);
-      const items = d.action_items || [];
+      renderActionItems(d.action_items || []);
+    }
+
+    function dedupeActionItems(items) {
+      const seen = new Set();
+      const out = [];
+      (items || []).forEach(a => {
+        if (!a) return;
+        const key = [a.type || '', (a.course || '').toLowerCase(), a.teaching_group_id || '', a.message || ''].join('|');
+        if (seen.has(key)) return;
+        seen.add(key);
+        out.push(a);
+      });
+      return out;
+    }
+
+    function renderActionItems(rawItems) {
+      const items = dedupeActionItems(rawItems);
       const actionCard = document.getElementById('actionItemsCard');
-      if (items.length) {
-        actionCard.classList.remove('d-none');
-        document.getElementById('actionCount').textContent = items.length;
-        const icons = {
-          clo_missing: '⚠️',
-          closure_pending: '📋',
-          axes_pending: '📊',
-          grade_draft_missing: '📝',
-          course_page_incomplete: '📘',
-          assessment_plan_incomplete: '💯',
-          materials_missing: '📤',
-        };
-        document.getElementById('actionItemsList').innerHTML = items.map((a, i) =>
+      if (!items.length) {
+        actionCard.classList.add('d-none');
+        return;
+      }
+      actionCard.classList.remove('d-none');
+      document.getElementById('actionCount').textContent = items.length;
+      const icons = {
+        clo_missing: '⚠️',
+        closure_pending: '📋',
+        axes_pending: '📊',
+        axis_pending: '📊',
+        grade_draft_missing: '📝',
+        course_page_incomplete: '📘',
+        assessment_plan_incomplete: '💯',
+        materials_missing: '📤',
+        delivery_baseline: '📋',
+        delivery_partial: '📤',
+        delivery_final: '📤',
+      };
+      const listEl = document.getElementById('actionItemsList');
+      const renderRows = (limit) => {
+        const slice = items.slice(0, limit);
+        let html = slice.map((a, i) =>
           '<div class="d-flex align-items-center gap-2 py-1 border-bottom action-item-link" role="button" tabindex="0" data-action-idx="' + i + '">' +
           '<span>' + (icons[a.type] || '⚠') + '</span>' +
-          '<span class="small">' + esc(a.message) + '</span></div>'
+          '<span class="small flex-grow-1">' + esc(a.message) + '</span>' +
+          (a.course ? '<span class="badge bg-light text-dark section-badge">' + esc(a.course) + '</span>' : '') +
+          '</div>'
         ).join('');
-        document.getElementById('actionItemsList').querySelectorAll('.action-item-link').forEach(el => {
+        if (items.length > limit) {
+          html += '<button type="button" class="btn btn-link btn-sm px-0 mc-action-more" data-show-all="1">عرض كل المهام (' + items.length + ')</button>';
+        } else if (items.length > ACTION_ITEMS_PREVIEW && limit >= items.length) {
+          html += '<button type="button" class="btn btn-link btn-sm px-0 mc-action-more" data-show-all="0">عرض أقل</button>';
+        }
+        listEl.innerHTML = html;
+        listEl.querySelectorAll('.action-item-link').forEach(el => {
           const idx = parseInt(el.getAttribute('data-action-idx') || '0', 10);
           const go = () => openActionItem(items[idx]);
           el.addEventListener('click', go);
           el.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go(); } });
         });
-      } else {
-        actionCard.classList.add('d-none');
-      }
+        listEl.querySelectorAll('.mc-action-more').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const all = btn.getAttribute('data-show-all') === '1';
+            renderRows(all ? items.length : ACTION_ITEMS_PREVIEW);
+          });
+        });
+      };
+      renderRows(ACTION_ITEMS_PREVIEW);
     }
 
     function openActionItem(item) {
@@ -618,7 +698,96 @@
 
     function teachingGroupLabel(r) {
       if (!r) return '';
-      return r.display_label || r.group_code_label || '';
+      return (r.group_code_label || '').trim() || '';
+    }
+
+    function sectionSlotsHtml(r) {
+      const slots = Array.isArray(r.schedule_slots) ? r.schedule_slots : [];
+      if (slots.length) {
+        const shown = slots.slice(0, 4).map(s => {
+          const txt = [(s.day || ''), (s.time || '')].filter(Boolean).join(' ');
+          return txt ? ('<span class="mc-slot-chip" dir="ltr">' + esc(txt) + '</span>') : '';
+        }).join('');
+        const more = slots.length > 4 ? ('<span class="mc-acc-meta">+' + (slots.length - 4) + '</span>') : '';
+        return shown + more;
+      }
+      const fallback = [(r.day || ''), (r.time || '')].filter(Boolean).join(' ');
+      return fallback ? ('<span class="mc-slot-chip" dir="ltr">' + esc(fallback) + '</span>') : '';
+    }
+
+    function sectionSearchText(r) {
+      const slots = (r.schedule_slots || []).map(s => [(s.day || ''), (s.time || ''), (s.room || '')].join(' ')).join(' ');
+      return [r.course_name, r.group_code_label, r.display_label, r.department_name, r.day, r.time, r.room, slots]
+        .filter(Boolean).join(' ').toLowerCase();
+    }
+
+    function renderAccordionItem(r, idx) {
+      const sid = r.section_id;
+      const adminData = G_BULK[sid] || {};
+      const planRows = adminData.weekly_plan || [];
+      const planDone = planRows.filter(p => p.lecture_status === 'done').length;
+      const planPct = planRows.length ? Math.round((planDone / planRows.length) * 100) : 0;
+      const prog = progressCounts(r);
+      const draft = draftForSection(r);
+      const gLabel = teachingGroupLabel(r);
+      const dept = (r.department_name || '').trim();
+      return (
+        '<div class="accordion-item" data-search="' + esc(sectionSearchText(r)) + '" data-section-id="' + sid + '">' +
+        '<h2 class="accordion-header">' +
+        '<button class="accordion-button' + (idx > 0 ? ' collapsed' : '') + '" type="button" data-bs-toggle="collapse" data-bs-target="#sec_' + sid + '">' +
+        '<div class="d-flex w-100 justify-content-between align-items-start flex-wrap gap-2">' +
+        '<div class="mc-acc-title">' +
+          '<div class="mc-course">' + esc(r.course_name || '') +
+            (gLabel ? (' <span class="badge text-bg-primary section-badge">' + esc(gLabel) + '</span>') : '') +
+          '</div>' +
+          '<div class="mc-acc-meta">' +
+            (dept ? (esc(dept) + ' · ') : '') +
+            sectionSlotsHtml(r) +
+            (r.room ? (' <span class="text-muted">قاعة ' + esc(r.room) + '</span>') : '') +
+          '</div>' +
+        '</div>' +
+        '<span class="d-flex gap-1 flex-wrap">' +
+        (r.student_count != null ? '<span class="badge bg-success section-badge" title="مسجّلون">' + r.student_count + ' طالب</span>' : '') +
+        draftStatusBadge(draft) +
+        readinessBadge(r.course_page_readiness) +
+        materialsBadge(r.course_page_readiness) +
+        '<span class="badge bg-' + (planPct >= 80 ? 'success' : planPct >= 40 ? 'warning text-dark' : 'secondary') + ' section-badge">خطة: ' + planPct + '%</span>' +
+        '<span class="badge bg-' + (prog.done === prog.total && prog.total > 0 ? 'success' : 'warning text-dark') + ' section-badge">متابعة: ' + prog.done + '/' + prog.total + '</span>' +
+        '</span></div></button></h2>' +
+        '<div id="sec_' + sid + '" class="accordion-collapse collapse' + (idx === 0 ? ' show' : '') + '" data-section="' + sid + '">' +
+        '<div class="accordion-body">' +
+        renderSectionBody(r, adminData) +
+        '</div></div></div>'
+      );
+    }
+
+    function rebuildSectionsAccordion() {
+      const accordion = document.getElementById('sectionsAccordion');
+      if (!accordion) return;
+      accordion.innerHTML = G_ROWS.map((r, idx) => renderAccordionItem(r, idx)).join('');
+      accordion.classList.remove('d-none');
+      const toolbar = document.getElementById('sectionsToolbar');
+      if (toolbar) toolbar.classList.remove('d-none');
+      attachSectionEvents();
+      applySectionFilter();
+    }
+
+    function applySectionFilter() {
+      const q = (document.getElementById('sectionFilter')?.value || '').trim().toLowerCase();
+      const items = document.querySelectorAll('#sectionsAccordion .accordion-item');
+      let visible = 0;
+      items.forEach(el => {
+        const hay = (el.getAttribute('data-search') || '');
+        const ok = !q || hay.indexOf(q) !== -1;
+        el.classList.toggle('mc-filtered-out', !ok);
+        if (ok) visible += 1;
+      });
+      const meta = document.getElementById('sectionsFilterMeta');
+      if (meta) {
+        meta.textContent = q
+          ? ('عرض ' + visible + ' من ' + items.length)
+          : (items.length ? (items.length + ' مجموعة تدريس') : '');
+      }
     }
 
     function coursePageUrlFromRow(r) {
@@ -671,10 +840,10 @@
         return '<span class="rd-chip ' + cls + '">' + esc(label) + ': ' + esc(txt) + '</span>';
       };
       return (
-        '<div class="readiness-card' + readyClass + '">' +
+        '<div class="readiness-card mb-0' + readyClass + '">' +
         '<div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">' +
-        '<div><strong class="small">جاهزية صفحة المقرر</strong>' +
-        '<div class="small text-muted">المحتوى والنشر للطلاب — التشغيل اليومي أدناه</div></div>' +
+        '<div><strong class="small">حالة المحتوى والنشر</strong>' +
+        '<div class="small text-muted">الأهداف والمخرجات والمفردات والتقييم والمواد</div></div>' +
         '<span class="badge bg-' + (rd.ready ? 'success' : 'secondary') + '">' + (Number(rd.pct || 0)) + '%</span>' +
         '</div>' +
         '<div class="d-flex flex-wrap gap-1 mb-2">' +
@@ -822,46 +991,7 @@
 
         const sectionIds = G_ROWS.map(r => r.section_id);
         await fetchBulkAdmin(sectionIds);
-
-        // Render accordion
-        accordion.innerHTML = G_ROWS.map((r, idx) => {
-          const sid = r.section_id;
-          const adminData = G_BULK[sid] || {};
-          const planRows = adminData.weekly_plan || [];
-          const planDone = planRows.filter(p => p.lecture_status === 'done').length;
-          const planPct = planRows.length ? Math.round((planDone / planRows.length) * 100) : 0;
-          const axes = r.axes || {};
-          const prog = progressCounts(r);
-          const draft = draftForSection(r);
-          return (
-            '<div class="accordion-item">' +
-            '<h2 class="accordion-header">' +
-            '<button class="accordion-button' + (idx > 0 ? ' collapsed' : '') + '" type="button" data-bs-toggle="collapse" data-bs-target="#sec_' + sid + '">' +
-            '<div class="d-flex w-100 justify-content-between align-items-center flex-wrap gap-2">' +
-            '<span>' + esc(r.course_name) +
-            (teachingGroupLabel(r) ? (' <small class="text-primary">(' + esc(teachingGroupLabel(r)) + ')</small>') : '') +
-            ' <small class="text-muted">(' + esc(r.day) + ' ' + esc(r.time) + ' - ' + esc(r.room) + ')</small></span>' +
-            '<span class="d-flex gap-1 flex-wrap">' +
-            (r.student_count != null ? '<span class="badge bg-success section-badge" title="مسجّلون">' + r.student_count + ' طالب</span>' : '') +
-            draftStatusBadge(draft) +
-            readinessBadge(r.course_page_readiness) +
-            materialsBadge(r.course_page_readiness) +
-            '<span class="badge bg-primary section-badge">' + esc(r.semester) + '</span>' +
-            '<span class="badge bg-' + (planPct >= 80 ? 'success' : planPct >= 40 ? 'warning text-dark' : 'secondary') + ' section-badge">خطة: ' + planPct + '%</span>' +
-            '<span class="badge bg-' + (prog.done === prog.total && prog.total > 0 ? 'success' : 'warning text-dark') + ' section-badge">متابعة: ' + prog.done + '/' + prog.total + '</span>' +
-            '</span></div></button></h2>' +
-            '<div id="sec_' + sid + '" class="accordion-collapse collapse' + (idx === 0 ? ' show' : '') + '" data-section="' + sid + '">' +
-            '<div class="accordion-body">' +
-            renderSectionBody(r, adminData) +
-            '</div></div></div>'
-          );
-        }).join('');
-        accordion.classList.remove('d-none');
-
-        // Attach event listeners
-        attachSectionEvents();
-
-        // Load assignments in Reports tab
+        rebuildSectionsAccordion();
         loadAssignments();
       } catch(e) {
         loadState.classList.add('d-none');
@@ -878,47 +1008,55 @@
       const gdLabel = draft ? (draft.status === 'Draft' || draft.status === 'Rejected' ? 'متابعة المسودة' : 'عرض المسودة') : 'بدء مسودة';
       const cpUrl = coursePageUrlFromRow(r);
       const links =
-        '<a class="btn btn-sm btn-success py-0 mb-1" href="' + cpUrl + '">صفحة المقرر</a> ' +
-        '<a class="btn btn-sm btn-outline-primary py-0 mb-1" href="' + gdHref + '">' + gdLabel + '</a> ' +
-        (r.teaching_group_id ? ('<a class="btn btn-sm btn-outline-info py-0 mb-1" href="/course_delivery_page?teaching_group_id=' + r.teaching_group_id + '">تقرير المقرر</a> ') : '') +
-        '<button type="button" class="btn btn-sm btn-outline-secondary py-0 mb-1 mc-show-clos" data-section="' + sid + '" data-course="' + esc(cn) + '">مخرجات المقرر</button>';
+        '<div class="d-flex flex-wrap gap-1">' +
+        '<a class="btn btn-sm btn-success" href="' + cpUrl + '">صفحة المقرر</a>' +
+        '<a class="btn btn-sm btn-outline-primary" href="' + gdHref + '">' + gdLabel + '</a>' +
+        (r.teaching_group_id ? ('<a class="btn btn-sm btn-outline-info" href="/course_delivery_page?teaching_group_id=' + r.teaching_group_id + '">تقرير المقرر</a>') : '') +
+        '<button type="button" class="btn btn-sm btn-outline-secondary mc-show-clos" data-section="' + sid + '" data-course="' + esc(cn) + '">مخرجات المقرر</button>' +
+        '</div>';
 
       const axes = r.axes || {};
       const prog = progressCounts(r);
       const followupHtml =
-        '<div class="followup-panel mb-3" data-axis-info>' +
+        '<div class="followup-panel mb-0" data-axis-info>' +
         '<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">' +
         '<strong>متابعة إنجاز المقرر</strong>' +
         '<span class="badge bg-primary">' + prog.done + ' / ' + prog.total + ' مكتمل</span>' +
         '</div>' +
-        '<div class="axes-progress"><div class="bar bg-success" class="so-pct-fill" data-so-pct="' + prog.pct + '"></div></div>' +
+        '<div class="axes-progress"><div class="bar bg-success so-pct-fill" data-so-pct="' + prog.pct + '"></div></div>' +
         renderDeliveryCard(r) +
         '<div class="mt-3"><strong class="small d-block mb-2">مهام المقرر اليومية</strong>' +
         renderAxisChecklist(axes, sid, r.axes_meta || {}) + '</div></div>';
 
       return (
-        renderReadinessCard(r) +
-        followupHtml +
-        '<div class="row g-3">' +
-        '<div class="col-md-4">' +
-        '<div class="mb-2"><strong class="small">روابط سريعة</strong><br>' + links + '</div>' +
-        '<div class="mt-2"><strong class="small">إعلانات</strong>' + renderAnnouncements(sid, adminData) + '</div>' +
+        '<div class="mc-zone">' +
+          '<div class="mc-zone-title">جاهزية ونشر المقرر</div>' +
+          renderReadinessCard(r) +
+          '<div class="mt-2"><div class="small text-muted mb-1">اختصارات</div>' + links + '</div>' +
         '</div>' +
-        '<div class="col-md-8">' +
-        '<strong class="small">الخطة الأسبوعية — ' + esc(cn) + '</strong>' +
-        renderWeeklyPlan(sid, adminData, r) +
-        '</div></div>' +
-        '<hr class="my-2">' +
-        '<div class="row g-3">' +
-        '<div class="col-md-12">' +
-        '<strong class="small">تقييم CLO (نسب التحقق)</strong>' +
-        '<div class="mc-clo-computed small text-info mb-1" data-section="' + sid + '"></div>' +
-        '<div class="mc-clo-list small" data-section="' + sid + '"><span class="text-muted">جاري التحميل…</span></div>' +
-        '<button type="button" class="btn btn-sm btn-outline-success mt-1 mc-save-clo" data-section="' + sid + '">حفظ CLO</button> ' +
-        '<a class="btn btn-sm btn-link" href="' + cpUrl + '">تعريف المخرجات في صفحة المقرر</a> ' +
-        '<a class="btn btn-sm btn-link" href="/grade_drafts">بنود التقييم</a>' +
-        '<p class="small text-muted mt-2 mb-0">مخرجات البرنامج للتعريف: <a href="/academic_quality/ilo/outcomes-map">أهداف ومخرجات الكلية والبرنامج</a></p>' +
-        '</div></div>'
+        '<div class="mc-zone">' +
+          '<div class="mc-zone-title">التشغيل اليومي والمتابعة</div>' +
+          followupHtml +
+        '</div>' +
+        '<div class="mc-zone">' +
+          '<div class="mc-zone-title">الخطة الأسبوعية</div>' +
+          renderWeeklyPlan(sid, adminData, r) +
+        '</div>' +
+        '<div class="mc-zone">' +
+          '<div class="mc-zone-title">إعلانات الطلاب</div>' +
+          renderAnnouncements(sid, adminData) +
+        '</div>' +
+        '<div class="mc-zone mb-0">' +
+          '<div class="mc-zone-title">تقييم CLO</div>' +
+          '<div class="mc-clo-computed small text-info mb-1" data-section="' + sid + '"></div>' +
+          '<div class="mc-clo-list small" data-section="' + sid + '"><span class="text-muted">جاري التحميل…</span></div>' +
+          '<div class="mt-2 d-flex flex-wrap gap-2 align-items-center">' +
+            '<button type="button" class="btn btn-sm btn-outline-success mc-save-clo" data-section="' + sid + '">حفظ CLO</button>' +
+            '<a class="btn btn-sm btn-link" href="' + cpUrl + '">تعريف المخرجات في صفحة المقرر</a>' +
+            '<a class="btn btn-sm btn-link" href="/grade_drafts">بنود التقييم</a>' +
+          '</div>' +
+          '<p class="small text-muted mt-2 mb-0">مخرجات البرنامج: <a href="/academic_quality/ilo/outcomes-map">أهداف ومخرجات الكلية والبرنامج</a></p>' +
+        '</div>'
       );
     }
 
@@ -953,15 +1091,86 @@
         '<button type="button" class="btn btn-sm btn-outline-success mc-save-plan" data-section="' + sid + '">+</button></div>';
     }
 
+    function fmtAnnDate(iso) {
+      if (!iso) return '';
+      return String(iso).replace('T', ' ').slice(0, 16);
+    }
+
     function renderAnnouncements(sid, adminData) {
       const anns = adminData.announcements || [];
-      let html = '';
-      if (anns.length) {
-        html += '<div class="small mt-1">' + anns.slice(0, 3).map(a => '<div class="text-muted">[' + esc(a.announcement_type) + '] ' + esc(a.body).substring(0, 60) + '</div>').join('') + '</div>';
+      const publishedCount = anns.filter(a => a.published_to_students !== false).length;
+      let listHtml = '';
+      if (!anns.length) {
+        listHtml = '<div class="small text-muted mb-2">لا إعلانات بعد لهذه الشعبة.</div>';
+      } else {
+        listHtml = '<div class="mb-2">' + anns.slice(0, 8).map(a => {
+          const typ = a.announcement_type || 'general';
+          const badge = ANN_TYPE_BADGE[typ] || 'secondary';
+          const label = ANN_TYPE_LABELS[typ] || typ;
+          const pub = a.published_to_students !== false;
+          const title = (a.title || '').trim() || (a.body || '').trim().slice(0, 48) || 'إعلان';
+          const bodyPreview = (a.body || '').trim();
+          return (
+            '<div class="mc-ann-item">' +
+              '<div class="d-flex justify-content-between align-items-start flex-wrap gap-1">' +
+                '<div class="fw-semibold small">' + esc(title) + '</div>' +
+                '<div class="d-flex gap-1 flex-wrap">' +
+                  '<span class="badge bg-' + badge + ' section-badge">' + esc(label) + '</span>' +
+                  '<span class="badge bg-' + (pub ? 'success' : 'secondary') + ' section-badge">' + (pub ? 'ظاهر للطلاب' : 'مسودة') + '</span>' +
+                '</div>' +
+              '</div>' +
+              (bodyPreview && (a.title || '').trim() ? '<div class="small mt-1 so-pre-wrap">' + esc(bodyPreview) + '</div>' : '') +
+              '<div class="mc-ann-meta mt-1" dir="ltr">' +
+                esc([fmtAnnDate(a.created_at), a.lecture_date ? ('محاضرة: ' + a.lecture_date) : ''].filter(Boolean).join(' · ')) +
+              '</div>' +
+            '</div>'
+          );
+        }).join('') + '</div>';
       }
-      html += '<div class="mt-1"><input class="form-control form-control-sm mb-1 mc-ann-body" data-section="' + sid + '" placeholder="نص الإعلان">' +
-        '<button type="button" class="btn btn-sm btn-outline-dark mc-save-ann" data-section="' + sid + '">نشر</button></div>';
-      return html;
+      return (
+        '<div class="mc-ann-panel" data-ann-panel="' + sid + '">' +
+          '<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">' +
+            '<div class="mc-ann-meta">تظهر في «إعلانات المقررات» وصفحة المقرر للطالب بعد النشر.</div>' +
+            '<span class="badge bg-light text-dark section-badge">' + publishedCount + ' منشور / ' + anns.length + '</span>' +
+          '</div>' +
+          listHtml +
+          '<div class="border-top pt-2 mt-1">' +
+            '<div class="row g-2 align-items-end">' +
+              '<div class="col-md-4">' +
+                '<label class="form-label small mb-0">العنوان (اختياري)</label>' +
+                '<input class="form-control form-control-sm mc-ann-title" data-section="' + sid + '" maxlength="120" placeholder="مثال: تأجيل محاضرة السبت">' +
+              '</div>' +
+              '<div class="col-md-3">' +
+                '<label class="form-label small mb-0">النوع</label>' +
+                '<select class="form-select form-select-sm mc-ann-type" data-section="' + sid + '">' +
+                  '<option value="general">عام</option>' +
+                  '<option value="postponement">تأجيل</option>' +
+                  '<option value="makeup">محاضرة تعويضية</option>' +
+                  '<option value="extra_lecture">محاضرة إضافية</option>' +
+                '</select>' +
+              '</div>' +
+              '<div class="col-md-3">' +
+                '<label class="form-label small mb-0">تاريخ المحاضرة</label>' +
+                '<input type="date" class="form-control form-control-sm mc-ann-date" data-section="' + sid + '" dir="ltr">' +
+              '</div>' +
+              '<div class="col-md-2">' +
+                '<div class="form-check mt-3">' +
+                  '<input class="form-check-input mc-ann-publish" type="checkbox" data-section="' + sid + '" id="mcAnnPub' + sid + '" checked>' +
+                  '<label class="form-check-label small" for="mcAnnPub' + sid + '">نشر للطلاب</label>' +
+                '</div>' +
+              '</div>' +
+              '<div class="col-12">' +
+                '<label class="form-label small mb-0">نص الإعلان</label>' +
+                '<textarea class="form-control form-control-sm mc-ann-body" data-section="' + sid + '" rows="2" maxlength="2000" placeholder="اكتب ما سيظهر للطالب…"></textarea>' +
+              '</div>' +
+              '<div class="col-12 d-flex gap-2 flex-wrap">' +
+                '<button type="button" class="btn btn-sm btn-dark mc-save-ann" data-section="' + sid + '">حفظ الإعلان</button>' +
+                '<span class="small text-muted align-self-center">المسودات لا تظهر للطالب حتى تفعّل «نشر للطلاب».</span>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>'
+      );
     }
 
     // === Attach Events ===
@@ -1034,22 +1243,55 @@
       document.querySelectorAll('.mc-save-ann').forEach(btn => {
         btn.addEventListener('click', async () => {
           const sid = parseInt(btn.getAttribute('data-section') || '0', 10);
-          const body = document.querySelector('.mc-ann-body[data-section="' + sid + '"]')?.value || '';
-          if (!body.trim()) { alert('اكتب نص الإعلان'); return; }
-          const r = await fetch('/schedule/my_course_announcement', { method: 'POST', credentials: 'include', headers: jsonPostHeaders(), body: JSON.stringify({ section_id: sid, title: '', body, announcement_type: 'general', lecture_date: '', published_to_students: true }) });
-          const j = await r.json().catch(() => ({}));
-          if (r.ok) {
-            document.querySelector('.mc-ann-body[data-section="' + sid + '"]').value = '';
-            cacheClear('bulk_' + (G_ROWS.map(r => r.section_id).join(',') || ''));
-            if (j.announcements) {
-              G_BULK[sid] = { ...(G_BULK[sid] || {}), announcements: j.announcements };
+          const bodyEl = document.querySelector('.mc-ann-body[data-section="' + sid + '"]');
+          const titleEl = document.querySelector('.mc-ann-title[data-section="' + sid + '"]');
+          const typeEl = document.querySelector('.mc-ann-type[data-section="' + sid + '"]');
+          const dateEl = document.querySelector('.mc-ann-date[data-section="' + sid + '"]');
+          const pubEl = document.querySelector('.mc-ann-publish[data-section="' + sid + '"]');
+          const body = (bodyEl?.value || '').trim();
+          const title = (titleEl?.value || '').trim();
+          const announcement_type = (typeEl?.value || 'general').trim();
+          const lecture_date = (dateEl?.value || '').trim();
+          const published_to_students = !!(pubEl && pubEl.checked);
+          if (!body) { alert('اكتب نص الإعلان'); return; }
+          btn.disabled = true;
+          try {
+            const r = await fetch('/schedule/my_course_announcement', {
+              method: 'POST',
+              credentials: 'include',
+              headers: jsonPostHeaders(),
+              body: JSON.stringify({
+                section_id: sid,
+                title,
+                body,
+                announcement_type,
+                lecture_date,
+                published_to_students
+              })
+            });
+            const j = await r.json().catch(() => ({}));
+            if (r.ok) {
+              if (bodyEl) bodyEl.value = '';
+              if (titleEl) titleEl.value = '';
+              if (dateEl) dateEl.value = '';
+              if (typeEl) typeEl.value = 'general';
+              if (pubEl) pubEl.checked = true;
+              cacheClear('bulk_' + (G_ROWS.map(r => r.section_id).join(',') || ''));
+              if (j.announcements) {
+                G_BULK[sid] = { ...(G_BULK[sid] || {}), announcements: j.announcements };
+              } else {
+                await fetchBulkAdmin(G_ROWS.map(x => x.section_id), true);
+              }
+              refreshSectionPlan(sid);
+              if (window.showToast) {
+                window.showToast(published_to_students ? 'تم نشر الإعلان للطلاب' : 'تم حفظ الإعلان كمسودة', 'success');
+              }
             } else {
-              await fetchBulkAdmin(G_ROWS.map(x => x.section_id), true);
+              alert((j && j.message) ? j.message : 'تعذر حفظ الإعلان');
             }
-            refreshSectionPlan(sid);
-            if (window.showToast) window.showToast('تم نشر الإعلان', 'success');
+          } finally {
+            btn.disabled = false;
           }
-          else alert((j && j.message) ? j.message : 'تعذر نشر الإعلان');
         });
       });
 
@@ -1256,6 +1498,19 @@
       }
     }
 
+    document.getElementById('sectionFilter')?.addEventListener('input', applySectionFilter);
+    document.getElementById('btnExpandAll')?.addEventListener('click', () => {
+      document.querySelectorAll('#sectionsAccordion .accordion-collapse').forEach(el => {
+        if (el.closest('.mc-filtered-out')) return;
+        bootstrap.Collapse.getOrCreateInstance(el, { toggle: false }).show();
+      });
+    });
+    document.getElementById('btnCollapseAll')?.addEventListener('click', () => {
+      document.querySelectorAll('#sectionsAccordion .accordion-collapse.show').forEach(el => {
+        bootstrap.Collapse.getOrCreateInstance(el, { toggle: false }).hide();
+      });
+    });
+
     document.getElementById('btnRefreshPortal')?.addEventListener('click', async () => {
       const btn = document.getElementById('btnRefreshPortal');
       if (btn) btn.disabled = true;
@@ -1266,36 +1521,7 @@
       await loadPortalSummary();
       if (G_ROWS.length) {
         await fetchBulkAdmin(G_ROWS.map(r => r.section_id), true);
-        const accordion = document.getElementById('sectionsAccordion');
-        if (accordion && !accordion.classList.contains('d-none')) {
-          accordion.innerHTML = G_ROWS.map((r, idx) => {
-            const sid = r.section_id;
-            const adminData = G_BULK[sid] || {};
-            const planRows = adminData.weekly_plan || [];
-            const planDone = planRows.filter(p => p.lecture_status === 'done').length;
-            const planPct = planRows.length ? Math.round((planDone / planRows.length) * 100) : 0;
-            const axes = r.axes || {};
-            const prog = progressCounts(r);
-            return (
-              '<div class="accordion-item">' +
-              '<h2 class="accordion-header">' +
-              '<button class="accordion-button' + (idx > 0 ? ' collapsed' : '') + '" type="button" data-bs-toggle="collapse" data-bs-target="#sec_' + sid + '">' +
-              '<div class="d-flex w-100 justify-content-between align-items-center flex-wrap gap-2">' +
-              '<span>' + esc(r.course_name) +
-            (teachingGroupLabel(r) ? (' <small class="text-primary">(' + esc(teachingGroupLabel(r)) + ')</small>') : '') +
-            ' <small class="text-muted">(' + esc(r.day) + ' ' + esc(r.time) + ' - ' + esc(r.room) + ')</small></span>' +
-              '<span class="d-flex gap-1 flex-wrap">' +
-              (r.student_count != null ? '<span class="badge bg-success section-badge">' + r.student_count + ' طالب</span>' : '') +
-              '<span class="badge bg-primary section-badge">' + esc(r.semester) + '</span>' +
-              '<span class="badge bg-' + (planPct >= 80 ? 'success' : planPct >= 40 ? 'warning text-dark' : 'secondary') + ' section-badge">خطة: ' + planPct + '%</span>' +
-              '<span class="badge bg-' + (prog.done === prog.total && prog.total > 0 ? 'success' : 'warning text-dark') + ' section-badge">متابعة: ' + prog.done + '/' + prog.total + '</span>' +
-              '</span></div></button></h2>' +
-              '<div id="sec_' + sid + '" class="accordion-collapse collapse' + (idx === 0 ? ' show' : '') + '" data-section="' + sid + '">' +
-              '<div class="accordion-body">' + renderSectionBody(r, adminData) + '</div></div></div>'
-            );
-          }).join('');
-          attachSectionEvents();
-        }
+        rebuildSectionsAccordion();
       }
       if (document.querySelector('#tabDeptSchedule.tab-pane.active')) loadDeptScheduleTab(true);
       if (btn) btn.disabled = false;

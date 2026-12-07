@@ -99,6 +99,9 @@ def register_department_archive_routes(bp) -> None:
                     department_id=None,
                     semester=semester,
                     scoped_locked=False,
+                    record_types=list(ARCHIVE_RECORD_TYPES.values()),
+                    can_open_college=False,
+                    show_accreditation_nav=False,
                 )
             scoped = _dept_scope(conn)
             depts = _departments(conn)
@@ -107,6 +110,13 @@ def register_department_archive_routes(bp) -> None:
             items = list_archive_items(conn, department_id=dept_id, semester=semester or None)
             checklist = archive_checklist(conn, department_id=dept_id, semester=semester)
             dept_name = next((d["name_ar"] for d in depts if d["id"] == dept_id), f"قسم #{dept_id}")
+        from backend.core.auth import is_college_quality_lead_session, _normalize_role
+        from backend.services.college_archive import can_access_college_archive_portal
+
+        role_n = _normalize_role((session.get("user_role") or "").strip())
+        cq = is_college_quality_lead_session()
+        can_college = can_access_college_archive_portal(role_n, is_college_quality_lead=cq)
+        show_accred = role_n in ("admin_main", "system_admin")
         return render_template(
             "department_archive.html",
             page_error=None,
@@ -119,6 +129,8 @@ def register_department_archive_routes(bp) -> None:
             semester=semester,
             scoped_locked=scoped is not None,
             record_types=list(ARCHIVE_RECORD_TYPES.values()),
+            can_open_college=can_college,
+            show_accreditation_nav=show_accred,
         )
 
     @bp.route("/archive/guide", methods=["GET"])

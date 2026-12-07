@@ -10,19 +10,20 @@
 <body>
   {% include "base_nav.html" %}
   <main class="container-main container-1100 theme-formal mt-4">
+    <div id="pageAlert" class="alert d-none mb-3" role="alert"></div>
     {% set qa_crumb_title = 'أرشيف الكلية' %}
     {% include 'partials/quality_breadcrumb.html' %}
-    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+    <div class="page-header d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
       <div>
         <h1 class="page-title h4 mb-1"><i class="fa-solid fa-building-columns text-primary"></i> أرشيف الكلية</h1>
-        <p class="text-muted small mb-0">
-          خزائن خاصة للعميد والوكيل ورئيس قسم جودة بالكلية + سجل مشترك — المشاركة قراءة فقط.
-        </p>
+        <p class="page-subtitle mb-0">خزائن العميد/الوكيل/جودة الكلية + السجل المشترك — المشاركة قراءة فقط</p>
       </div>
       <div class="d-flex flex-wrap gap-2">
+        {% if can_write and view != 'shared_with_me' %}
+        <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="collapse" data-bs-target="#panelCollegeCreate" aria-expanded="false">إضافة سجل</button>
+        {% endif %}
         <a class="btn btn-outline-secondary btn-sm" href="/academic_quality/archive">أرشيف القسم</a>
         <a class="btn btn-outline-info btn-sm" href="/academic_quality/archive/shared">مشارَك معي</a>
-        <a class="btn btn-outline-secondary btn-sm" href="/academic_quality/dashboard">لوحة الجودة</a>
       </div>
     </div>
 
@@ -61,16 +62,16 @@
       </div>
     </form>
 
-    <div class="row g-3">
-      {% if can_write and view != 'shared_with_me' %}
-      <div class="col-lg-5">
-        <div class="card shadow-sm">
-          <div class="card-header bg-white"><strong>إضافة سجل — {{ cabinets|selectattr('code','equalto',cabinet)|map(attribute='title_ar')|first }}</strong></div>
-          <div class="card-body">
-            <form id="collegeArchiveCreate" enctype="multipart/form-data">
-              <input type="hidden" name="cabinet" value="{{ cabinet }}">
-              <input type="hidden" name="semester" value="{{ semester }}">
-              <div class="mb-2">
+    {% if can_write and view != 'shared_with_me' %}
+    <div class="collapse mb-3" id="panelCollegeCreate">
+      <div class="card shadow-sm">
+        <div class="card-header fw-semibold">إضافة سجل — {{ cabinets|selectattr('code','equalto',cabinet)|map(attribute='title_ar')|first }}</div>
+        <div class="card-body">
+          <form id="collegeArchiveCreate" enctype="multipart/form-data" autocomplete="off">
+            <input type="hidden" name="cabinet" value="{{ cabinet }}">
+            <input type="hidden" name="semester" value="{{ semester }}">
+            <div class="row g-2">
+              <div class="col-md-4">
                 <label class="form-label small">النوع</label>
                 <select class="form-select form-select-sm" name="record_type" required>
                   {% for t in record_types %}
@@ -78,89 +79,98 @@
                   {% endfor %}
                 </select>
               </div>
-              <div class="mb-2">
+              <div class="col-md-8">
                 <label class="form-label small">العنوان</label>
                 <input class="form-control form-control-sm" name="title_ar" required>
               </div>
-              <div class="row g-2">
-                <div class="col-6">
-                  <label class="form-label small">التاريخ</label>
-                  <input type="date" class="form-control form-control-sm" name="doc_date">
-                </div>
-                <div class="col-6">
-                  <label class="form-label small">الرقم المرجعي</label>
-                  <input class="form-control form-control-sm" name="ref_number">
-                </div>
+              <div class="col-md-3">
+                <label class="form-label small">التاريخ</label>
+                <input type="date" class="form-control form-control-sm" name="doc_date">
               </div>
-              <div class="mb-2 mt-2">
+              <div class="col-md-3">
+                <label class="form-label small">الرقم المرجعي</label>
+                <input class="form-control form-control-sm" name="ref_number">
+              </div>
+              <div class="col-md-6">
                 <label class="form-label small">الجهة</label>
                 <input class="form-control form-control-sm" name="party_ar">
               </div>
-              <div class="mb-2">
+              <div class="col-12">
                 <label class="form-label small">ملاحظات</label>
                 <textarea class="form-control form-control-sm" name="body_text" rows="2"></textarea>
               </div>
-              <div class="mb-2">
+              <div class="col-md-8">
                 <label class="form-label small">مرفق</label>
                 <input type="file" class="form-control form-control-sm" name="file">
               </div>
-              <button type="submit" class="btn btn-primary btn-sm">حفظ</button>
-            </form>
-          </div>
+              <div class="col-md-4 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary btn-sm w-100">حفظ</button>
+              </div>
+            </div>
+          </form>
         </div>
       </div>
-      {% endif %}
+    </div>
+    {% endif %}
 
-      <div class="{% if can_write and view != 'shared_with_me' %}col-lg-7{% else %}col-12{% endif %}">
-        <div class="card shadow-sm">
-          <div class="card-header bg-white d-flex justify-content-between">
+    <div class="card shadow-sm">
+      <div class="card-header py-2">
+        <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between">
+          <div class="d-flex flex-wrap gap-2 align-items-center flex-grow-1">
             <strong>
               {% if view == 'shared_with_me' %}مشارَك معي من خزائن أخرى{% else %}سجلات الخزينة{% endif %}
             </strong>
-            <span class="badge bg-light text-dark border">{{ items|length }}</span>
+            <input id="caSearch" class="form-control form-control-sm so-max-220" placeholder="بحث…">
+            <select id="caTypeFilter" class="form-select form-select-sm so-max-180">
+              <option value="">كل الأنواع</option>
+              {% for t in record_types %}
+              <option value="{{ t.code }}">{{ t.title_ar }}</option>
+              {% endfor %}
+            </select>
+            <span class="badge bg-light text-dark border" id="caCount">{{ items|length }}</span>
           </div>
-          <div class="card-body p-0">
-            <div class="table-responsive">
-              <table class="table table-sm table-hover mb-0 align-middle">
-                <thead class="table-light">
-                  <tr>
-                    <th>النوع</th>
-                    <th>العنوان</th>
-                    <th>الخزينة</th>
-                    <th>ملف</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {% for it in items %}
-                  <tr>
-                    <td class="small">{{ it.record_type_label_ar }}</td>
-                    <td>
-                      <div class="fw-semibold small">{{ it.title_ar }}</div>
-                      <div class="text-muted so-fs-75">{{ it.ref_number or '—' }} · {{ it.doc_date or '' }}</div>
-                    </td>
-                    <td class="small">{{ it.cabinet_title_ar or it.cabinet_code }}</td>
-                    <td class="small">
-                      {% if it.has_file %}
-                      <a href="/academic_quality/api/college-archive/file/{{ it.id }}">تنزيل</a>
-                      {% else %}—{% endif %}
-                    </td>
-                    <td class="text-nowrap">
-                      {% if can_write and view != 'shared_with_me' %}
-                      <button type="button" class="btn btn-outline-success btn-sm btn-share" data-id="{{ it.id }}">مشاركة</button>
-                      <button type="button" class="btn btn-outline-danger btn-sm btn-del" data-id="{{ it.id }}">حذف</button>
-                      {% elif it.shared_with_me %}
-                      <span class="badge bg-info-subtle text-info border">قراءة</span>
-                      {% endif %}
-                    </td>
-                  </tr>
-                  {% else %}
-                  <tr><td colspan="5" class="text-center text-muted py-4">لا سجلات بعد.</td></tr>
-                  {% endfor %}
-                </tbody>
-              </table>
-            </div>
-          </div>
+        </div>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm table-hover mb-0 align-middle" id="caTable">
+            <thead class="table-light">
+              <tr>
+                <th>النوع</th>
+                <th>العنوان</th>
+                <th>الخزينة</th>
+                <th>ملف</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for it in items %}
+              <tr class="ca-row" data-type="{{ it.record_type }}" data-q="{{ (it.title_ar ~ ' ' ~ (it.ref_number or '') ~ ' ' ~ (it.cabinet_title_ar or ''))|e }}">
+                <td class="small">{{ it.record_type_label_ar }}</td>
+                <td>
+                  <div class="fw-semibold small">{{ it.title_ar }}</div>
+                  <div class="text-muted so-fs-75">{{ it.ref_number or '—' }} · {{ it.doc_date or '' }}</div>
+                </td>
+                <td class="small">{{ it.cabinet_title_ar or it.cabinet_code }}</td>
+                <td class="small">
+                  {% if it.has_file %}
+                  <a class="btn btn-sm btn-outline-secondary" href="/academic_quality/api/college-archive/file/{{ it.id }}">تنزيل</a>
+                  {% else %}—{% endif %}
+                </td>
+                <td class="text-nowrap">
+                  {% if can_write and view != 'shared_with_me' %}
+                  <button type="button" class="btn btn-outline-success btn-sm btn-share" data-id="{{ it.id }}">مشاركة</button>
+                  <button type="button" class="btn btn-outline-danger btn-sm btn-del" data-id="{{ it.id }}">حذف</button>
+                  {% elif it.shared_with_me %}
+                  <span class="badge bg-info-subtle text-info border">قراءة</span>
+                  {% endif %}
+                </td>
+              </tr>
+              {% else %}
+              <tr><td colspan="5" class="text-center text-muted py-4">لا سجلات بعد.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>
@@ -224,6 +234,35 @@
     }
   })();
   (function () {
+    function pageMsg(msg, ok) {
+      const el = document.getElementById('pageAlert');
+      if (!el) { alert(msg); return; }
+      el.className = 'alert mb-3 alert-' + (ok ? 'success' : 'danger');
+      el.textContent = msg;
+      el.classList.remove('d-none');
+      el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      clearTimeout(pageMsg._t);
+      pageMsg._t = setTimeout(function () { el.classList.add('d-none'); }, ok ? 4000 : 8000);
+    }
+
+    function filterRows() {
+      const q = (document.getElementById('caSearch')?.value || '').trim().toLowerCase();
+      const typeF = document.getElementById('caTypeFilter')?.value || '';
+      let n = 0;
+      document.querySelectorAll('#caTable .ca-row').forEach(function (tr) {
+        const okType = !typeF || tr.getAttribute('data-type') === typeF;
+        const blob = (tr.getAttribute('data-q') || '').toLowerCase();
+        const okQ = !q || blob.indexOf(q) !== -1;
+        const show = okType && okQ;
+        tr.classList.toggle('d-none', !show);
+        if (show) n += 1;
+      });
+      const c = document.getElementById('caCount');
+      if (c) c.textContent = String(n);
+    }
+    document.getElementById('caSearch')?.addEventListener('input', filterRows);
+    document.getElementById('caTypeFilter')?.addEventListener('change', filterRows);
+
     const leadership = [
       { code: 'college_dean', label: 'عميد الكلية' },
       { code: 'academic_vice_dean', label: 'الوكيل العلمي' },
@@ -241,7 +280,7 @@
     function hdr() {
       const c = document.querySelector('meta[name=csrf-token]')?.content || '';
       const h = {};
-      if (c) h['X-CSRFToken'] = c;
+      if (c) { h['X-CSRFToken'] = c; h['X-CSRF-Token'] = c; }
       return h;
     }
 
@@ -281,8 +320,9 @@
         method: 'POST', credentials: 'include', headers: hdr(), body: fd,
       });
       const j = await r.json().catch(function () { return {}; });
-      if (!r.ok) { alert(j.message || 'فشل الحفظ'); return; }
-      location.reload();
+      if (!r.ok) { pageMsg(j.message || 'فشل الحفظ', false); return; }
+      pageMsg('تم حفظ السجل.', true);
+      setTimeout(function () { location.reload(); }, 500);
     });
 
     document.querySelectorAll('.btn-del').forEach(function (btn) {
@@ -293,7 +333,7 @@
           method: 'DELETE', credentials: 'include', headers: hdr(),
         });
         const j = await r.json().catch(function () { return {}; });
-        if (!r.ok) { alert(j.message || 'فشل الحذف'); return; }
+        if (!r.ok) { pageMsg(j.message || 'فشل الحذف', false); return; }
         location.reload();
       });
     });
@@ -342,9 +382,9 @@
         body: JSON.stringify({ grants: grants }),
       });
       const j = await r.json().catch(function () { return {}; });
-      if (!r.ok) { alert(j.message || 'فشل حفظ المشاركة'); return; }
+      if (!r.ok) { pageMsg(j.message || 'فشل حفظ المشاركة', false); return; }
       if (shareModal) shareModal.hide();
-      alert('تم تحديث المشاركة (' + grants.length + ')');
+      pageMsg('تم تحديث المشاركة (' + grants.length + ')', true);
     });
   })();
   </script>

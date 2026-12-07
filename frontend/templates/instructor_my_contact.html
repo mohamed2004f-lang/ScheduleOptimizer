@@ -6,6 +6,14 @@
   <title>تواصلي — منظومة الإدارة الأكاديمية</title>
   <link href="/static/vendor/bootstrap/bootstrap.rtl.min.css" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
+  <style>
+    .contact-channel .form-check { margin-top: .35rem; }
+    .contact-preview-empty { color: var(--bs-secondary-color); font-size: .875rem; }
+    .contact-preview-actions .btn { white-space: nowrap; }
+    .contact-status-on { color: #0f5132; }
+    .contact-status-off { color: var(--bs-secondary-color); }
+    .contact-field-error { color: #842029; font-size: .8rem; min-height: 1.1em; }
+  </style>
 </head>
 <body>
   {% include "base_nav.html" %}
@@ -13,7 +21,7 @@
     <div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2">
       <div>
         <h1 class="page-title">تواصلي مع الطلبة</h1>
-        <p class="page-subtitle">أنت تتحكم بظهور واتساب و`@`. ظهور الإيميل يمكن أن يضبطه أيضاً رئيس القسم.</p>
+        <p class="page-subtitle mb-0">اضبط ما يظهر لطلبة مقرراتك — المعاينة تتحدث فوراً قبل الحفظ</p>
       </div>
       <div class="d-flex gap-2 flex-wrap">
         <a class="btn btn-outline-secondary btn-sm" href="/my_courses">← مقرراتي</a>
@@ -23,71 +31,219 @@
     <div id="loadMsg" class="text-muted small">جاري التحميل…</div>
     <div id="mainPanel" class="d-none">
       <form autocomplete="off" onsubmit="return false;">
-      <div class="card mb-3">
-        <div class="card-header fw-semibold">معلومات تظهر للطالب (اختياري)</div>
-        <div class="card-body">
-          <p class="small text-muted">
-            يظهر للطالب المرتبط بمقررك فقط. اسم مستخدم واتساب يُنسخ للبحث داخل التطبيق (لا رابط مباشر حالياً).
-            روابط مجموعات المقرر (واتساب/تيليغرام) تُدار من <strong>صفحة المقرر ← تواصل الطلبة</strong> لكل مجموعة.
-          </p>
-          <div class="row g-3">
-            <div class="col-md-6">
-              <div class="mb-2">
-                <span class="small text-muted">البريد المسجّل</span>
-                <div class="fw-semibold" id="myEmailDisp">—</div>
+        <div id="saveAlert" class="alert d-none mb-3" role="alert"></div>
+        <div class="row g-3">
+          <div class="col-lg-7">
+            <div class="card shadow-sm mb-3 contact-channel">
+              <div class="card-header fw-semibold d-flex justify-content-between align-items-center flex-wrap gap-1">
+                <span>البريد الإلكتروني</span>
+                <span id="stEmail" class="small contact-status-off">مخفي</span>
               </div>
-              <div class="form-check mb-3">
-                <input class="form-check-input" type="checkbox" id="myEmailVis">
-                <label class="form-check-label" for="myEmailVis">إظهار البريد الإلكتروني للطلبة</label>
-              </div>
-              <label class="form-label" for="myWaPhone">رقم واتساب</label>
-              <input id="myWaPhone" name="wa_public_phone" class="form-control mb-1" dir="ltr" placeholder="9647xxxxxxxx" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other">
-              <div class="form-check mb-3">
-                <input class="form-check-input" type="checkbox" id="myWaPhoneVis">
-                <label class="form-check-label" for="myWaPhoneVis">إظهار الرقم (يفتح محادثة واتساب)</label>
+              <div class="card-body">
+                <div class="small text-muted mb-1">البريد المسجّل في النظام</div>
+                <div class="fw-semibold mb-2" id="myEmailDisp" dir="ltr">—</div>
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" id="myEmailVis">
+                  <label class="form-check-label" for="myEmailVis">إظهار البريد للطلبة</label>
+                </div>
+                <div id="errEmail" class="contact-field-error mt-1"></div>
+                <p class="small text-muted mb-0 mt-2">يمكن لرئيس القسم أيضاً ضبط ظهور الإيميل. الرقم و`@` واتساب تحت سيطرتك فقط.</p>
               </div>
             </div>
-            <div class="col-md-6">
-              <label class="form-label" for="myWaUser">اسم مستخدم واتساب</label>
-              <input id="myWaUser" name="wa_public_handle" class="form-control mb-1" dir="ltr" placeholder="@handle" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other">
-              <label class="form-label" for="myWaKey">مفتاح Username Key (اختياري)</label>
-              <input id="myWaKey" name="wa_public_key" class="form-control mb-1" dir="ltr" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other">
-              <div class="form-check mb-3">
-                <input class="form-check-input" type="checkbox" id="myWaUserVis">
-                <label class="form-check-label" for="myWaUserVis">إظهار الاسم للطلبة (نسخ/بحث داخل واتساب)</label>
+
+            <div class="card shadow-sm mb-3 contact-channel">
+              <div class="card-header fw-semibold d-flex justify-content-between align-items-center flex-wrap gap-1">
+                <span>واتساب — رقم الهاتف</span>
+                <span id="stPhone" class="small contact-status-off">مخفي</span>
+              </div>
+              <div class="card-body">
+                <label class="form-label small" for="myWaPhone">الرقم الدولي</label>
+                <input id="myWaPhone" name="wa_public_phone" class="form-control form-control-sm mb-1" dir="ltr" placeholder="2189xxxxxxxx أو 09xxxxxxxx" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" id="myWaPhoneVis">
+                  <label class="form-check-label" for="myWaPhoneVis">إظهار زر واتساب يفتح محادثة مباشرة</label>
+                </div>
+                <div id="errPhone" class="contact-field-error mt-1"></div>
+              </div>
+            </div>
+
+            <div class="card shadow-sm mb-3 contact-channel">
+              <div class="card-header fw-semibold d-flex justify-content-between align-items-center flex-wrap gap-1">
+                <span>واتساب — اسم المستخدم</span>
+                <span id="stUser" class="small contact-status-off">مخفي</span>
+              </div>
+              <div class="card-body">
+                <div class="row g-2">
+                  <div class="col-md-6">
+                    <label class="form-label small" for="myWaUser">@handle</label>
+                    <input id="myWaUser" name="wa_public_handle" class="form-control form-control-sm" dir="ltr" placeholder="@handle" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other">
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label small" for="myWaKey">Username Key (اختياري)</label>
+                    <input id="myWaKey" name="wa_public_key" class="form-control form-control-sm" dir="ltr" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other">
+                  </div>
+                </div>
+                <div class="form-check mt-2">
+                  <input class="form-check-input" type="checkbox" id="myWaUserVis">
+                  <label class="form-check-label" for="myWaUserVis">إظهار الاسم للطلبة (نسخ/بحث داخل واتساب)</label>
+                </div>
+                <div id="errUser" class="contact-field-error mt-1"></div>
+                <p class="small text-muted mb-0 mt-2">فعّل الإظهار فقط بعد إدخال اسم مستخدم صالح (يبدأ بحرف إنجليزي، 3 أحرف على الأقل).</p>
+              </div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+              <button type="button" class="btn btn-primary" id="btnSaveMyContact">حفظ إعداداتي</button>
+              <span class="small text-muted" id="saveHint"></span>
+            </div>
+
+            <div class="alert alert-light border small mb-0">
+              روابط مجموعات المقرر (واتساب / تيليغرام) تُدار من
+              <strong>صفحة المقرر ← تواصل الطلبة</strong>
+              لكل مجموعة تدريس، وليست من هذه الصفحة.
+            </div>
+          </div>
+
+          <div class="col-lg-5">
+            <div class="card shadow-sm sticky-lg-top" style="top:1rem">
+              <div class="card-header fw-semibold">معاينة كما يراها الطالب</div>
+              <div class="card-body">
+                <div class="small text-muted mb-2">تظهر فقط القنوات المفعّلة ذات قيمة صالحة.</div>
+                <div id="previewBox" class="contact-preview-empty">لا شيء ظاهر للطالب حالياً.</div>
               </div>
             </div>
           </div>
-          <button type="button" class="btn btn-primary" id="btnSaveMyContact">حفظ إعداداتي</button>
-          <span class="small text-muted ms-2" id="saveHint"></span>
         </div>
-      </div>
       </form>
     </div>
-    <div id="toast" class="alert d-none mt-3"></div>
   </main>
   <script>
   (function(){
-    function toast(msg, ok){
-      const el = document.getElementById('toast');
-      el.className = 'alert mt-3 alert-' + (ok ? 'success' : 'danger');
+    function showAlert(msg, ok){
+      const el = document.getElementById('saveAlert');
+      el.className = 'alert mb-3 alert-' + (ok ? 'success' : 'danger');
       el.textContent = msg;
       el.classList.remove('d-none');
-      setTimeout(() => el.classList.add('d-none'), 4000);
+      el.scrollIntoView({behavior:'smooth', block:'nearest'});
+      clearTimeout(showAlert._t);
+      showAlert._t = setTimeout(() => el.classList.add('d-none'), ok ? 4000 : 8000);
     }
     function csrfHeaders(){
+      const m = document.querySelector('meta[name="csrf-token"]');
+      const t = (window.__CSRF_TOKEN__ || (m && m.getAttribute('content')) || '');
       const h = {'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest'};
+      if (t) {
+        h['X-CSRFToken'] = t;
+        h['X-CSRF-Token'] = t;
+      }
       if (typeof jsonApiHeaders === 'function') Object.assign(h, jsonApiHeaders(h));
       return h;
     }
+    function esc(s){
+      return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+    function asOn(v){ return Number(v) === 1 || v === true || v === '1' || v === 'true'; }
+    function setStatus(elId, on){
+      const el = document.getElementById(elId);
+      el.textContent = on ? 'ظاهر للطالب' : 'مخفي';
+      el.className = 'small ' + (on ? 'contact-status-on fw-semibold' : 'contact-status-off');
+    }
+    function normalizePhone(raw){
+      let digits = String(raw || '').replace(/\D+/g, '');
+      if (!digits) return '';
+      if (digits.startsWith('00')) digits = digits.slice(2);
+      if (digits.startsWith('0') && digits.length === 10 && digits[1] === '9') {
+        digits = '218' + digits.slice(1);
+      }
+      if (digits.length < 8 || digits.length > 15) return '';
+      return digits;
+    }
+    function normalizeUser(raw){
+      const s = String(raw || '').trim().replace(/^@+/, '');
+      if (!s) return '';
+      if (!/^[A-Za-z][A-Za-z0-9._]{2,34}$/.test(s)) return '';
+      return '@' + s;
+    }
+    function clearFieldErrors(){
+      ['errEmail','errPhone','errUser'].forEach(id => { document.getElementById(id).textContent = ''; });
+    }
+    function updatePreview(){
+      const email = (document.getElementById('myEmailDisp').dataset.email || '').trim();
+      const emailOn = document.getElementById('myEmailVis').checked && !!email;
+      const phoneDigits = normalizePhone(document.getElementById('myWaPhone').value);
+      const phoneOn = document.getElementById('myWaPhoneVis').checked && !!phoneDigits;
+      const user = normalizeUser(document.getElementById('myWaUser').value);
+      const key = document.getElementById('myWaKey').value.trim();
+      const userOn = document.getElementById('myWaUserVis').checked && !!user;
+
+      setStatus('stEmail', emailOn);
+      setStatus('stPhone', phoneOn);
+      setStatus('stUser', userOn);
+
+      const box = document.getElementById('previewBox');
+      if (!emailOn && !phoneOn && !userOn) {
+        box.className = 'contact-preview-empty';
+        box.innerHTML = 'لا شيء ظاهر للطالب حالياً.';
+        return;
+      }
+      const parts = [];
+      parts.push('<div class="fw-semibold mb-2">تواصل المقرر</div>');
+      const actions = [];
+      if (emailOn) {
+        actions.push('<a class="btn btn-sm btn-outline-primary" href="mailto:'+esc(email)+'">بريد</a>');
+        actions.push('<button type="button" class="btn btn-sm btn-outline-secondary" disabled>نسخ البريد</button>');
+      }
+      if (phoneOn) {
+        actions.push('<a class="btn btn-sm btn-outline-success" href="https://wa.me/'+esc(phoneDigits)+'" target="_blank" rel="noopener">واتساب</a>');
+      }
+      if (userOn) {
+        actions.push('<button type="button" class="btn btn-sm btn-outline-success" disabled>نسخ '+esc(user)+'</button>');
+        if (key) actions.push('<button type="button" class="btn btn-sm btn-outline-secondary" disabled>نسخ المفتاح</button>');
+      }
+      parts.push('<div class="d-flex flex-wrap gap-1 contact-preview-actions">'+actions.join('')+'</div>');
+      if (userOn) {
+        parts.push('<div class="small text-muted mt-2">اسم المستخدم للنسخ والبحث داخل واتساب'+(key ? ' · المفتاح: <code dir="ltr">'+esc(key)+'</code>' : '')+'.</div>');
+      }
+      box.className = '';
+      box.innerHTML = parts.join('');
+    }
     function apply(c){
-      document.getElementById('myEmailDisp').textContent = (c.email && String(c.email).trim()) || '— غير مسجّل (حدّثه عبر الإدارة إن لزم)';
-      document.getElementById('myEmailVis').checked = !!c.contact_email_visible;
+      const email = (c.email && String(c.email).trim()) || '';
+      const disp = document.getElementById('myEmailDisp');
+      disp.dataset.email = email;
+      disp.textContent = email || '— غير مسجّل (حدّثه عبر الإدارة إن لزم)';
+      document.getElementById('myEmailVis').checked = asOn(c.contact_email_visible);
       document.getElementById('myWaPhone').value = c.whatsapp_phone || '';
-      document.getElementById('myWaPhoneVis').checked = !!c.whatsapp_phone_visible;
+      document.getElementById('myWaPhoneVis').checked = asOn(c.whatsapp_phone_visible);
       document.getElementById('myWaUser').value = c.whatsapp_username ? ('@' + c.whatsapp_username) : '';
       document.getElementById('myWaKey').value = c.whatsapp_username_key || '';
-      document.getElementById('myWaUserVis').checked = !!c.whatsapp_username_visible;
+      document.getElementById('myWaUserVis').checked = asOn(c.whatsapp_username_visible);
+      clearFieldErrors();
+      updatePreview();
+    }
+    function validateBeforeSave(){
+      clearFieldErrors();
+      const email = (document.getElementById('myEmailDisp').dataset.email || '').trim();
+      const phoneDigits = normalizePhone(document.getElementById('myWaPhone').value);
+      const user = normalizeUser(document.getElementById('myWaUser').value);
+      let ok = true;
+      if (document.getElementById('myEmailVis').checked && !email) {
+        document.getElementById('errEmail').textContent = 'لا يوجد بريد مسجّل لإظهاره.';
+        document.getElementById('myEmailVis').checked = false;
+        ok = false;
+      }
+      if (document.getElementById('myWaPhoneVis').checked && !phoneDigits) {
+        document.getElementById('errPhone').textContent = 'أدخل رقماً صالحاً قبل تفعيل الإظهار.';
+        document.getElementById('myWaPhoneVis').checked = false;
+        ok = false;
+      }
+      if (document.getElementById('myWaUserVis').checked && !user) {
+        document.getElementById('errUser').textContent = 'أدخل اسم مستخدم صالحاً (مثل @DrAli) قبل تفعيل الإظهار.';
+        document.getElementById('myWaUserVis').checked = false;
+        ok = false;
+      }
+      updatePreview();
+      return ok;
     }
     async function load(){
       try{
@@ -96,7 +252,7 @@
         document.getElementById('loadMsg').classList.add('d-none');
         if (!r.ok) {
           document.getElementById('loadMsg').classList.remove('d-none');
-        document.getElementById('loadMsg').textContent = j.message || 'تعذر التحميل — تأكد أن حسابك مربوط بأستاذ، وأن الخدمة محدّثة.';
+          document.getElementById('loadMsg').textContent = j.message || 'تعذر التحميل — تأكد أن حسابك مربوط بأستاذ، وأن الخدمة محدّثة.';
           return;
         }
         document.getElementById('mainPanel').classList.remove('d-none');
@@ -105,7 +261,17 @@
         document.getElementById('loadMsg').textContent = 'تعذر التحميل.';
       }
     }
+    ['myEmailVis','myWaPhone','myWaPhoneVis','myWaUser','myWaKey','myWaUserVis'].forEach(id => {
+      const el = document.getElementById(id);
+      el.addEventListener('input', updatePreview);
+      el.addEventListener('change', updatePreview);
+    });
     document.getElementById('btnSaveMyContact').addEventListener('click', async () => {
+      const btn = document.getElementById('btnSaveMyContact');
+      if (!validateBeforeSave()) {
+        showAlert('صحّح الحقول المعلّمة ثم أعد الحفظ. لم يُرسل الطلب بعد.', false);
+        return;
+      }
       const body = {
         contact_email_visible: document.getElementById('myEmailVis').checked,
         whatsapp_phone: document.getElementById('myWaPhone').value.trim(),
@@ -114,14 +280,24 @@
         whatsapp_username_key: document.getElementById('myWaKey').value.trim(),
         whatsapp_username_visible: document.getElementById('myWaUserVis').checked
       };
-      const r = await fetch('/instructors/me/contact_settings', {
-        method:'POST', credentials:'include', headers: csrfHeaders(), body: JSON.stringify(body)
-      });
-      const j = await r.json().catch(()=>({}));
-      if (!r.ok) return toast(j.message || 'فشل الحفظ', false);
-      apply(j.contact || {});
-      toast('تم حفظ إعدادات التواصل', true);
-      document.getElementById('saveHint').textContent = 'محفوظ';
+      btn.disabled = true;
+      try {
+        const r = await fetch('/instructors/me/contact_settings', {
+          method:'POST', credentials:'include', headers: csrfHeaders(), body: JSON.stringify(body)
+        });
+        const j = await r.json().catch(()=>({}));
+        if (!r.ok) {
+          showAlert(j.message || 'فشل الحفظ', false);
+          return;
+        }
+        apply(j.contact || {});
+        showAlert('تم حفظ إعدادات التواصل بنجاح.', true);
+        document.getElementById('saveHint').textContent = 'محفوظ — يظهر لطلبة مقرراتك فقط';
+      } catch (e) {
+        showAlert('تعذر الاتصال بالخادم.', false);
+      } finally {
+        btn.disabled = false;
+      }
     });
     load();
   })();

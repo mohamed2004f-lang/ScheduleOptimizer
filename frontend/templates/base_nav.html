@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/css/theme-mechanical-engineering.css">
-<link rel="stylesheet" href="/static/css/ui-consistency.css?v=20261201c">
+<link rel="stylesheet" href="/static/css/ui-consistency.css?v=20261207banner">
 <link rel="stylesheet" href="/static/css/page-guide.css">
 <link rel="stylesheet" href="/static/css/page-hints.css">
 <link rel="stylesheet" href="/static/css/term-help.css">
@@ -27,7 +27,7 @@
 <meta name="show-dev-hints" content="{{ '1' if show_dev_hints else '0' }}">
 <script nonce="{{ csp_nonce }}" src="/static/js/common.js?v=20261201csp"></script>
 <script nonce="{{ csp_nonce }}" src="/static/js/capability-ui.js?v=20261010caps"></script>
-<script nonce="{{ csp_nonce }}" src="/static/js/schedule-stage-grid.js?v=20261117packd"></script>
+<script nonce="{{ csp_nonce }}" src="/static/js/schedule-stage-grid.js?v=20261207daymerge"></script>
 <script nonce="{{ csp_nonce }}" src="/static/js/guide-catalog.js"></script>
 <script nonce="{{ csp_nonce }}" src="/static/js/page-guide.js"></script>
 <script nonce="{{ csp_nonce }}" src="/static/js/quality-assistant-fab.js" defer></script>
@@ -47,15 +47,26 @@
 <header class="app-topbar">
   <div class="container-fluid">
     <div id="mfaSoftNagBanner" class="alert alert-warning py-2 px-3 mb-2 d-none" role="status">
-      تنبيه أمني: يلزم تفعيل المصادقة الثنائية لحسابك الأكاديمي.
-      حمّل تطبيق Authenticator ثم
-      <a href="/mfa/setup" class="alert-link ms-1">أكمل الإعداد من هنا</a>.
+      <div class="fw-semibold mb-1">تذكير أمني مهم — المصادقة الثنائية (2FA)</div>
+      <div class="small mb-1">
+        حماية حسابك الأكاديمي وبيانات الطلبة والجداول تبدأ بتفعيل التحقق بخطوتين.
+        لا يُحجب دخول الأساتذة حالياً، لكن يُوصى بشدة بالإعداد فوراً.
+      </div>
+      <div class="small mb-1">
+        1) ثبّت على الجوال
+        <span dir="ltr">Google Authenticator</span>
+        أو
+        <span dir="ltr">Microsoft Authenticator</span>
+        من متجر التطبيقات.
+        2) افتح صفحة الإعداد وامسح رمز QR ثم أدخل الرمز المكوّن من 6 أرقام.
+      </div>
+      <a href="/mfa/setup" class="alert-link fw-semibold">بدء الإعداد الآن ← /mfa/setup</a>
     </div>
     <div id="scheduleChangeBanner" class="alert alert-warning py-2 px-3 mb-2 d-none rounded-10">
       <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
         <div>
           <strong>تنبيه</strong>: تم تعديل الجدول الدراسي بعد اعتماده.
-          <span class="small text-muted">تاريخ آخر تعديل: <span id="scheduleUpdatedAt">—</span></span>
+          <span class="small so-banner-meta">تاريخ آخر تعديل: <span id="scheduleUpdatedAt">—</span></span>
         </div>
         <a href="/schedule_form" class="btn btn-sm btn-outline-dark">عرض الجدول</a>
       </div>
@@ -205,6 +216,12 @@
             <span class="nav-label-full">لوحة القيادة</span><span class="nav-label-short">لوحة القيادة</span>
           </a>
         </li>
+        <li class="nav-item {% if nss or nis or not nstaff %}d-none{% endif %}" id="navAnalyticsWrap" data-nav-tier="primary">
+          <a class="nav-link" id="navAnalytics" href="/analytics" title="لوحة التحكم التحليلية">
+            <i class="fa-solid fa-chart-pie ms-1"></i>
+            <span class="nav-label-full">التحليلات</span><span class="nav-label-short">التحليلات</span>
+          </a>
+        </li>
         <li class="nav-item {% if not nis %}d-none{% endif %}" id="navMyCoursesWrap">
           <a class="nav-link" id="navMyCourses" href="/my_courses">
             <i class="fa-solid fa-chalkboard-user ms-1"></i> مقرراتي
@@ -239,6 +256,11 @@
         <li class="nav-item d-none" id="navSupPerformanceWrap">
           <a class="nav-link" id="navSupPerformance" href="/performance_report" title="تقرير الأداء">
             <i class="fa-solid fa-user-graduate ms-1"></i> تقرير الأداء
+          </a>
+        </li>
+        <li class="nav-item d-none" id="navSupAddDropFormsWrap">
+          <a class="nav-link" id="navSupAddDropForms" href="/add_drop_forms_page" title="نماذج الإسقاط والإضافة لطلبتك">
+            <i class="fa-solid fa-right-left ms-1"></i> نماذج إضافة/إسقاط
           </a>
         </li>
         <li class="nav-item d-none" id="navSupSummaryPdfWrap">
@@ -392,6 +414,7 @@
             <li><a class="dropdown-item" id="navRegistrations" href="/registrations_form">التسجيلات الفعلية</a></li>
             <li><a class="dropdown-item" id="navEnrollmentPlans" href="/enrollment_plans">الإشراف وتسجيل المقررات</a></li>
             <li><a class="dropdown-item" id="navRegistrationRequests" href="/registration_requests_page">طلبات الإضافة والإسقاط</a></li>
+            <li><a class="dropdown-item" id="navAddDropForms" href="/add_drop_forms_page">نماذج الإسقاط والإضافة</a></li>
             <li><a class="dropdown-item d-none" id="navStudentAccountRequests" href="/student_account/approvals">طلبات إنشاء حساب طالب</a></li>
             <li><a class="dropdown-item" id="navTermOpsAffairs" href="/term_ops">تشغيل الفصل</a></li>
             <li><a class="dropdown-item" id="navAttendance" href="/attendance_export">الحضور والغياب</a></li>
@@ -432,8 +455,6 @@
             <li><a class="dropdown-item" id="navPrereqRegistrationReport" href="/registration_review_report_page">مراجعة التسجيل (أسبقية ووحدات)</a></li>
             <li><a class="dropdown-item" id="navGradeCourseAudit" href="/grade_course_mapping_audit_page">تدقيق ترميز المقررات</a></li>
             <li><a class="dropdown-item d-none" id="navCourseRegistrationReport" href="/course_registration_report_page">أعداد التسجيل الفعلي بالمقررات</a></li>
-            <li><hr class="dropdown-divider" id="navDeptReportsAnalyticsDivider"></li>
-            <li><a class="dropdown-item" id="navAnalytics" href="/analytics">التحليلات الأكاديمية</a></li>
           </ul>
         </li>
 
@@ -577,4 +598,4 @@
 
 <script nonce="{{ csp_nonce }}" src="/static/vendor/bootstrap/bootstrap.bundle.min.js"></script>
 <script nonce="{{ csp_nonce }}" src="/static/js/nav-shell.js?v=20261201csp"></script>
-<script nonce="{{ csp_nonce }}" src="/static/js/nav-auth.js?v=20261201csp"></script>
+<script nonce="{{ csp_nonce }}" src="/static/js/nav-auth.js?v=20261207adddrop"></script>

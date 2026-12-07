@@ -90,8 +90,10 @@
     }
     .exam-schedule-card .timetable .exam-manage-slot-btn { margin-top: 6px; }
     .exam-schedule-card .timetable .exam-date-cell-inner { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .exam-stat-card .card-body { padding: .65rem .5rem; }
+    .exam-toolbar-actions { gap: .4rem; }
     @media print {
-      .controls-no-print, .no-print, nav, .page-subtitle { display: none !important; }
+      .controls-no-print, .no-print, nav, .page-subtitle, .exam-stats-bar, .page-header .dropdown { display: none !important; }
       body { background: #fff !important; }
       .container-main { width: 100%; max-width: none; padding: 0; }
       .card { border: 1px solid #ccc; box-shadow: none; }
@@ -101,11 +103,60 @@
 </head>
 <body>
   {% include "base_nav.html" %}
-  <main class="container-main container-1600">
-    <div class="page-header">
+  <main class="container-main container-1600 theme-formal">
+    <div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2">
       <div>
         <h1 class="page-title">{% if _exam_entry == 'final' %}الامتحانات النهائية{% else %}الامتحانات الجزئية{% endif %}</h1>
-        <p class="page-subtitle" id="examPageSubtitle">جدول <strong>تاريخ + مقرر / أستاذ / قاعة</strong> تحت توقيت موحّد، مع أعمدة متوازية اختيارية لتقليل التدس. التعارضات تُحسب حياً من التسجيلات.</p>
+        <p class="page-subtitle mb-0" id="examPageSubtitle">جدول تاريخ + مقرر / أستاذ / قاعة بتوقيت موحّد. التعارضات تُحسب حيّاً من التسجيلات. الطباعة بأنماط مثل الجدول الدراسي.</p>
+      </div>
+      <div class="d-flex flex-wrap gap-2 exam-toolbar-actions no-print">
+        <div class="dropdown">
+          <button class="btn btn-outline-dark btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">أنماط الطباعة</button>
+          <ul class="dropdown-menu dropdown-menu-start">
+            <li><h6 class="dropdown-header">معاينة وطباعة PDF</h6></li>
+            <li><a class="dropdown-item exam-print-style" href="#" data-style="onepage">صفحة واحدة ★ (موصى به)</a></li>
+            <li><a class="dropdown-item exam-print-style" href="#" data-style="official">رسمي (شبكة)</a></li>
+            <li><a class="dropdown-item exam-print-style" href="#" data-style="list">قائمة زمنية</a></li>
+          </ul>
+        </div>
+        <a class="btn btn-outline-secondary btn-sm" id="btnSwitchExamType" href="{% if _exam_entry == 'final' %}/exams/midterms{% else %}/exams/finals{% endif %}">
+          {% if _exam_entry == 'final' %}الانتقال للجزئية{% else %}الانتقال للنهائية{% endif %}
+        </a>
+      </div>
+    </div>
+
+    <div class="row g-2 mb-3 exam-stats-bar d-none" id="examStatsBar">
+      <div class="col-6 col-md-3">
+        <div class="card exam-stat-card text-center border-primary h-100">
+          <div class="card-body">
+            <div class="fs-5 fw-bold text-primary" id="statExamCount">0</div>
+            <div class="small text-muted">امتحانات في الفترة</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="card exam-stat-card text-center border-danger h-100">
+          <div class="card-body">
+            <div class="fs-5 fw-bold text-danger" id="statConflictCount">0</div>
+            <div class="small text-muted">تعارضات مسجّلة</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="card exam-stat-card text-center border-info h-100">
+          <div class="card-body">
+            <div class="fs-5 fw-bold text-info" id="statDayCount">0</div>
+            <div class="small text-muted">أيام بها امتحانات</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="card exam-stat-card text-center border-secondary h-100">
+          <div class="card-body">
+            <div class="fs-6 fw-semibold text-secondary" id="statExamPeriod">—</div>
+            <div class="small text-muted">الفترة المعروضة</div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -149,7 +200,14 @@
           <button type="button" class="btn btn-outline-secondary" id="btnSaveDates">حفظ التواريخ</button>
           <button type="button" class="btn btn-outline-info no-print" id="btnToggleExamSlotManage" title="إظهار أو إخفاء أزرار «إدارة المقرر» في خلايا الجدول">إظهار أزرار إدارة المقررات</button>
           <button type="button" class="btn btn-primary" id="btnLoad" title="إظهار أو إخفاء الجدول بصيغة الجدول الدراسي">إخفاء الجدول</button>
-          <button type="button" class="btn btn-outline-dark" id="btnPrint" title="معاينة طباعة رسمية (صفحة واحدة أو عدة صفحات)">طباعة</button>
+          <div class="dropdown">
+            <button class="btn btn-outline-dark dropdown-toggle" type="button" id="btnPrint" data-bs-toggle="dropdown" aria-expanded="false" title="معاينة طباعة بأنماط متعددة">طباعة</button>
+            <ul class="dropdown-menu">
+              <li><a class="dropdown-item exam-print-style" href="#" data-style="onepage">صفحة واحدة ★</a></li>
+              <li><a class="dropdown-item exam-print-style" href="#" data-style="official">رسمي (شبكة)</a></li>
+              <li><a class="dropdown-item exam-print-style" href="#" data-style="list">قائمة زمنية</a></li>
+            </ul>
+          </div>
           <a class="btn btn-outline-success" id="btnExcel" target="_blank">Excel</a>
           <a class="btn btn-outline-danger" id="btnPdf" target="_blank">PDF</a>
         </div>
@@ -414,10 +472,19 @@ function renderExamRegistrationInsights(cov){
 function esc(s){ return String(s||'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'); }
 function norm(s){ return String(s||'').trim().toLowerCase(); }
 function datesBetween(start, end){
-  const out=[]; const s=new Date(start); const e=new Date(end);
+  const out=[];
+  const s=new Date(String(start)+'T12:00:00');
+  const e=new Date(String(end)+'T12:00:00');
   if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime()) || s > e) return out;
-  const c=new Date(s); let guard=0; const MAX_DAYS=120;
-  while(c<=e && guard<MAX_DAYS){ out.push(c.toISOString().split('T')[0]); c.setDate(c.getDate()+1); guard+=1; }
+  const c=new Date(s); let guard=0; const MAX_DAYS=400;
+  while(c<=e && guard<MAX_DAYS){
+    const y=c.getFullYear();
+    const m=String(c.getMonth()+1).padStart(2,'0');
+    const d=String(c.getDate()).padStart(2,'0');
+    out.push(`${y}-${m}-${d}`);
+    c.setDate(c.getDate()+1);
+    guard+=1;
+  }
   return out;
 }
 function fmtDate(d){
@@ -928,6 +995,7 @@ async function loadExamSchedule(){
 
   const allDates = datesBetween(start,end);
   const inRangeRows = currentExamData.filter(e => (e.exam_date||'')>=start && (e.exam_date||'')<=end);
+  updateExamStatsBar(inRangeRows, currentConflicts);
   const unifiedTime = getUnifiedExamTime();
   let dates = allDates;
   const hideEmptyEl = document.getElementById('hideEmptyDays');
@@ -1110,6 +1178,13 @@ if (addCourseFormEl) {
 const examTypeEl = document.getElementById('examType');
 if (examTypeEl) {
   examTypeEl.addEventListener('change', async ()=>{
+    const next = examTypeEl.value === 'final' ? 'final' : 'midterm';
+    // الحفاظ على مسارات الصفحات المخصّصة في الشريط الجانبي
+    if (location.pathname.indexOf('/exams/midterms') === 0 || location.pathname.indexOf('/exams/finals') === 0) {
+      persistExamPeriodLocal();
+      location.href = next === 'final' ? '/exams/finals' : '/exams/midterms';
+      return;
+    }
     updateExportLinks();
     if(!loadSavedDates()){
       const today=new Date(); const s=new Date(today); s.setDate(today.getDate()-today.getDay()+6); const e=new Date(s); e.setDate(s.getDate()+6);
@@ -1138,22 +1213,40 @@ if (btnToggleExamSlotManageEl) {
 }
 const btnLoadEl = document.getElementById('btnLoad');
 if (btnLoadEl) btnLoadEl.addEventListener('click', toggleExamScheduleVisibility);
-function openExamPrintPreview(){
+function openExamPrintPreview(style){
   const t = document.getElementById('examType')?.value || 'midterm';
   const start = document.getElementById('startDate')?.value || '';
   const end = document.getElementById('endDate')?.value || '';
   const parallel = getParallelExamColumns();
+  const st = (style === 'onepage' || style === 'list' || style === 'official') ? style : 'onepage';
   const qs = new URLSearchParams();
   if (start) qs.set('start', start);
   if (end) qs.set('end', end);
   qs.set('time', getUnifiedExamTime());
   qs.set('parallel', String(parallel));
-  qs.set('mode', 'multi');
+  qs.set('style', st);
+  qs.set('mode', st === 'onepage' ? 'single' : 'multi');
   const url = `/exams/${encodeURIComponent(t)}/print_preview?${qs.toString()}`;
   window.open(url, '_blank');
 }
-const btnPrintEl = document.getElementById('btnPrint');
-if (btnPrintEl) btnPrintEl.addEventListener('click', openExamPrintPreview);
+document.querySelectorAll('.exam-print-style').forEach((el) => {
+  el.addEventListener('click', (ev) => {
+    ev.preventDefault();
+    openExamPrintPreview(el.getAttribute('data-style') || 'onepage');
+  });
+});
+function updateExamStatsBar(inRangeRows, conflicts){
+  const bar = document.getElementById('examStatsBar');
+  if (!bar) return;
+  const days = new Set((inRangeRows || []).map(e => e.exam_date).filter(Boolean));
+  const start = document.getElementById('startDate')?.value || '';
+  const end = document.getElementById('endDate')?.value || '';
+  document.getElementById('statExamCount').textContent = String((inRangeRows || []).length);
+  document.getElementById('statConflictCount').textContent = String((conflicts || []).length);
+  document.getElementById('statDayCount').textContent = String(days.size);
+  document.getElementById('statExamPeriod').textContent = (start && end) ? (start + ' → ' + end) : '—';
+  bar.classList.remove('d-none');
+}
 const hideEmptyDaysEl = document.getElementById('hideEmptyDays');
 if (hideEmptyDaysEl) hideEmptyDaysEl.addEventListener('change', loadExamSchedule);
 

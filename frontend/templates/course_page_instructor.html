@@ -168,8 +168,10 @@
               </select>
             </div>
             <div class="col-md-3">
-              <label class="form-label small">من مكتبي (معرّف)</label>
-              <input id="matLibId" class="form-control form-control-sm" type="number" placeholder="id من مكتبي">
+              <label class="form-label small" for="matLibId">من مكتبي</label>
+              <select id="matLibId" class="form-select form-select-sm">
+                <option value="">— اختر ملفاً —</option>
+              </select>
             </div>
             <div class="col-md-3">
               <label class="form-label small">أو رابط خارجي</label>
@@ -218,7 +220,7 @@
               <button type="button" class="btn btn-sm btn-primary w-100" id="btnPublish">نشر</button>
             </div>
           </div>
-          <p class="small text-muted mt-2 mb-0">افتح <a href="/instructor_library" target="_blank">مكتبي</a> لرفع الملفات ثم انسخ معرّف الملف هنا.</p>
+          <p class="small text-muted mt-2 mb-0">ارفع الملفات من <a href="/instructor_library" target="_blank">مكتبي</a> ثم اخترها من القائمة أعلاه — أو الصق رابطاً خارجياً.</p>
         </div>
       </div>
       <div id="matList" class="list-group"></div>
@@ -592,6 +594,7 @@
     document.getElementById('referencesText').value = state.section.references_text || '';
     renderAssessmentPicker();
     await loadMaterials();
+    await loadLibraryPicker();
   }
 
   function emptyPlan() {
@@ -741,6 +744,31 @@
     toast(j.message || (r.ok ? 'تم الحفظ' : 'فشل'), r.ok);
   }
 
+  async function loadLibraryPicker(){
+    const sel = document.getElementById('matLibId');
+    if (!sel) return;
+    const cur = sel.value;
+    try {
+      const r = await fetch('/course_pages/library', {credentials:'include'});
+      const j = await r.json();
+      const items = (j.items || []);
+      const typeLabel = {
+        lecture_recorded:'محاضرة', notes:'ملاحظة', past_exam:'امتحان',
+        reference:'مرجع', other:'أخرى'
+      };
+      sel.innerHTML = '<option value="">— اختر ملفاً —</option>' + items.map(it => {
+        const kind = it.download_url ? 'ملف' : (it.external_url ? 'رابط' : '');
+        const label = '#' + it.id + ' — ' + (it.title || 'بدون عنوان') +
+          (kind ? ' (' + kind + ')' : '') +
+          (typeLabel[it.file_type] ? ' · ' + typeLabel[it.file_type] : '');
+        return '<option value="'+it.id+'">'+esc(label)+'</option>';
+      }).join('');
+      if (cur) sel.value = cur;
+    } catch (_) {
+      /* القائمة اختيارية — يبقى حقل فارغ */
+    }
+  }
+
   async function loadMaterials(){
     const q = new URLSearchParams({course_name: courseName});
     if (tgid) q.set('teaching_group_id', tgid);
@@ -839,8 +867,20 @@
       });
       if (btn.getAttribute('data-tab') === 'links') renderOutcomeLinks();
       if (btn.getAttribute('data-tab') === 'weekly') renderWeeklyUI();
+      if (btn.getAttribute('data-tab') === 'materials') loadLibraryPicker();
       if (btn.getAttribute('data-tab') === 'contact') loadContactTab();
     });
+  });
+
+  document.getElementById('matLibId')?.addEventListener('change', () => {
+    const sel = document.getElementById('matLibId');
+    const titleEl = document.getElementById('matTitle');
+    if (!sel || !titleEl || !sel.value || titleEl.value.trim()) return;
+    const opt = sel.options[sel.selectedIndex];
+    if (!opt) return;
+    const raw = opt.textContent || '';
+    const m = raw.match(/^#\d+\s*—\s*(.+?)(?:\s*\(|$)/);
+    if (m) titleEl.value = m[1].trim();
   });
 
   function renderGroupLinksList() {

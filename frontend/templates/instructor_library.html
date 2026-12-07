@@ -6,6 +6,26 @@
   <title>مكتبي</title>
   <link href="/static/vendor/bootstrap/bootstrap.rtl.min.css" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
+  <style>
+    .ilib-drop {
+      border: 1.5px dashed var(--bs-border-color);
+      border-radius: .5rem;
+      padding: .85rem 1rem;
+      background: var(--bs-tertiary-bg, #f8f9fa);
+      transition: border-color .15s, background .15s;
+      cursor: pointer;
+    }
+    .ilib-drop.is-dragover {
+      border-color: var(--bs-primary);
+      background: rgba(13, 110, 253, .06);
+    }
+    .ilib-drop .ilib-drop-name { font-size: .85rem; word-break: break-all; }
+    .ilib-row-meta { font-size: .78rem; color: var(--bs-secondary-color); }
+    .ilib-actions .btn { white-space: nowrap; }
+    #libList .list-group-item { padding: .65rem .85rem; }
+    .ilib-toolbar .form-control,
+    .ilib-toolbar .form-select { min-width: 0; }
+  </style>
 </head>
 <body>
 {% include "base_nav.html" %}
@@ -13,21 +33,126 @@
   <div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2">
     <div>
       <h1 class="page-title">مكتبي</h1>
-      <p class="page-subtitle">ملفاتك الشخصية — انشر منها لمقرراتك المكلّف بها</p>
+      <p class="page-subtitle mb-0">مكتبة ملفاتك — ارفع مرة وانشر لأي مقرر من صفحة المقرر</p>
     </div>
-    <a class="btn btn-outline-secondary btn-sm" href="/my_courses">← مقرراتي</a>
+    <div class="d-flex gap-2 flex-wrap">
+      <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="collapse" data-bs-target="#panelUpload" aria-expanded="false" aria-controls="panelUpload">رفع ملف</button>
+      <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="collapse" data-bs-target="#panelLink" aria-expanded="false" aria-controls="panelLink">إضافة رابط</button>
+      <a class="btn btn-outline-secondary btn-sm" href="/my_courses">← مقرراتي</a>
+    </div>
   </div>
 
-  <div class="row g-3 mb-3">
-    <div class="col-md-6">
-      <div class="card">
-        <div class="card-header fw-semibold">رفع ملف</div>
-        <div class="card-body">
-          <input type="file" id="fileInput" class="form-control form-control-sm mb-2">
-          <input id="upTitle" class="form-control form-control-sm mb-2" placeholder="العنوان">
-          <div class="row g-2">
+  <div class="collapse mb-3" id="panelUpload">
+    <div class="card shadow-sm">
+      <div class="card-header fw-semibold d-flex justify-content-between align-items-center">
+        <span>رفع ملف</span>
+        <span class="small text-muted fw-normal">الحد 100MB — PDF / Office / صور / MP4</span>
+      </div>
+      <div class="card-body">
+        <div id="dropZone" class="ilib-drop mb-2" tabindex="0" role="button" aria-label="اختر ملفاً أو اسحبه هنا">
+          <div class="fw-semibold small">اسحب الملف هنا أو انقر للاختيار</div>
+          <div id="dropName" class="ilib-drop-name text-muted mt-1">لم يُختر ملف بعد</div>
+          <input type="file" id="fileInput" class="d-none">
+        </div>
+        <div class="row g-2">
+          <div class="col-md-5">
+            <label class="form-label small mb-1" for="upTitle">العنوان</label>
+            <input id="upTitle" class="form-control form-control-sm" placeholder="يُملأ تلقائياً من اسم الملف">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small mb-1" for="upType">النوع</label>
+            <select id="upType" class="form-select form-select-sm">
+              <option value="lecture_recorded">محاضرة</option>
+              <option value="notes">ملاحظة</option>
+              <option value="past_exam">امتحان سابق</option>
+              <option value="reference">مرجع</option>
+              <option value="other">أخرى</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small mb-1" for="upFolder">مجلد</label>
+            <input id="upFolder" class="form-control form-control-sm" list="folderSuggestions" placeholder="اختياري — مثال: اقتصاد هندسي">
+          </div>
+          <div class="col-md-9">
+            <label class="form-label small mb-1" for="upTags">وسوم</label>
+            <input id="upTags" class="form-control form-control-sm" placeholder="مفصولة بفاصلة — مثال: كتاب, فصل2">
+          </div>
+          <div class="col-md-3 d-flex align-items-end">
+            <button type="button" class="btn btn-sm btn-primary w-100" id="btnUpload">رفع</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="collapse mb-3" id="panelLink">
+    <div class="card shadow-sm">
+      <div class="card-header fw-semibold">إضافة رابط</div>
+      <div class="card-body">
+        <div class="row g-2">
+          <div class="col-md-5">
+            <label class="form-label small mb-1" for="linkUrl">الرابط</label>
+            <input id="linkUrl" class="form-control form-control-sm" dir="ltr" placeholder="https://…">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small mb-1" for="linkTitle">العنوان</label>
+            <input id="linkTitle" class="form-control form-control-sm" placeholder="عنوان العرض">
+          </div>
+          <div class="col-md-2">
+            <label class="form-label small mb-1" for="linkType">النوع</label>
+            <select id="linkType" class="form-select form-select-sm">
+              <option value="lecture_recorded">محاضرة مسجّلة</option>
+              <option value="reference">مرجع</option>
+              <option value="other">أخرى</option>
+            </select>
+          </div>
+          <div class="col-md-2 d-flex align-items-end">
+            <button type="button" class="btn btn-sm btn-primary w-100" id="btnLink">حفظ</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <datalist id="folderSuggestions"></datalist>
+
+  <div class="card shadow-sm mb-3">
+    <div class="card-header py-2">
+      <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between ilib-toolbar">
+        <div class="d-flex flex-wrap gap-2 align-items-center flex-grow-1">
+          <input id="searchQ" class="form-control form-control-sm so-max-220" placeholder="بحث في العنوان أو الوسوم…">
+          <select id="folderFilter" class="form-select form-select-sm so-max-180"><option value="">كل المجلدات</option></select>
+          <select id="typeFilter" class="form-select form-select-sm so-max-180">
+            <option value="">كل الأنواع</option>
+            <option value="lecture_recorded">محاضرة</option>
+            <option value="notes">ملاحظة</option>
+            <option value="past_exam">امتحان سابق</option>
+            <option value="reference">مرجع</option>
+            <option value="other">أخرى</option>
+          </select>
+          <span id="libCount" class="small text-muted"></span>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="btnReload">تحديث</button>
+      </div>
+    </div>
+    <div id="libList" class="list-group list-group-flush"></div>
+  </div>
+
+  <div class="modal fade" id="editModal" tabindex="-1" aria-labelledby="editModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header py-2">
+          <h6 class="modal-title" id="editModalTitle">تعديل الملف</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="إغلاق"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="editId">
+          <label class="form-label small" for="editTitle">العنوان</label>
+          <input id="editTitle" class="form-control form-control-sm mb-2">
+          <div class="row g-2 mb-2">
             <div class="col-6">
-              <select id="upType" class="form-select form-select-sm">
+              <label class="form-label small" for="editType">النوع</label>
+              <select id="editType" class="form-select form-select-sm">
                 <option value="lecture_recorded">محاضرة</option>
                 <option value="notes">ملاحظة</option>
                 <option value="past_exam">امتحان سابق</option>
@@ -35,41 +160,37 @@
                 <option value="other">أخرى</option>
               </select>
             </div>
-            <div class="col-6"><input id="upFolder" class="form-control form-control-sm" placeholder="مجلد (اختياري)"></div>
+            <div class="col-6">
+              <label class="form-label small" for="editFolder">مجلد</label>
+              <input id="editFolder" class="form-control form-control-sm" list="folderSuggestions">
+            </div>
           </div>
-          <input id="upTags" class="form-control form-control-sm mt-2" placeholder="وسوم مفصولة بفاصلة">
-          <button type="button" class="btn btn-sm btn-primary mt-2" id="btnUpload">رفع</button>
-          <p class="small text-muted mb-0 mt-1">الحد الأقصى 100MB — PDF/Office/صور/MP4</p>
+          <label class="form-label small" for="editTags">وسوم</label>
+          <input id="editTags" class="form-control form-control-sm" placeholder="مفصولة بفاصلة">
         </div>
-      </div>
-    </div>
-    <div class="col-md-6">
-      <div class="card">
-        <div class="card-header fw-semibold">إضافة رابط</div>
-        <div class="card-body">
-          <input id="linkUrl" class="form-control form-control-sm mb-2" placeholder="https://…">
-          <input id="linkTitle" class="form-control form-control-sm mb-2" placeholder="العنوان">
-          <select id="linkType" class="form-select form-select-sm mb-2">
-            <option value="lecture_recorded">محاضرة مسجّلة</option>
-            <option value="reference">مرجع</option>
-            <option value="other">أخرى</option>
-          </select>
-          <button type="button" class="btn btn-sm btn-outline-primary" id="btnLink">حفظ الرابط</button>
+        <div class="modal-footer py-2">
+          <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">إلغاء</button>
+          <button type="button" class="btn btn-sm btn-primary" id="btnEditSave">حفظ</button>
         </div>
       </div>
     </div>
   </div>
 
-  <div class="d-flex gap-2 mb-2 flex-wrap">
-    <input id="searchQ" class="form-control form-control-sm so-max-220" placeholder="بحث…">
-    <select id="folderFilter" class="form-select form-select-sm so-max-180"><option value="">كل المجلدات</option></select>
-    <button type="button" class="btn btn-sm btn-outline-secondary" id="btnReload">تحديث</button>
-  </div>
-  <div id="libList" class="list-group"></div>
   <div id="toast" class="alert d-none mt-3"></div>
 </main>
 <script>
 (function(){
+  const TYPE_LABEL = {
+    lecture_recorded: 'محاضرة',
+    notes: 'ملاحظة',
+    past_exam: 'امتحان سابق',
+    reference: 'مرجع',
+    other: 'أخرى'
+  };
+  let itemsCache = [];
+  let searchTimer = null;
+  let editModal = null;
+
   function toast(msg, ok){
     const el = document.getElementById('toast');
     el.className = 'alert mt-3 alert-' + (ok ? 'success' : 'danger');
@@ -81,7 +202,137 @@
     const m = document.querySelector('meta[name="csrf-token"]');
     return m ? m.getAttribute('content') : '';
   }
-  function esc(s){ return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  function esc(s){
+    return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  function fmtSize(n){
+    const x = Number(n) || 0;
+    if (x <= 0) return '';
+    if (x < 1024) return x + ' B';
+    if (x < 1024 * 1024) return (x / 1024).toFixed(1) + ' KB';
+    return (x / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+  function fmtDate(iso){
+    if (!iso) return '';
+    const d = String(iso).slice(0, 10);
+    return d;
+  }
+  function closeOtherPanel(keepId){
+    ['panelUpload', 'panelLink'].forEach(id => {
+      if (id === keepId) return;
+      const el = document.getElementById(id);
+      if (el && el.classList.contains('show')) {
+        bootstrap.Collapse.getOrCreateInstance(el).hide();
+      }
+    });
+  }
+
+  function setSelectedFile(file){
+    const input = document.getElementById('fileInput');
+    const nameEl = document.getElementById('dropName');
+    if (!file) {
+      input.value = '';
+      nameEl.textContent = 'لم يُختر ملف بعد';
+      nameEl.classList.add('text-muted');
+      return;
+    }
+    try {
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      input.files = dt.files;
+    } catch (_) {
+      /* بعض المتصفحات ترفض تعيين files برمجياً عند السحب — نترك input كما هو */
+    }
+    nameEl.textContent = file.name + (file.size ? ' — ' + fmtSize(file.size) : '');
+    nameEl.classList.remove('text-muted');
+    const title = document.getElementById('upTitle');
+    if (!title.value.trim()) title.value = file.name.replace(/\.[^.]+$/, '') || file.name;
+  }
+
+  function syncFolderSuggestions(folders){
+    const dl = document.getElementById('folderSuggestions');
+    dl.innerHTML = (folders || []).map(f => '<option value="'+esc(f)+'">').join('');
+  }
+
+  function render(items){
+    const box = document.getElementById('libList');
+    const typeF = document.getElementById('typeFilter').value;
+    const filtered = typeF ? items.filter(it => it.file_type === typeF) : items;
+    document.getElementById('libCount').textContent = filtered.length
+      ? (filtered.length + ' عنصر')
+      : '';
+    if (!filtered.length) {
+      box.innerHTML = '<div class="text-muted small p-3">لا ملفات مطابقة. ابدأ برفع ملف أو إضافة رابط من الأزرار أعلاه.</div>';
+      return;
+    }
+    box.innerHTML = filtered.map(it => {
+      const kind = it.download_url ? 'ملف' : (it.external_url ? 'رابط' : 'عنصر');
+      const meta = [
+        kind,
+        TYPE_LABEL[it.file_type] || it.file_type,
+        it.folder || '',
+        fmtSize(it.file_size),
+        fmtDate(it.updated_at || it.created_at)
+      ].filter(Boolean).join(' · ');
+      const tags = (it.tags || []).length
+        ? '<div class="ilib-row-meta mt-1">'+esc((it.tags || []).join('، '))+'</div>'
+        : '';
+      let actions = '';
+      actions += '<button type="button" class="btn btn-sm btn-outline-secondary lib-copy" data-id="'+it.id+'" title="نسخ المعرّف">نسخ #'+it.id+'</button>';
+      if (it.download_url) actions += '<a class="btn btn-sm btn-outline-secondary" href="'+it.download_url+'">تحميل</a>';
+      if (it.external_url) actions += '<a class="btn btn-sm btn-outline-primary" href="'+esc(it.external_url)+'" target="_blank" rel="noopener">فتح</a>';
+      actions += '<button type="button" class="btn btn-sm btn-outline-secondary lib-edit" data-id="'+it.id+'">تعديل</button>';
+      actions += '<button type="button" class="btn btn-sm btn-outline-danger lib-arch" data-id="'+it.id+'">أرشفة</button>';
+      return '<div class="list-group-item">' +
+        '<div class="d-flex justify-content-between align-items-start flex-wrap gap-2">' +
+          '<div class="min-w-0 flex-grow-1">' +
+            '<div><strong>'+esc(it.title)+'</strong></div>' +
+            '<div class="ilib-row-meta" dir="ltr">'+esc(meta)+'</div>' +
+            tags +
+          '</div>' +
+          '<div class="d-flex gap-1 flex-wrap ilib-actions">'+actions+'</div>' +
+        '</div></div>';
+    }).join('');
+
+    box.querySelectorAll('.lib-copy').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-id');
+        try {
+          await navigator.clipboard.writeText(String(id));
+          toast('تم نسخ المعرّف #' + id, true);
+        } catch (_) {
+          toast('المعرّف: ' + id, true);
+        }
+      });
+    });
+    box.querySelectorAll('.lib-arch').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        if (!confirm('أرشفة هذا العنصر؟')) return;
+        const r2 = await fetch('/course_pages/library/' + btn.getAttribute('data-id'), {
+          method: 'DELETE', credentials: 'include',
+          headers: {'X-CSRFToken': csrfToken()}
+        });
+        const j2 = await r2.json().catch(() => ({}));
+        toast(j2.message || (r2.ok ? 'تمت الأرشفة' : 'فشل'), r2.ok);
+        load();
+      });
+    });
+    box.querySelectorAll('.lib-edit').forEach(btn => {
+      btn.addEventListener('click', () => openEdit(Number(btn.getAttribute('data-id'))));
+    });
+  }
+
+  function openEdit(id){
+    const it = itemsCache.find(x => Number(x.id) === id);
+    if (!it) return;
+    document.getElementById('editId').value = String(it.id);
+    document.getElementById('editTitle').value = it.title || '';
+    document.getElementById('editType').value = it.file_type || 'other';
+    document.getElementById('editFolder').value = it.folder || '';
+    document.getElementById('editTags').value = (it.tags || []).join(', ');
+    if (!editModal) editModal = new bootstrap.Modal(document.getElementById('editModal'));
+    editModal.show();
+  }
 
   async function load(){
     const q = new URLSearchParams();
@@ -89,46 +340,77 @@
     const f = document.getElementById('folderFilter').value;
     if (s) q.set('q', s);
     if (f) q.set('folder', f);
-    const r = await fetch('/course_pages/library?' + q.toString(), {credentials:'include'});
+    const r = await fetch('/course_pages/library?' + q.toString(), {credentials: 'include'});
     const j = await r.json();
-    const box = document.getElementById('libList');
-    const sel = document.getElementById('folderFilter');
-    const cur = sel.value;
-    sel.innerHTML = '<option value="">كل المجلدات</option>' + (j.folders||[]).map(x => '<option value="'+esc(x)+'">'+esc(x)+'</option>').join('');
-    sel.value = cur;
-    if (!j.items || !j.items.length) {
-      box.innerHTML = '<div class="text-muted small p-2">لا ملفات بعد.</div>';
+    if (!r.ok) {
+      toast(j.message || 'تعذّر التحميل', false);
       return;
     }
-    box.innerHTML = j.items.map(it => {
-      let links = '';
-      if (it.download_url) links += '<a class="btn btn-sm btn-outline-secondary" href="'+it.download_url+'">تحميل</a> ';
-      if (it.external_url) links += '<a class="btn btn-sm btn-outline-primary" href="'+esc(it.external_url)+'" target="_blank" rel="noopener">رابط</a> ';
-      links += '<button type="button" class="btn btn-sm btn-outline-danger lib-arch" data-id="'+it.id+'">أرشفة</button>';
-      return '<div class="list-group-item d-flex justify-content-between align-items-start flex-wrap gap-2">' +
-        '<div><span class="badge bg-dark me-1">#'+it.id+'</span><strong>'+esc(it.title)+'</strong> '+
-        '<span class="badge bg-light text-dark">'+esc(it.file_type)+'</span> '+
-        (it.folder ? '<span class="badge bg-info text-dark">'+esc(it.folder)+'</span> ' : '') +
-        ((it.tags||[]).length ? '<div class="small text-muted">'+esc((it.tags||[]).join(', '))+'</div>' : '') +
-        '<div class="small text-muted">انسخ المعرّف <code>'+it.id+'</code> عند النشر من صفحة المقرر</div></div>' +
-        '<div class="d-flex gap-1">'+links+'</div></div>';
-    }).join('');
-    box.querySelectorAll('.lib-arch').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        if (!confirm('أرشفة هذا الملف؟')) return;
-        const r2 = await fetch('/course_pages/library/' + btn.getAttribute('data-id'), {
-          method:'DELETE', credentials:'include',
-          headers: {'X-CSRFToken': csrfToken()}
-        });
-        const j2 = await r2.json();
-        toast(j2.message || (r2.ok ? 'تمت الأرشفة' : 'فشل'), r2.ok);
-        load();
-      });
-    });
+    itemsCache = j.items || [];
+    const sel = document.getElementById('folderFilter');
+    const cur = sel.value;
+    const folders = j.folders || [];
+    sel.innerHTML = '<option value="">كل المجلدات</option>' +
+      folders.map(x => '<option value="'+esc(x)+'">'+esc(x)+'</option>').join('');
+    sel.value = cur;
+    syncFolderSuggestions(folders);
+    render(itemsCache);
   }
 
+  document.getElementById('btnEditSave').addEventListener('click', async () => {
+    const id = document.getElementById('editId').value;
+    const tags = document.getElementById('editTags').value.split(',').map(s => s.trim()).filter(Boolean);
+    const r = await fetch('/course_pages/library/' + id, {
+      method: 'PUT', credentials: 'include',
+      headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken()},
+      body: JSON.stringify({
+        title: document.getElementById('editTitle').value.trim(),
+        file_type: document.getElementById('editType').value,
+        folder: document.getElementById('editFolder').value.trim(),
+        tags: tags
+      })
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) return toast(j.message || 'فشل الحفظ', false);
+    toast('تم الحفظ', true);
+    if (editModal) editModal.hide();
+    load();
+  });
+
+  const dropZone = document.getElementById('dropZone');
+  const fileInput = document.getElementById('fileInput');
+  dropZone.addEventListener('click', () => fileInput.click());
+  dropZone.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); }
+  });
+  fileInput.addEventListener('change', () => {
+    const f = fileInput.files && fileInput.files[0];
+    if (f) setSelectedFile(f);
+  });
+  ['dragenter', 'dragover'].forEach(ev => {
+    dropZone.addEventListener(ev, (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      dropZone.classList.add('is-dragover');
+    });
+  });
+  ['dragleave', 'drop'].forEach(ev => {
+    dropZone.addEventListener(ev, (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      dropZone.classList.remove('is-dragover');
+    });
+  });
+  dropZone.addEventListener('drop', (e) => {
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) setSelectedFile(f);
+  });
+
+  document.getElementById('panelUpload').addEventListener('show.bs.collapse', () => closeOtherPanel('panelUpload'));
+  document.getElementById('panelLink').addEventListener('show.bs.collapse', () => closeOtherPanel('panelLink'));
+
   document.getElementById('btnUpload').addEventListener('click', async () => {
-    const f = document.getElementById('fileInput').files[0];
+    const f = fileInput.files && fileInput.files[0];
     if (!f) return toast('اختر ملفاً', false);
     const fd = new FormData();
     fd.append('file', f);
@@ -138,36 +420,46 @@
     const tags = document.getElementById('upTags').value.split(',').map(s => s.trim()).filter(Boolean);
     fd.append('tags', JSON.stringify(tags));
     const r = await fetch('/course_pages/library/upload', {
-      method:'POST', credentials:'include',
+      method: 'POST', credentials: 'include',
       headers: {'X-CSRFToken': csrfToken()},
       body: fd
     });
-    const j = await r.json();
+    const j = await r.json().catch(() => ({}));
     if (!r.ok) return toast(j.message || 'فشل الرفع', false);
     toast('تم الرفع — المعرّف #' + j.id, true);
-    document.getElementById('fileInput').value = '';
+    setSelectedFile(null);
+    document.getElementById('upTitle').value = '';
+    document.getElementById('upTags').value = '';
+    bootstrap.Collapse.getOrCreateInstance(document.getElementById('panelUpload')).hide();
     load();
   });
 
   document.getElementById('btnLink').addEventListener('click', async () => {
     const r = await fetch('/course_pages/library/link', {
-      method:'POST', credentials:'include',
-      headers: {'Content-Type':'application/json', 'X-CSRFToken': csrfToken()},
+      method: 'POST', credentials: 'include',
+      headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken()},
       body: JSON.stringify({
         url: document.getElementById('linkUrl').value.trim(),
         title: document.getElementById('linkTitle').value.trim(),
         file_type: document.getElementById('linkType').value
       })
     });
-    const j = await r.json();
+    const j = await r.json().catch(() => ({}));
     if (!r.ok) return toast(j.message || 'فشل', false);
     toast('تم الحفظ — #' + j.id, true);
+    document.getElementById('linkUrl').value = '';
+    document.getElementById('linkTitle').value = '';
+    bootstrap.Collapse.getOrCreateInstance(document.getElementById('panelLink')).hide();
     load();
   });
 
   document.getElementById('btnReload').addEventListener('click', load);
-  document.getElementById('searchQ').addEventListener('change', load);
   document.getElementById('folderFilter').addEventListener('change', load);
+  document.getElementById('typeFilter').addEventListener('change', () => render(itemsCache));
+  document.getElementById('searchQ').addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(load, 280);
+  });
   load();
 })();
 </script>

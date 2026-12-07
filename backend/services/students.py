@@ -2219,17 +2219,176 @@ def registration_changes_report_hide():
     return jsonify({"status": "ok", "updated": int(n), "hidden": hidden}), 200
 
 
+def _index_form_courses(courses: list[dict]) -> list[dict]:
+    """ترقيم المقررات الفعلية فقط — بدون صفوف تسلسل فارغة."""
+    out = []
+    for row in courses or []:
+        name = str((row or {}).get("name") or "").strip()
+        if not name:
+            continue
+        item = dict(row)
+        item["name"] = name
+        out.append(item)
+    for i, row in enumerate(out, start=1):
+        row["index"] = i
+    return out
+
+
+def _enrich_course_code_units(conn, courses: list[dict]) -> list[dict]:
+    """إكمال الرمز/الوحدات من جدول courses عند نقصها في سجل الحركات."""
+    names = [
+        str(c.get("name") or "").strip()
+        for c in (courses or [])
+        if str(c.get("name") or "").strip()
+    ]
+    if not names:
+        return courses or []
+    cur = conn.cursor()
+    ph = ",".join("?" for _ in names)
+    rows = cur.execute(
+        f"""
+        SELECT course_name,
+               COALESCE(course_code, '') AS course_code,
+               COALESCE(units, 0) AS units
+        FROM courses
+        WHERE course_name IN ({ph})
+        """,
+        tuple(names),
+    ).fetchall()
+    by_name: dict[str, tuple[str, int]] = {}
+    for r in rows:
+        n = (r["course_name"] if hasattr(r, "keys") else r[0]) or ""
+        code = (r["course_code"] if hasattr(r, "keys") else r[1]) or ""
+        units = r["units"] if hasattr(r, "keys") else r[2]
+        try:
+            units_i = int(units or 0)
+        except (TypeError, ValueError):
+            units_i = 0
+        by_name[str(n).strip()] = (str(code).strip(), units_i)
+    out = []
+    for c in courses or []:
+        item = dict(c)
+        name = str(item.get("name") or "").strip()
+        meta = by_name.get(name)
+        code = str(item.get("code") or "").strip()
+        units = item.get("units")
+        # إن كان «الرمز» رقمًا فقط وهو نفس الوحدات → غالبًا بيانات خاطئة في السجل
+        if meta:
+            db_code, db_units = meta
+            if (not code) or (code.isdigit() and str(units) == code):
+                code = db_code or code
+            try:
+                units_empty = units in (None, "", 0, "0")
+            except Exception:
+                units_empty = True
+            if units_empty and db_units:
+                units = db_units
+        item["code"] = code
+        if units in (None, ""):
+            item["units"] = ""
+        else:
+            try:
+                item["units"] = int(units)
+            except (TypeError, ValueError):
+                item["units"] = units
+        out.append(item)
+    return out
+
+
+def _student_display_name(conn, student_id: str, fallback: str = "") -> str:
+    cur = conn.cursor()
+    row = cur.execute(
+        "SELECT COALESCE(student_name, '') FROM students WHERE student_id = ? LIMIT 1",
+        (student_id,),
+    ).fetchone()
+    name = (row[0] if row else "") or ""
+    return (name.strip() or (fallback or "").strip() or student_id)
+
+
+def _fetch_actual_registration_courses(conn, student_id: str, term_label: str = "") -> list[dict]:
+    """مقررات التسجيل الفعلي للطالب (مع رمز/وحدات من courses)."""
+    cur = conn.cursor()
+    term = " ".join((term_label or "").split()).strip()
+    has_sem = False
+    try:
+        from backend.services.term_basket import registrations_has_semester
+
+        has_sem = bool(registrations_has_semester(conn))
+    except Exception:
+        has_sem = False
+
+    if has_sem and term:
+        rows = cur.execute(
+            """
+            SELECT r.course_name,
+                   COALESCE(c.course_code, '') AS course_code,
+                   COALESCE(c.units, 0) AS units
+            FROM registrations r
+            LEFT JOIN courses c ON c.course_name = r.course_name
+            WHERE r.student_id = ?
+              AND TRIM(COALESCE(r.semester, '')) = ?
+            ORDER BY r.course_name
+            """,
+            (student_id, term),
+        ).fetchall()
+    else:
+        rows = cur.execute(
+            """
+            SELECT r.course_name,
+                   COALESCE(c.course_code, '') AS course_code,
+                   COALESCE(c.units, 0) AS units
+            FROM registrations r
+            LEFT JOIN courses c ON c.course_name = r.course_name
+            WHERE r.student_id = ?
+            ORDER BY r.course_name
+            """,
+            (student_id,),
+        ).fetchall()
+
+    out = []
+    for r in rows:
+        name = (r["course_name"] if hasattr(r, "keys") else r[0]) or ""
+        code = (r["course_code"] if hasattr(r, "keys") else r[1]) or ""
+        units = r["units"] if hasattr(r, "keys") else r[2]
+        if not str(name).strip():
+            continue
+        try:
+            units_int = int(units or 0)
+        except (TypeError, ValueError):
+            units_int = 0
+        out.append(
+            {
+                "name": str(name).strip(),
+                "code": str(code).strip(),
+                "units": units_int if units_int else "",
+                "status_tag": "",
+            }
+        )
+    return out
+
+
 @students_bp.route("/registration_changes_report/print_form", methods=["POST"])
 @role_required(*ACADEMIC_REPORT_VIEW_ROLES)
 def registration_changes_report_print_form():
     """
-    نموذج طباعة رسمي لطالب واحد:
-    - form_type: add | drop | final
-    - مصدر الصفوف: ids محدّدة، أو كل الظاهر للطالب (مع فلاتر اختيارية).
+    نماذج رسمية مطابقة لاستمارات الكلية:
+    - add: مقررات مضافة
+    - drop: مقررات مسقطة
+    - status|final|current: الوضع الحالي (تسجيل فعلي + وسم مضاف/مسقط)
     """
+    from backend.services.enrollment import (
+        _resolve_student_department_label,
+        _split_semester_display,
+        _registration_form_status_label,
+        _classify_status_from_gpa,
+    )
+    from backend.services.grades import _load_transcript_data
+
     data = request.get_json(force=True) or {}
-    form_type = str(data.get("form_type") or "final").strip().lower()
-    if form_type not in ("add", "drop", "final"):
+    form_type = str(data.get("form_type") or "status").strip().lower()
+    if form_type in ("final", "current"):
+        form_type = "status"
+    if form_type not in ("add", "drop", "status"):
         return jsonify({"status": "error", "message": "نوع النموذج غير صالح"}), 400
 
     student_id = normalize_sid(data.get("student_id"))
@@ -2240,8 +2399,8 @@ def registration_changes_report_print_form():
     date_from = (data.get("date_from") or "").strip() or None
     date_to = (data.get("date_to") or "").strip() or None
     course_name = (data.get("course_name") or "").strip() or None
-    # عند الطباعة من «كل الظاهر» لا نُدرج المخفي إلا بطلب صريح
     include_hidden = bool(data.get("include_hidden"))
+    term_hint = " ".join(str(data.get("term") or "").split()).strip()
 
     with get_connection() as conn:
         allowed = _get_allowed_student_ids_for_role(conn, session.get("user_role"))
@@ -2262,55 +2421,201 @@ def registration_changes_report_print_form():
             )
         items = _scope_filter_change_items(conn, items)
 
-    if form_type == "add":
-        items = [it for it in items if (it.get("action") or "").lower() == "add"]
-    elif form_type == "drop":
-        items = [it for it in items if (it.get("action") or "").lower() == "drop"]
-    else:
-        items = [it for it in items if (it.get("action") or "").lower() in ("add", "drop")]
+        # حدّد الفصل المعتمد للطباعة
+        term_label = term_hint
+        if not term_label:
+            for it in items:
+                t = " ".join(str(it.get("term") or "").split()).strip()
+                if t:
+                    term_label = t
+                    break
+        if not term_label:
+            tn, ty = get_current_term(conn=conn)
+            term_label = f"{(tn or '').strip()} {(ty or '').strip()}".strip()
 
-    if not items:
-        return jsonify({"status": "error", "message": "لا توجد مقررات مطابقة لهذا النموذج"}), 404
+        student_name = _student_display_name(
+            conn,
+            student_id,
+            next((it.get("student_name") or "" for it in items if it.get("student_name")), ""),
+        )
+        cur = conn.cursor()
+        department = _resolve_student_department_label(cur, student_id)
 
-    for it in items:
-        it["action_time_display"] = _format_reg_change_time(it.get("action_time"))
-        it["notes_display"] = _sanitize_reg_change_note(it.get("reason") or it.get("notes"))
+        adds = [it for it in items if (it.get("action") or "").lower() == "add"]
+        drops = [it for it in items if (it.get("action") or "").lower() == "drop"]
+        if term_label:
+            adds = [
+                it
+                for it in adds
+                if (not str(it.get("term") or "").strip())
+                or " ".join(str(it.get("term") or "").split()).strip() == term_label
+            ]
+            drops = [
+                it
+                for it in drops
+                if (not str(it.get("term") or "").strip())
+                or " ".join(str(it.get("term") or "").split()).strip() == term_label
+            ]
 
-    student_name = next((it.get("student_name") or "" for it in items if it.get("student_name")), "")
-    terms: dict[str, list] = {}
-    for it in items:
-        term = (it.get("term") or "").strip() or "—"
-        terms.setdefault(term, []).append(it)
+        if form_type == "add":
+            source_rows = adds
+            if not source_rows:
+                return jsonify({"status": "error", "message": "لا توجد مقررات مضافة مطابقة"}), 404
+            courses = [
+                {
+                    "name": (r.get("course_name") or "").strip(),
+                    "code": (r.get("course_code") or "").strip(),
+                    "units": r.get("units") if r.get("units") not in (None, "") else "",
+                    "status_tag": "",
+                }
+                for r in source_rows
+            ]
+            courses = _enrich_course_code_units(conn, courses)
+            total_units = sum(
+                int(c["units"] or 0)
+                for c in courses
+                if isinstance(c.get("units"), int) or str(c.get("units") or "").isdigit()
+            )
+            dropped_units = 0
+            term_units = total_units
+            show_status_col = False
+            section_label = "(المقررات المضافة)"
+            form_title = "نموذج تسجيل مقررات مضافة"
+        elif form_type == "drop":
+            source_rows = drops
+            if not source_rows:
+                return jsonify({"status": "error", "message": "لا توجد مقررات مسقطة مطابقة"}), 404
+            courses = [
+                {
+                    "name": (r.get("course_name") or "").strip(),
+                    "code": (r.get("course_code") or "").strip(),
+                    "units": r.get("units") if r.get("units") not in (None, "") else "",
+                    "status_tag": "",
+                }
+                for r in source_rows
+            ]
+            courses = _enrich_course_code_units(conn, courses)
+            dropped_units = sum(
+                int(c["units"] or 0)
+                for c in courses
+                if isinstance(c.get("units"), int) or str(c.get("units") or "").isdigit()
+            )
+            actual = _fetch_actual_registration_courses(conn, student_id, term_label)
+            term_units = sum(int(c.get("units") or 0) for c in actual if c.get("units") not in ("", None))
+            total_units = dropped_units
+            show_status_col = False
+            section_label = "(المقررات المسقطة)"
+            form_title = "نموذج تسجيل مقررات مسقطة"
+        else:
+            # الوضع الحالي: التسجيل الفعلي + وسم المضاف، وإظهار المسقط بوسم جانبي
+            actual = _fetch_actual_registration_courses(conn, student_id, term_label)
+            added_names = {
+                " ".join(str(r.get("course_name") or "").split()).strip()
+                for r in adds
+                if str(r.get("course_name") or "").strip()
+            }
+            courses = []
+            for row in actual:
+                name_key = " ".join(str(row.get("name") or "").split()).strip()
+                tag = "مقرر مضاف" if name_key in added_names else ""
+                courses.append({**row, "status_tag": tag})
+            for r in drops:
+                name = " ".join(str(r.get("course_name") or "").split()).strip()
+                if not name:
+                    continue
+                # لا تكرر إن وُجد بنفس الاسم (نادر)
+                if any(" ".join(str(c.get("name") or "").split()).strip() == name for c in courses):
+                    continue
+                courses.append(
+                    {
+                        "name": name,
+                        "code": (r.get("course_code") or "").strip(),
+                        "units": r.get("units") if r.get("units") not in (None, "") else "",
+                        "status_tag": "مقرر مسقط",
+                    }
+                )
+            if not courses and not adds and not drops:
+                return jsonify(
+                    {"status": "error", "message": "لا يوجد تسجيل فعلي أو حركات إضافة/إسقاط لهذا الطالب"}
+                ), 404
+            total_units = sum(
+                int(c.get("units") or 0)
+                for c in courses
+                if c.get("status_tag") != "مقرر مسقط"
+                and (isinstance(c.get("units"), int) or str(c.get("units") or "").isdigit())
+            )
+            dropped_units = sum(
+                int(c.get("units") or 0)
+                for c in courses
+                if c.get("status_tag") == "مقرر مسقط"
+                and (isinstance(c.get("units"), int) or str(c.get("units") or "").isdigit())
+            )
+            term_units = total_units
+            show_status_col = True
+            section_label = "(المقررات الحالية بعد الإضافة والإسقاط)"
+            form_title = "نموذج الوضع الحالي بعد الإضافة والإسقاط"
+            courses = _enrich_course_code_units(conn, courses)
 
-    term_blocks = []
-    for term, rows in terms.items():
-        adds = [r for r in rows if (r.get("action") or "").lower() == "add"]
-        drops = [r for r in rows if (r.get("action") or "").lower() == "drop"]
-        term_blocks.append({"term": term, "adds": adds, "drops": drops})
+        courses = _index_form_courses(courses)
+        # أعد حساب المجاميع بعد الإثراء/التصفية
+        if form_type == "add":
+            total_units = sum(int(c.get("units") or 0) for c in courses if str(c.get("units") or "").isdigit() or isinstance(c.get("units"), int))
+            term_units = total_units
+        elif form_type == "drop":
+            dropped_units = sum(int(c.get("units") or 0) for c in courses if str(c.get("units") or "").isdigit() or isinstance(c.get("units"), int))
+            total_units = dropped_units
+        else:
+            total_units = sum(
+                int(c.get("units") or 0)
+                for c in courses
+                if c.get("status_tag") != "مقرر مسقط"
+                and (isinstance(c.get("units"), int) or str(c.get("units") or "").isdigit())
+            )
+            dropped_units = sum(
+                int(c.get("units") or 0)
+                for c in courses
+                if c.get("status_tag") == "مقرر مسقط"
+                and (isinstance(c.get("units"), int) or str(c.get("units") or "").isdigit())
+            )
+            term_units = total_units
 
-    titles = {
-        "add": "نموذج إضافة مقررات",
-        "drop": "نموذج إسقاط مقررات",
-        "final": "نموذج نهائي — إضافة وإسقاط مقررات",
-    }
-    subtitles = {
-        "add": "نموذج رسمي — المقررات المضافة",
-        "drop": "نموذج رسمي — المقررات المسقطة",
-        "final": "نموذج رسمي — بعد الإضافة والإسقاط",
-    }
+        transcript = _load_transcript_data(student_id)
+        completed_units = int(transcript.get("completed_units") or 0)
+        cumulative_gpa = float(transcript.get("cumulative_gpa") or 0.0)
+        grade_estimate = _classify_status_from_gpa(cumulative_gpa)
+        status = _registration_form_status_label(student_id, transcript, grade_estimate)
+        _semester_full, term_season, academic_year = _split_semester_display(term_label)
+        form_date = f"....... / ........ / {datetime.date.today().year}"
+        # أصل مطلق للشعار/CSS؛ المتصفح يعيد كتابة base عند فتح Blob إن لزم
+        absolute_base = (request.url_root or request.host_url or "/").rstrip("/") + "/"
+        if "://localhost/" in absolute_base and request.host:
+            # تجنّب https://localhost من test_client عند وجود Host حقيقي
+            scheme = "https" if request.is_secure else (request.scheme or "http")
+            absolute_base = f"{scheme}://{request.host}/".replace(":///", "://")
+        logo_url = absolute_base + "static/images/college_logo.png"
 
     return render_template(
-        "registration_changes_print.html",
+        "add_drop_form_print.html",
         form_type=form_type,
-        form_title=titles[form_type],
-        form_subtitle=subtitles[form_type],
-        show_adds=form_type in ("add", "final"),
-        show_drops=form_type in ("drop", "final"),
+        form_title=form_title,
+        section_label=section_label,
+        show_status_col=show_status_col,
         student_id=student_id,
         student_name=student_name,
-        term_blocks=term_blocks,
-        printed_at=datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
-        printed_by=(session.get("user") or session.get("username") or ""),
+        department=department,
+        academic_year=academic_year,
+        term_season=term_season,
+        semester=_semester_full or term_label,
+        courses=courses,
+        total_units=total_units,
+        dropped_units=dropped_units,
+        term_units=term_units,
+        completed_units=completed_units,
+        cumulative_gpa=f"{cumulative_gpa:.2f}",
+        status=status,
+        form_date=form_date,
+        absolute_base=absolute_base,
+        logo_url=logo_url,
     )
 
 

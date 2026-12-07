@@ -59,7 +59,7 @@ def test_leadership_still_hard(monkeypatch):
     assert role_requires_mfa_hard("college_dean") is True
 
 
-def test_docker_compose_enables_instructor_mfa_hard():
+def test_docker_compose_enables_instructor_mfa_soft():
     compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
     assert "MFA_EXTRA_ROLES=${MFA_EXTRA_ROLES:-instructor}" in compose
-    assert "MFA_INSTRUCTOR_POLICY=${MFA_INSTRUCTOR_POLICY:-hard}" in compose
+    assert "MFA_INSTRUCTOR_POLICY=${MFA_INSTRUCTOR_POLICY:-soft}" in compose

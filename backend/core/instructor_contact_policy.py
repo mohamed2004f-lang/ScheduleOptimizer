@@ -231,10 +231,11 @@ def parse_contact_settings_payload(
     if scope == "full":
         phone_vis = coerce_bool01(data.get("whatsapp_phone_visible"), 0)
         uname_vis = coerce_bool01(data.get("whatsapp_username_visible"), 0)
+        # لا نرفض الحفظ بالكامل: إن طُلب الإظهار بلا قيمة صالحة نُسقِط علم الظهور فقط.
         if phone_vis and not phone:
-            return None, "لا يمكن إظهار رقم واتساب دون إدخال رقم صالح."
+            phone_vis = 0
         if uname_vis and not uname:
-            return None, "لا يمكن إظهار اسم المستخدم دون إدخال اسم صالح."
+            uname_vis = 0
         return {
             "contact_email_visible": email_vis,
             "whatsapp_phone": phone,
@@ -276,15 +277,19 @@ def load_instructor_contact_row(conn, instructor_id: int) -> dict:
             "whatsapp_username_key": None,
             "whatsapp_username_visible": 0,
         }
+    # أسماء مستعارة صريحة: dict_row يطوي أعمدة COALESCE المكررة الاسم فيُفقد الترتيب الموضعي
+    # ويظهر الحفظ وكأنه لم يتم (كل أعلام الظهور تُقرأ كآخر COALESCE).
     row = cur.execute(
         """
-        SELECT id, name, email,
-               COALESCE(contact_email_visible, 0),
+        SELECT id,
+               name,
+               email,
+               COALESCE(contact_email_visible, 0) AS contact_email_visible,
                whatsapp_phone,
-               COALESCE(whatsapp_phone_visible, 0),
+               COALESCE(whatsapp_phone_visible, 0) AS whatsapp_phone_visible,
                whatsapp_username,
                whatsapp_username_key,
-               COALESCE(whatsapp_username_visible, 0)
+               COALESCE(whatsapp_username_visible, 0) AS whatsapp_username_visible
         FROM instructors WHERE id = ? LIMIT 1
         """,
         (int(instructor_id),),

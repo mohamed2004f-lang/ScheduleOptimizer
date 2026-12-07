@@ -1160,9 +1160,28 @@ html[data-theme="dark"] .product-home-credit,
   background: #e8eef4 !important;
   border-top-color: transparent !important;
 }
+.day-header--merged{
+  vertical-align: middle !important;
+  text-align: center;
+}
+.day-header--merged .day-header-inner{
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+.day-header--merged .day-header-name{
+  writing-mode: horizontal-tb;
+  letter-spacing: 0.02em;
+}
 .stage-time-row.is-day-start > th.day-header--start,
 .personal-time-row.is-day-start > th.day-header--start{
   border-top: 2px solid #64748b;
+}
+.timetable.timetable--stages-print tbody th.day-header--merged,
+.timetable.timetable--personal tbody th.day-header--merged{
+  vertical-align: middle !important;
+  text-align: center;
+  background: #e8eef4 !important;
 }
 .btn-edit-day-periods{
   font-size: 11px !important;

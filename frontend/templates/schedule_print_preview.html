@@ -4,15 +4,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>معاينة طباعة الجدول الدراسي</title>
-  <link rel="stylesheet" href="/static/styles.css?v=20261117packb">
+  <link rel="stylesheet" href="/static/styles.css?v=20261207daymerge">
   <style>
+    :root {
+      --paper-w-mm: 297;
+      --paper-h-mm: 210;
+      --paper-margin-mm: 5;
+    }
     body {
       font-family: Tahoma, 'Segoe UI', Arial, sans-serif;
       font-size: 12px;
       line-height: 1.45;
       color: #1a1a1a;
       padding: 16px 20px;
-      background: #fff;
+      background: #eef2f7;
       margin: 0;
     }
     .preview-banner {
@@ -28,57 +33,113 @@
       display: inline-flex; align-items: center; gap: 6px;
       font-size: 13px; color: #0d3b66; cursor: pointer; user-select: none;
     }
-    .preview-actions {
-      display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+    .preview-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    .style-pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .style-pills a {
+      display: inline-block; padding: 4px 10px; border-radius: 999px;
+      border: 1px solid #94a3b8; color: #0f172a; text-decoration: none;
+      font-size: 12px; background: #fff;
     }
-    .slot-inst-stack {
-      display: flex; flex-direction: column; gap: 1px; line-height: 1.25;
-    }
-    .slot-inst-primary { font-weight: 700; font-size: 12px; color: #0f172a; }
-    .slot-inst-asst {
-      display: block; font-size: 10px; font-weight: 600; color: #475569;
-      margin-top: 1px;
-    }
-    .preview-hint {
-      font-size: 12px; color: #0f5132; margin: 0 0 12px;
+    .style-pills a.is-active { background: #0d6efd; border-color: #0d6efd; color: #fff; font-weight: 700; }
+    .style-pills a.is-recommend { border-color: #198754; color: #0f5132; }
+    .style-pills a.is-recommend.is-active { background: #198754; border-color: #198754; color: #fff; }
+    .preview-hint, .fit-status {
+      font-size: 12px; color: #0f5132; margin: 0 0 10px;
       padding: 8px 10px; background: #d1e7dd; border-right: 3px solid #198754;
     }
+    .fit-status.is-warn { background: #fff3cd; border-right-color: #ffc107; color: #664d03; }
+
+    /* إطار ورقة المعاينة (ما تراه ≈ ما يُطبع) */
+    .paper-stage {
+      display: flex;
+      justify-content: center;
+      margin: 0 auto 20px;
+    }
+    .paper-frame {
+      background: #fff;
+      box-shadow: 0 8px 28px rgba(15, 23, 42, .14);
+      border: 1px solid #cbd5e1;
+      box-sizing: border-box;
+      overflow: hidden;
+      position: relative;
+    }
+    body:not(.print-style-onepage) .paper-frame {
+      width: 100%;
+      max-width: 1200px;
+      padding: 12px 14px;
+    }
+    body.print-style-onepage .paper-frame {
+      /* نسبة A4 أفقية */
+      width: min(100%, 1100px);
+      aspect-ratio: 297 / 210;
+      padding: 0;
+    }
+    body.print-style-onepage #printSheetWrap {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      box-sizing: border-box;
+      padding: 4mm;
+    }
+    #printSheet {
+      width: 100%;
+      box-sizing: border-box;
+      transform-origin: top center;
+    }
+
     .official-header {
       text-align: center;
-      margin: 0 0 10px;
-      padding-bottom: 6px;
+      margin: 0 0 8px;
+      padding-bottom: 5px;
       border-bottom: 1px solid #333;
     }
-    .official-header .line1 {
-      font-size: 15px;
-      font-weight: 700;
-      margin: 0 0 4px;
-    }
-    .official-header .line2 {
-      font-size: 13px;
-      margin: 0;
-      color: #222;
-    }
+    .official-header .line1 { font-size: 15px; font-weight: 700; margin: 0 0 3px; }
+    .official-header .line2 { font-size: 12px; margin: 0; color: #222; }
     .hod-approval {
-      margin-top: 18px;
+      margin-top: 6px;
       text-align: center;
-      font-size: 13px;
-      line-height: 1.55;
+      font-size: 11px;
+      line-height: 1.25;
       break-inside: avoid;
       page-break-inside: avoid;
     }
-    .hod-approval .hod-title { font-weight: 700; margin: 0 0 4px; }
-    .hod-approval .hod-line {
-      margin: 0;
-      letter-spacing: 0.02em;
+    .hod-approval .hod-title { font-weight: 700; margin: 0 0 2px; }
+    .hod-approval .hod-lines {
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 0 1.5rem;
     }
-    /* نفس تنسيق شاشة رئيس القسم — بلا بطاقات */
+    .hod-approval .hod-line { margin: 0; display: inline; }
+
+    .slot-inst-stack { display: flex; flex-direction: column; gap: 1px; line-height: 1.2; }
+    .slot-inst-primary { font-weight: 700; font-size: 11px; color: #0f172a; }
+    .slot-inst-asst { display: block; font-size: 9px; font-weight: 600; color: #475569; margin-top: 1px; }
+    .stage-badge, .slot-overlay-badge, .stage-readonly-hint { display: none !important; }
+    .slot-conflict-actions, .manage-courses-btn, .btn-edit-day-periods,
+    .stage-actions-row, .stage-row-actions { display: none !important; }
+    .slot-course-with-group {
+      display: inline-flex; align-items: center; gap: 3px; flex-wrap: wrap; max-width: 100%;
+    }
+    .slot-group-badge {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 1rem; padding: 0 3px; font-size: 8px; font-weight: 800;
+      border: 1px solid #64748b; border-radius: 2px; background: #fff; color: #0f172a;
+    }
+    .course-plain-label, .course-btn.course-btn--plain {
+      display: block; width: 100%; box-sizing: border-box;
+      color: #0f172a !important; background: transparent !important;
+      padding: 0; border: 0 !important; box-shadow: none !important;
+      font-weight: 800; border-radius: 0; max-width: 100%; white-space: normal;
+    }
+    .slot-text { font-size: 10.5px; line-height: 1.25; }
+
+    /* شبكة الطباعة العامة */
     .timetable.timetable--stages,
-    .timetable.timetable--stages-print {
-      width: 100%;
+    .timetable.timetable--stages-print,
+    .timetable.timetable--personal {
+      width: 100% !important;
       min-width: 0 !important;
-      border-collapse: collapse;
-      table-layout: fixed;
+      max-width: none !important;
+      border-collapse: collapse !important;
+      table-layout: fixed !important;
     }
     .timetable.timetable--stages-print thead th.day-header,
     .timetable.timetable--stages-print tbody th.day-header,
@@ -88,121 +149,363 @@
       right: auto !important;
       box-shadow: none !important;
     }
-    .timetable th, .timetable td {
-      border: 1px solid #64748b; padding: 4px 5px; vertical-align: top; text-align: right;
+    .timetable tbody th.day-header--merged {
+      vertical-align: middle !important;
+      text-align: center;
+      background: #e8eef4 !important;
     }
-    .timetable th { background: #e8eef4; font-weight: 700; font-size: 11px; }
+    .timetable th, .timetable td {
+      border: 1px solid #64748b;
+      padding: 3px 4px;
+      vertical-align: top;
+      text-align: right;
+    }
+    .timetable th { background: #e8eef4; font-weight: 700; font-size: 10px; }
     .timetable th.stage-block-header--unified {
       display: table-cell !important;
       background: #dbeafe !important;
-      font-size: 11px;
+      font-size: 10px;
       font-weight: 900;
       text-align: center;
     }
-    .timetable td.stage-col {
-      border: 1px solid #64748b !important;
+    .timetable td.stage-col { border: 1px solid #64748b !important; vertical-align: top; }
+    .timetable td.stage-col--room { text-align: center; }
+    .stage-col-sep { margin: 3px 0; border-top: 1px solid #cbd5e1; }
+
+    /* —— نمط صفحة واحدة: 3 أعمدة مكدّسة بدل 9 —— */
+    body.print-style-onepage {
+      font-size: 11px;
+      line-height: 1.25;
+    }
+    body.print-style-onepage .official-header { margin: 0 0 4px; padding-bottom: 3px; }
+    body.print-style-onepage .official-header .line1 { font-size: 13px; margin: 0 0 2px; }
+    body.print-style-onepage .official-header .line2 { font-size: 10.5px; }
+    body.print-style-onepage .timetable.timetable--stages,
+    body.print-style-onepage .timetable.timetable--stages-print,
+    body.print-style-onepage .timetable.timetable--stages-onepage {
+      --sched-day-w: 3.1rem;
+      --sched-time-w: 4.4rem;
+      width: 100% !important;
+      min-width: 0 !important;
+      max-width: 100% !important;
+    }
+    body.print-style-onepage .timetable col.col-day { width: 3.1rem !important; }
+    body.print-style-onepage .timetable col.col-time { width: 4.4rem !important; }
+    body.print-style-onepage .timetable col.col-pack { width: auto !important; }
+    body.print-style-onepage .timetable th,
+    body.print-style-onepage .timetable td {
+      padding: 2px 3px !important;
+      font-size: 10px !important;
+      line-height: 1.18 !important;
+    }
+    body.print-style-onepage .timetable th.day-header,
+    body.print-style-onepage .timetable th.time-header,
+    body.print-style-onepage .timetable td.time-slot-time {
+      width: auto !important;
+      min-width: 0 !important;
+      max-width: none !important;
+      font-size: 10.5px !important;
+      font-weight: 800;
+    }
+    body.print-style-onepage .timetable th.stage-block-header--pack {
+      font-size: 11px !important;
+      padding: 4px 2px !important;
+      background: #dbeafe !important;
+    }
+    body.print-style-onepage .timetable td.stage-col--pack {
+      width: auto !important;
+      min-width: 0 !important;
       vertical-align: top;
-      padding: 4px 5px;
     }
-    .timetable td.stage-col--room { text-align: center; width: 3.4rem; }
-    .stage-col-sep {
-      margin: 5px 0; border-top: 1px solid #cbd5e1;
+    body.print-style-onepage .onepage-slot { line-height: 1.2; }
+    body.print-style-onepage .onepage-course {
+      display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap;
+      font-weight: 800; font-size: 10.5px;
     }
-    .stage-badge, .slot-overlay-badge, .stage-readonly-hint { display: none !important; }
-    .slot-course-with-group {
-      display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; max-width: 100%;
+    body.print-style-onepage .onepage-meta {
+      font-size: 9.5px; color: #334155; margin-top: 1px;
     }
-    .slot-group-badge {
-      display: inline-flex; align-items: center; justify-content: center;
-      min-width: 1.05rem; padding: 0 4px; font-size: 9px; font-weight: 800;
-      border: 1px solid #64748b; border-radius: 3px; background: #fff; color: #0f172a;
-      flex-shrink: 0;
+    body.print-style-onepage .slot-group-badge { font-size: 8px; min-width: .9rem; padding: 0 3px; }
+    body.print-style-onepage .stage-col-sep { margin: 2px 0; border-top: 1px dashed #94a3b8; }
+    body.print-style-onepage .hod-approval {
+      margin-top: 6px;
+      font-size: 10.5px;
+      line-height: 1.25;
     }
-    .slot-conflict-actions, .manage-courses-btn, .btn-edit-day-periods,
-    .stage-actions-row, .stage-row-actions { display: none !important; }
-    .course-plain-label, .course-btn.course-btn--plain {
-      display: block; width: 100%; box-sizing: border-box;
-      color: #0f172a !important; background: transparent !important;
-      padding: 0; border: 0 !important; box-shadow: none !important;
-      font-weight: 800; border-radius: 0; max-width: 100%; white-space: normal;
+    body.print-style-onepage .hod-approval .hod-title { margin: 0 0 2px; }
+    body.print-style-onepage .hod-approval .hod-lines {
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 0 1.25rem;
     }
-    .slot-text { font-size: 11px; line-height: 1.3; }
-    .slot-inst-asst { color: #333; font-size: 9px; }
-    {% if use_stage_matrix %}
-    @page { size: A4 landscape; margin: 6mm; }
+    body.print-style-onepage .hod-approval .hod-line { display: inline; margin: 0; }
+
+    /* رسمي: نفس أعمدة الشاشة مع ضغط خفيف لصفحة واحدة */
+    body.print-style-official,
+    body.print-style-personal { background: #fff; }
+
+    body.print-style-official .official-header {
+      margin: 0 0 5px;
+      padding-bottom: 3px;
+    }
+    body.print-style-official .official-header .line1 { font-size: 13px; }
+    body.print-style-official .official-header .line2 { font-size: 11px; }
+    body.print-style-official .timetable.timetable--stages,
+    body.print-style-official .timetable.timetable--stages-print {
+      width: 100% !important;
+      min-width: 0 !important;
+      max-width: 100% !important;
+    }
+    body.print-style-official .timetable th,
+    body.print-style-official .timetable td {
+      padding: 2px 3px !important;
+      font-size: 9.5px !important;
+    }
+    body.print-style-official .slot-text,
+    body.print-style-official .slot-inst-primary { font-size: 9.5px !important; }
+    body.print-style-official .slot-inst-asst { font-size: 8px !important; }
+
+    body.print-fit-page .paper-frame {
+      width: min(100%, 1100px);
+      aspect-ratio: 297 / 210;
+      padding: 0;
+    }
+    body.print-fit-page #printSheetWrap {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      box-sizing: border-box;
+      padding: 4mm;
+    }
+
+    {% if use_stage_matrix and print_style != 'personal' %}
+    @page { size: A4 landscape; margin: {% if print_style in ('onepage', 'official') %}4.5mm{% else %}6mm{% endif %}; }
     {% else %}
-    @page { size: A4 portrait; margin: 10mm; }
+    @page { size: A4 portrait; margin: {% if print_style == 'onepage' %}6mm{% else %}10mm{% endif %}; }
     {% endif %}
+
     @media print {
       .no-print { display: none !important; }
-      body { padding: 0; font-size: 10.5px; }
-      .official-header .line1 { font-size: 14px; }
-      .official-header .line2 { font-size: 12px; }
+      body {
+        background: #fff !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      .paper-stage, .paper-frame {
+        width: 100% !important;
+        max-width: none !important;
+        height: auto !important;
+        aspect-ratio: auto !important;
+        box-shadow: none !important;
+        border: 0 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        overflow: visible !important;
+      }
+      /* لا تُلغَى height المضبوطة بالـ JS بعد scale — وإلا تظهر صفحة ثانية فارغة */
+      body.print-fit-page #printSheetWrap {
+        width: 100% !important;
+        max-width: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        overflow: hidden !important;
+        box-shadow: none !important;
+        border: 0 !important;
+        aspect-ratio: auto !important;
+      }
+      body:not(.print-fit-page) #printSheetWrap {
+        height: auto !important;
+        overflow: visible !important;
+      }
+      body.print-style-onepage {
+        font-size: 10.5px !important;
+      }
+      body.print-style-onepage .timetable.timetable--stages,
+      body.print-style-onepage .timetable.timetable--stages-print,
+      body.print-style-onepage .timetable.timetable--stages-onepage {
+        width: 100% !important;
+        min-width: 0 !important;
+      }
+      body.print-style-onepage .timetable th,
+      body.print-style-onepage .timetable td {
+        font-size: 10px !important;
+      }
       .stage-time-row { page-break-inside: avoid; }
-      .timetable.timetable--stages-print { font-size: 10px; }
-      .hod-approval { margin-top: 14px; font-size: 12px; }
     }
   </style>
 </head>
-<body>
+<body class="print-style-{{ print_style|default('official') }}{% if print_style|default('official') in ['onepage','official'] %} print-fit-page{% endif %}">
+  {% set style = print_style|default('official') %}
   <div class="preview-banner no-print">
-    <span><strong>معاينة الجدول الدراسي</strong> — راجع ثم اطبع أو احفظ PDF من المتصفح.</span>
+    <div>
+      <strong>معاينة الجدول الدراسي</strong>
+      <div class="style-pills mt-2">
+        <a href="?style=onepage" class="is-recommend {% if style == 'onepage' %}is-active{% endif %}">صفحة واحدة ★</a>
+        <a href="?style=official" class="{% if style == 'official' %}is-active{% endif %}">رسمي</a>
+        <a href="?style=personal" class="{% if style == 'personal' %}is-active{% endif %}">أسبوعي شخصي</a>
+      </div>
+    </div>
     <div class="preview-actions">
       <label class="preview-opt" for="optShowAssistants">
         <input type="checkbox" id="optShowAssistants">
-        إظهار المساعد سطراً ثانياً في الطباعة
+        إظهار المساعد
+      </label>
+      <label class="preview-opt" for="optShowHod">
+        <input type="checkbox" id="optShowHod">
+        اعتماد رئيس القسم (اختياري)
       </label>
       <button type="button" class="btn-print" id="btnPreviewPrint">طباعة / حفظ PDF</button>
     </div>
   </div>
   <p class="preview-hint no-print">
-    <strong>الأفضل للشواهد:</strong> استخدم «طباعة / حفظ PDF» من هنا واتجاه <strong>أفقي (Landscape)</strong>.
-    رأس رسمي + شبكة مقررات دراسية + اعتماد رئيس القسم أسفل الورقة.
+    {% if style == 'onepage' %}
+      <strong>موصى به للشواهد السريعة:</strong> تخطيط مضغوط لورقة واحدة. عند الطباعة: <strong>أفقي</strong> + مقياس 100%% + أوقف تذييل المتصفح إن ظهر تاريخ مكرر.
+    {% elif style == 'official' %}
+      <strong>رسمي:</strong> نفس أعمدة الجدول (مقرر/أستاذ/قاعة). الاعتماد اختياري وسطر واحد بدون تاريخ (التاريخ في الرأس). يُضبط تلقائياً لصفحة A4 أفقية واحدة.
+    {% else %}
+      أسبوعي شخصي (عمودي).
+    {% endif %}
   </p>
+  <p class="fit-status no-print" id="fitStatus" hidden></p>
 
-  <div class="official-header">
-    <p class="line1">{{ university_name_ar or 'جامعة درنة' }} — {{ college_name_ar or 'كلية الهندسة' }} — {{ department_name or '—' }}</p>
-    <p class="line2">
-      جدول دراسي
-      {% if term_label %} · الفصل: {{ term_label }}{% endif %}
-      {% if academic_year %} · العام الجامعي: {{ academic_year }}{% endif %}
-      · تاريخ الطباعة: {{ generated_at }}
-    </p>
-  </div>
-
-  <div id="printGrid"></div>
-
-  <div class="hod-approval">
-    <p class="hod-title">اعتماد رئيس القسم</p>
-    <p class="hod-line">الاسم: ................................</p>
-    <p class="hod-line">التوقيع: ........................　　التاريخ: .... / .... / ........</p>
+  <div class="paper-stage">
+    <div class="paper-frame" id="paperFrame">
+      <div id="printSheetWrap">
+        <div id="printSheet">
+          <div class="official-header">
+            <p class="line1">{{ university_name_ar or 'جامعة درنة' }} — {{ college_name_ar or 'كلية الهندسة' }} — {{ department_name or '—' }}</p>
+            <p class="line2">
+              جدول دراسي
+              {% if style == 'onepage' %}· صفحة واحدة{% elif style == 'personal' %}· أسبوعي{% endif %}
+              {% if term_label %} · الفصل: {{ term_label }}{% endif %}
+              {% if academic_year %} · العام الجامعي: {{ academic_year }}{% endif %}
+              · تاريخ الطباعة: {{ generated_at }}
+            </p>
+          </div>
+          <div id="printGrid"></div>
+          <div class="hod-approval" id="hodApprovalBlock" hidden>
+            <p class="hod-title">اعتماد رئيس القسم</p>
+            <div class="hod-lines">
+              <p class="hod-line">الاسم: ................................</p>
+              <p class="hod-line">التوقيع: ........................</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script src="/static/js/common.js"></script>
-  <script src="/static/js/schedule-stage-grid.js?v=20261117packd"></script>
+  <script src="/static/js/schedule-stage-grid.js?v=20261207daymerge"></script>
   <script>
     window.SCHEDULE_DAYS = window.SCHEDULE_DAYS || ['السبت','الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس'];
     const ROWS = {{ rows|tojson }};
     const USE_STAGES = {{ 'true' if use_stage_matrix else 'false' }};
     const USE_DISPLAY_TRACKS = {{ 'true' if use_display_tracks else 'false' }};
     const DISPLAY_TRACKS = {{ (display_tracks or [])|tojson }};
+    const PRINT_STYLE = {{ (print_style or 'official')|tojson }};
+    const IS_LANDSCAPE = {{ 'true' if (use_stage_matrix and print_style != 'personal') else 'false' }};
     const LS_KEY = 'schedule_print_show_assistants';
+    const LS_HOD = 'schedule_print_show_hod';
+
     const el = document.getElementById('printGrid');
+    const sheet = document.getElementById('printSheet');
+    const sheetWrap = document.getElementById('printSheetWrap');
+    const paperFrame = document.getElementById('paperFrame');
     const opt = document.getElementById('optShowAssistants');
+    const optHod = document.getElementById('optShowHod');
+    const hodBlock = document.getElementById('hodApprovalBlock');
+    const fitStatus = document.getElementById('fitStatus');
 
     const courseColors = {};
-    const colorPalette = [
-      '#ffc107', '#28a745', '#17a2b8', '#6f42c1', '#fd7e14',
-      '#20c997', '#e83e8c', '#6610f2', '#ff6b6b', '#4ecdc4',
-    ];
+    const colorPalette = ['#ffc107','#28a745','#17a2b8','#6f42c1','#fd7e14','#20c997','#e83e8c','#6610f2','#ff6b6b','#4ecdc4'];
     let colorIndex = 0;
     function getCourseColor(courseName) {
+      if (PRINT_STYLE === 'onepage') return 'transparent';
       const key = String(courseName || '');
       if (!courseColors[key]) {
         courseColors[key] = colorPalette[colorIndex % colorPalette.length];
         colorIndex++;
       }
       return courseColors[key];
+    }
+
+    const FIT_STYLES = { onepage: 1, official: 1 };
+    const NEEDS_FIT = !!FIT_STYLES[PRINT_STYLE];
+
+    function syncHod() {
+      const on = !!(optHod && optHod.checked);
+      try { localStorage.setItem(LS_HOD, on ? '1' : '0'); } catch (_) {}
+      if (hodBlock) {
+        hodBlock.hidden = !on;
+        hodBlock.style.display = on ? '' : 'none';
+      }
+    }
+
+    function resetFit() {
+      if (!sheet) return;
+      sheet.style.transform = 'none';
+      sheet.style.width = '100%';
+      if (sheetWrap) {
+        sheetWrap.style.height = '';
+        sheetWrap.style.overflow = '';
+      }
+    }
+
+    function pageContentSizePx() {
+      const marginMm = 4.5;
+      const pageWmm = IS_LANDSCAPE ? 297 : 210;
+      const pageHmm = IS_LANDSCAPE ? 210 : 297;
+      const cssPxPerMm = 96 / 25.4;
+      return {
+        w: (pageWmm - 2 * marginMm) * cssPxPerMm,
+        h: (pageHmm - 2 * marginMm) * cssPxPerMm,
+      };
+    }
+
+    function measureNatural() {
+      const naturalW = Math.max(sheet.scrollWidth, sheet.offsetWidth || 1);
+      const naturalH = Math.max(sheet.scrollHeight, sheet.offsetHeight || 1);
+      return { w: naturalW, h: naturalH };
+    }
+
+    function applyScale(scale, natural) {
+      if (!sheet || !sheetWrap) return;
+      if (scale < 0.998) {
+        sheet.style.transformOrigin = 'top center';
+        sheet.style.transform = 'scale(' + scale.toFixed(4) + ')';
+        sheet.style.width = (100 / scale).toFixed(3) + '%';
+      } else {
+        sheet.style.transform = 'none';
+        sheet.style.width = '100%';
+      }
+      const h = (natural && natural.h) ? natural.h : measureNatural().h;
+      sheetWrap.style.height = Math.ceil(h * Math.min(scale, 1)) + 'px';
+      sheetWrap.style.overflow = 'hidden';
+    }
+
+    function fitOnePage() {
+      if (!NEEDS_FIT || !sheet || !sheetWrap) {
+        resetFit();
+        if (fitStatus) { fitStatus.hidden = true; }
+        return;
+      }
+      resetFit();
+
+      const page = pageContentSizePx();
+      const natural = measureNatural();
+      let scale = Math.min(page.w / natural.w, page.h / natural.h, 1);
+      // الرسمي يحافظ على وضوح الأعمدة؛ لا نصغّر أكثر من اللازم
+      const minScale = PRINT_STYLE === 'onepage' ? 0.58 : 0.78;
+      if (scale < minScale) scale = minScale;
+      applyScale(scale, natural);
+
+      if (fitStatus) {
+        fitStatus.hidden = false;
+        const pct = Math.round(scale * 100);
+        fitStatus.classList.toggle('is-warn', scale < 0.88);
+        fitStatus.textContent = scale >= 0.998
+          ? 'المحتوى يتسع في ورقة A4 أفقية واحدة. عطّل تذييل المتصفح إن ظهر تاريخ أسفل الصفحة.'
+          : ('تحجيم خفيف: ' + pct + '% لصفحة واحدة — اختر أفقي (Landscape) ومقياس 100%، وعطّل رؤوس/تذييل المتصفح.');
+      }
     }
 
     function renderPreview() {
@@ -217,7 +520,8 @@
         useDisplayTracks: USE_DISPLAY_TRACKS,
         displayTracks: DISPLAY_TRACKS,
         printMode: true,
-        compact: true,
+        onePageLayout: PRINT_STYLE === 'onepage',
+        compact: PRINT_STYLE === 'onepage',
         getCourseColor,
       };
       if (USE_STAGES && typeof buildStageMatrixTimetableHtml === 'function') {
@@ -229,17 +533,67 @@
       } else {
         el.innerHTML = '<p>لا يمكن بناء معاينة الطباعة.</p>';
       }
+      syncHod();
+      requestAnimationFrame(() => {
+        fitOnePage();
+        setTimeout(fitOnePage, 60);
+        setTimeout(fitOnePage, 200);
+      });
     }
 
     try {
       const saved = localStorage.getItem(LS_KEY);
-      // افتراضي: إظهار المساعد (إن لم يُحفظ اختيار سابق)
-      if (opt) opt.checked = saved === null ? true : saved === '1';
+      if (opt) {
+        if (PRINT_STYLE === 'onepage') opt.checked = saved === '1';
+        else opt.checked = saved === null ? true : saved === '1';
+      }
     } catch (_) {
-      if (opt) opt.checked = true;
+      if (opt) opt.checked = PRINT_STYLE !== 'onepage';
     }
+    try {
+      const savedHod = localStorage.getItem(LS_HOD);
+      // افتراضي: بدون اعتماد — يمنع الصفحة الثانية؛ يُفعَّل اختيارياً
+      if (optHod) optHod.checked = savedHod === '1';
+    } catch (_) {
+      if (optHod) optHod.checked = false;
+    }
+
     if (opt) opt.addEventListener('change', renderPreview);
-    document.getElementById('btnPreviewPrint')?.addEventListener('click', () => window.print());
+    if (optHod) optHod.addEventListener('change', () => { syncHod(); fitOnePage(); });
+    window.addEventListener('resize', () => fitOnePage());
+
+    function lockPrintViewport() {
+      if (!NEEDS_FIT || !sheetWrap) return;
+      const h = sheetWrap.style.height || (sheetWrap.getBoundingClientRect().height + 'px');
+      document.documentElement.style.height = h;
+      document.body.style.height = h;
+      document.body.style.overflow = 'hidden';
+      document.body.style.margin = '0';
+      document.body.style.padding = '0';
+    }
+    function unlockPrintViewport() {
+      document.documentElement.style.height = '';
+      document.body.style.height = '';
+      document.body.style.overflow = '';
+      document.body.style.margin = '';
+      document.body.style.padding = '';
+    }
+
+    window.addEventListener('beforeprint', () => {
+      fitOnePage();
+      lockPrintViewport();
+    });
+    window.addEventListener('afterprint', () => {
+      unlockPrintViewport();
+      fitOnePage();
+    });
+
+    document.getElementById('btnPreviewPrint')?.addEventListener('click', () => {
+      fitOnePage();
+      lockPrintViewport();
+      setTimeout(() => window.print(), 60);
+    });
+
     renderPreview();
   </script>
 </body>

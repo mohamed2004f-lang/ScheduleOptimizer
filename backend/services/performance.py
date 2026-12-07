@@ -7,7 +7,7 @@ from backend.core.department_scope_policy import (
     ACADEMIC_REPORT_STAFF_ROLES,
     ACADEMIC_REPORT_VIEW_ROLES,
     resolve_users_list_scope,
-    resolve_scope_sql_for_students_table,
+    resolve_scope_sql_for_aliased_student,
     student_in_actor_scope,
 )
 from backend.database.database import fetch_table_columns
@@ -20,6 +20,130 @@ from backend.services.grades import (
 
 
 performance_bp = Blueprint("performance", __name__)
+
+# الحد الأدنى لوحدات الفصل للمنافسة على أوائل الفصل (حمل ناجح منجز في ذلك الفصل)
+SEMESTER_HONOR_MIN_UNITS = 12
+
+
+def _norm_term_label(value: str | None) -> str:
+    return " ".join(str(value or "").split()).strip()
+
+
+def _match_semester_key(sem_map: dict | None, term_label: str | None) -> str | None:
+    """إرجاع مفتاح الفصل داخل القاموس المطابق للتسمية المطلوبة (بعد تطبيع المسافات)."""
+    target = _norm_term_label(term_label)
+    if not target or not isinstance(sem_map, dict):
+        return None
+    for key in sem_map.keys():
+        if _norm_term_label(key) == target:
+            return key
+    return None
+
+
+def _rank_semester_honors(
+    students: list[dict],
+    term_label: str,
+    *,
+    min_units: int = SEMESTER_HONOR_MIN_UNITS,
+    limit: int = 10,
+) -> list[dict]:
+    """
+    أوائل الفصل: ترتيب تنازلي حسب المعدل الفصلي.
+    يُستبعد من ليس لديهم بيانات لذلك الفصل، أو وحدات منجزة في الفصل أقل من الحد.
+    """
+    ranked: list[dict] = []
+    for s in students or []:
+        enrollment = (s.get("enrollment_status") or "active").strip().lower()
+        if enrollment and enrollment not in ("active",):
+            continue
+        sem_gpas = s.get("semester_gpas") or {}
+        sem_units = s.get("semester_completed_units") or {}
+        key = _match_semester_key(sem_gpas, term_label)
+        if not key:
+            key = _match_semester_key(sem_units, term_label)
+        if not key:
+            continue
+        try:
+            units = int(sem_units.get(key) or 0)
+        except (TypeError, ValueError):
+            units = 0
+        if units < int(min_units):
+            continue
+        try:
+            gpa = float(sem_gpas.get(key) or 0.0)
+        except (TypeError, ValueError):
+            gpa = 0.0
+        if gpa <= 0:
+            continue
+        ranked.append(
+            {
+                "student_id": s.get("student_id"),
+                "student_name": s.get("student_name") or s.get("student_id"),
+                "department_id": s.get("department_id"),
+                "department_name": s.get("department_name") or "",
+                "semester": key,
+                "semester_gpa": round(gpa, 2),
+                "semester_units": units,
+                "cumulative_gpa": round(float(s.get("cumulative_gpa") or 0.0), 2),
+                "completed_units": int(s.get("completed_units") or 0),
+            }
+        )
+    ranked.sort(
+        key=lambda x: (
+            -float(x["semester_gpa"]),
+            -int(x["semester_units"]),
+            str(x.get("student_name") or ""),
+        )
+    )
+    out = ranked[: max(1, int(limit))]
+    for i, row in enumerate(out, start=1):
+        row["rank"] = i
+    return out
+
+
+def _rank_cumulative_honors(
+    students: list[dict],
+    *,
+    limit: int = 10,
+) -> list[dict]:
+    """الطلبة المميزون حسب المعدل التراكمي (نشطون ولديهم كشف درجات)."""
+    ranked: list[dict] = []
+    for s in students or []:
+        enrollment = (s.get("enrollment_status") or "active").strip().lower()
+        if enrollment and enrollment not in ("active",):
+            continue
+        try:
+            gpa = float(s.get("cumulative_gpa") or 0.0)
+        except (TypeError, ValueError):
+            gpa = 0.0
+        if gpa <= 0:
+            continue
+        ordered = s.get("ordered_semesters") or []
+        if not ordered and not (s.get("last_semester") or ""):
+            continue
+        ranked.append(
+            {
+                "student_id": s.get("student_id"),
+                "student_name": s.get("student_name") or s.get("student_id"),
+                "department_id": s.get("department_id"),
+                "department_name": s.get("department_name") or "",
+                "cumulative_gpa": round(gpa, 2),
+                "completed_units": int(s.get("completed_units") or 0),
+                "last_semester": s.get("last_semester") or "",
+                "last_semester_gpa": s.get("last_semester_gpa"),
+            }
+        )
+    ranked.sort(
+        key=lambda x: (
+            -float(x["cumulative_gpa"]),
+            -int(x["completed_units"]),
+            str(x.get("student_name") or ""),
+        )
+    )
+    out = ranked[: max(1, int(limit))]
+    for i, row in enumerate(out, start=1):
+        row["rank"] = i
+    return out
 
 
 def _load_rule_number(conn, rule_key: str, default: float) -> float:
@@ -192,25 +316,32 @@ def _fetch_students_performance_meta(
 ) -> list[dict]:
     cols = fetch_table_columns(cur.connection, "students")
     has_es = "enrollment_status" in cols
+    has_dept = "department_id" in cols
     parts = [
-        "student_id",
-        "COALESCE(student_name,'') AS student_name",
-        "COALESCE(join_year,'') AS join_year",
+        "s.student_id AS student_id",
+        "COALESCE(s.student_name,'') AS student_name",
+        "COALESCE(s.join_year,'') AS join_year",
     ]
     if has_es:
-        parts.append("COALESCE(enrollment_status,'active') AS enrollment_status")
+        parts.append("COALESCE(s.enrollment_status,'active') AS enrollment_status")
         if "status_changed_at" in cols:
-            parts.append("status_changed_at")
+            parts.append("s.status_changed_at AS status_changed_at")
         if "status_reason" in cols:
-            parts.append("COALESCE(status_reason,'') AS status_reason")
+            parts.append("COALESCE(s.status_reason,'') AS status_reason")
         if "status_changed_term" in cols:
-            parts.append("COALESCE(status_changed_term,'') AS status_changed_term")
+            parts.append("COALESCE(s.status_changed_term,'') AS status_changed_term")
         if "status_changed_year" in cols:
-            parts.append("COALESCE(status_changed_year,'') AS status_changed_year")
-    sql = "SELECT " + ", ".join(parts) + " FROM students"
+            parts.append("COALESCE(s.status_changed_year,'') AS status_changed_year")
+    if has_dept:
+        parts.append("s.department_id AS department_id")
+        parts.append("COALESCE(d.name_ar, d.code, '') AS department_name")
+    sql = "SELECT " + ", ".join(parts) + " FROM students s"
+    if has_dept:
+        sql += " LEFT JOIN departments d ON d.id = s.department_id"
     if extra_where.strip():
+        # يتوقع استدعاءً بـ resolve_scope_sql_for_aliased_student(..., "s")
         sql += " WHERE " + extra_where.strip()
-    sql += " ORDER BY student_id"
+    sql += " ORDER BY s.student_id"
     out: list[dict] = []
     qp = tuple(extra_params) if extra_params else ()
     for r in cur.execute(sql, qp):
@@ -219,6 +350,8 @@ def _fetch_students_performance_meta(
             "student_name": r["student_name"] or "",
             "join_year": r["join_year"] or "",
             "enrollment_status": (r["enrollment_status"] if has_es else "active"),
+            "department_id": (r["department_id"] if has_dept else None),
+            "department_name": ((r["department_name"] if has_dept else "") or ""),
         }
         if has_es:
             if "status_changed_at" in r.keys():
@@ -294,7 +427,7 @@ def _build_performance_export_rows(conn) -> list[dict]:
     mode_blank, _ = resolve_users_list_scope(conn, uname)
     if mode_blank == "empty":
         return []
-    st_where, st_params = resolve_scope_sql_for_students_table(conn, uname)
+    st_where, st_params = resolve_scope_sql_for_aliased_student(conn, uname, "s")
     meta_rows = _fetch_students_performance_meta(cur, extra_where=st_where, extra_params=st_params)
 
     # --- Bulk load: جلب جميع بيانات الدرجات دفعة واحدة بدلاً من N+1 ---
@@ -520,15 +653,33 @@ def performance_report():
     - حالة تقريبية حسب لائحة الإنذار (مادة 43) وبعض إشارات الفصل (مادة 44).
     """
     results = []
+    current_term = ""
+
+    def _empty_report(term: str = ""):
+        return jsonify(
+            {
+                "students": [],
+                "meta": {
+                    "current_term": term,
+                    "semester_honor_min_units": SEMESTER_HONOR_MIN_UNITS,
+                },
+                "departments": [],
+                "semester_top_students": [],
+                "cumulative_top_students": [],
+            }
+        )
 
     with get_connection() as conn:
         cur = conn.cursor()
 
+        term_name, term_year = get_current_term(conn=conn)
+        current_term = f"{(term_name or '').strip()} {(term_year or '').strip()}".strip()
+
         uname = (session.get("user") or session.get("username") or "").strip()
         dept_mode, _dep = resolve_users_list_scope(conn, uname)
         if dept_mode == "empty":
-            return jsonify({"students": []})
-        st_where, st_params = resolve_scope_sql_for_students_table(conn, uname)
+            return _empty_report(current_term)
+        st_where, st_params = resolve_scope_sql_for_aliased_student(conn, uname, "s")
         meta_rows = _fetch_students_performance_meta(cur, extra_where=st_where, extra_params=st_params)
 
         # Scope enforcement:
@@ -538,7 +689,7 @@ def performance_report():
         if is_supervisor or user_role == "instructor":
             instructor_id = session.get("instructor_id")
             if not instructor_id:
-                return jsonify({"students": []})
+                return _empty_report(current_term)
 
             allowed_student_ids = set()
             if is_supervisor:
@@ -556,12 +707,11 @@ def performance_report():
                 ).fetchone()
                 instructor_name = instr_row[0] if instr_row else ""
                 if not instructor_name:
-                    return jsonify({"students": []})
+                    return _empty_report(current_term)
 
-                term_name, term_year = get_current_term(conn=conn)
-                semester_label = f"{(term_name or '').strip()} {(term_year or '').strip()}".strip()
+                semester_label = current_term
                 if not semester_label:
-                    return jsonify({"students": []})
+                    return _empty_report(current_term)
 
                 allowed_student_ids = {
                     r[0]
@@ -624,6 +774,7 @@ def performance_report():
             data = transcripts_bulk.get(sid, {})
             ordered = data.get("ordered_semesters", []) or []
             sem_gpas = data.get("semester_gpas", {}) or {}
+            sem_units = data.get("semester_completed_units", {}) or {}
             cumulative_gpa = data.get("cumulative_gpa", 0.0)
             completed_units = int(data.get("completed_units") or 0)
 
@@ -642,12 +793,30 @@ def performance_report():
             has_extra = bool(exc_info and exc_info["is_active"])
             extra_note = exc_info["note"] if exc_info else ""
 
+            # حقول مختصرة للفصل الحالي (للوحة التحليلات)
+            cur_key = _match_semester_key(sem_gpas, current_term) or _match_semester_key(
+                sem_units, current_term
+            )
+            current_term_gpa = None
+            current_term_units = 0
+            if cur_key:
+                try:
+                    current_term_gpa = float(sem_gpas.get(cur_key)) if sem_gpas.get(cur_key) is not None else None
+                except (TypeError, ValueError):
+                    current_term_gpa = None
+                try:
+                    current_term_units = int(sem_units.get(cur_key) or 0)
+                except (TypeError, ValueError):
+                    current_term_units = 0
+
             results.append(
                 {
                     "student_id": sid,
                     "student_name": name,
                     "join_year": join_year,
                     "enrollment_status": enrollment_status,
+                    "department_id": r.get("department_id"),
+                    "department_name": r.get("department_name") or "",
                     "status_changed_at": status_changed_at,
                     "status_reason": status_reason,
                     "status_changed_term": status_changed_term,
@@ -658,6 +827,13 @@ def performance_report():
                     "prev_semester_gpa": prev_gpa,
                     "third_semester": third_semester,
                     "third_semester_gpa": third_gpa,
+                    "ordered_semesters": ordered,
+                    "semester_gpas": {k: float(v) for k, v in sem_gpas.items() if v is not None},
+                    "semester_completed_units": {
+                        k: int(v or 0) for k, v in sem_units.items()
+                    },
+                    "current_term_gpa": current_term_gpa,
+                    "current_term_units": current_term_units,
                     "cumulative_gpa": cumulative_gpa,
                     "completed_units": completed_units,
                     "status_code": status["code"],
@@ -667,7 +843,41 @@ def performance_report():
                 }
             )
 
-    return jsonify({"students": results})
+    semester_top = _rank_semester_honors(
+        results,
+        current_term,
+        min_units=SEMESTER_HONOR_MIN_UNITS,
+        limit=10,
+    )
+    cumulative_top = _rank_cumulative_honors(results, limit=10)
+
+    departments = []
+    seen_dept = set()
+    for s in results:
+        did = s.get("department_id")
+        if did is None or did in seen_dept:
+            continue
+        seen_dept.add(did)
+        departments.append(
+            {
+                "id": did,
+                "name": (s.get("department_name") or "").strip() or f"قسم {did}",
+            }
+        )
+    departments.sort(key=lambda d: str(d["name"]))
+
+    return jsonify(
+        {
+            "students": results,
+            "meta": {
+                "current_term": current_term,
+                "semester_honor_min_units": SEMESTER_HONOR_MIN_UNITS,
+            },
+            "departments": departments,
+            "semester_top_students": semester_top,
+            "cumulative_top_students": cumulative_top,
+        }
+    )
 
 
 @performance_bp.route("/status/<student_id>")

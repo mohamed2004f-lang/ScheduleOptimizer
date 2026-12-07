@@ -3,56 +3,45 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>معاينة طباعة — الامتحانات {{ exam_type_ar }}</title>
+  <title>معاينة طباعة — الامتحانات {{ exam_type_ar }} ({{ print_style }})</title>
   <style>
     :root {
       --exam-print-body: 13px;
       --exam-print-header1: 15px;
-      --exam-print-header2: 13px;
-      --exam-print-table: 13px;
-      --exam-print-subhead: 12px;
-      --exam-print-time: 13px;
-      --exam-print-approval: 13px;
-      --exam-print-single-zoom: 0.88;
+      --exam-print-header2: 12px;
+      --exam-print-table: 12px;
+      --exam-print-subhead: 11px;
+      --exam-print-time: 12px;
+      --exam-print-approval: 11px;
+      --paper-w-mm: 297;
+      --paper-h-mm: 210;
     }
     body.font-size-small {
       --exam-print-body: 11px;
       --exam-print-header1: 13px;
-      --exam-print-header2: 11px;
-      --exam-print-table: 11px;
-      --exam-print-subhead: 10px;
-      --exam-print-time: 11px;
-      --exam-print-approval: 11px;
-      --exam-print-single-zoom: 0.8;
+      --exam-print-header2: 10px;
+      --exam-print-table: 10px;
+      --exam-print-subhead: 9px;
+      --exam-print-time: 10px;
+      --exam-print-approval: 10px;
     }
-    body.font-size-medium {
-      --exam-print-body: 13px;
-      --exam-print-header1: 15px;
+    body.font-size-large {
+      --exam-print-body: 14px;
+      --exam-print-header1: 17px;
       --exam-print-header2: 13px;
       --exam-print-table: 13px;
       --exam-print-subhead: 12px;
       --exam-print-time: 13px;
-      --exam-print-approval: 13px;
-      --exam-print-single-zoom: 0.88;
-    }
-    body.font-size-large {
-      --exam-print-body: 15px;
-      --exam-print-header1: 17px;
-      --exam-print-header2: 14px;
-      --exam-print-table: 15px;
-      --exam-print-subhead: 13px;
-      --exam-print-time: 14px;
-      --exam-print-approval: 14px;
-      --exam-print-single-zoom: 0.95;
+      --exam-print-approval: 12px;
     }
     body {
       font-family: Tahoma, 'Segoe UI', Arial, sans-serif;
       font-size: var(--exam-print-body);
-      line-height: 1.45;
+      line-height: 1.4;
       color: #111;
       margin: 0;
       padding: 14px 18px;
-      background: #fff;
+      background: #eef2f7;
     }
     .preview-banner {
       background: #e7f1ff;
@@ -66,39 +55,79 @@
       align-items: center;
       justify-content: space-between;
     }
-    .preview-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    .preview-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
     .preview-opt {
       display: inline-flex; align-items: center; gap: 6px;
       font-size: 13px; color: #0d3b66; cursor: pointer; user-select: none;
     }
     .preview-opt select {
-      font-size: 13px;
-      padding: 2px 6px;
-      border: 1px solid #94a3b8;
-      border-radius: 4px;
+      font-size: 13px; padding: 2px 6px;
+      border: 1px solid #94a3b8; border-radius: 4px;
     }
+    .style-pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .style-pills a {
+      display: inline-block; padding: 4px 10px; border-radius: 999px;
+      border: 1px solid #94a3b8; color: #0f172a; text-decoration: none;
+      font-size: 12px; background: #fff;
+    }
+    .style-pills a.is-active { background: #0d6efd; border-color: #0d6efd; color: #fff; font-weight: 700; }
+    .style-pills a.is-recommend { border-color: #198754; color: #0f5132; }
+    .style-pills a.is-recommend.is-active { background: #198754; border-color: #198754; color: #fff; }
     .btn-print {
       padding: 6px 14px; border: 1px solid #198754; background: #198754;
       color: #fff; border-radius: 4px; cursor: pointer; font-weight: 600;
     }
+    .fit-status {
+      font-size: 12px; color: #0f5132; margin: 0 0 10px;
+      padding: 8px 10px; background: #d1e7dd; border-right: 3px solid #198754;
+    }
+    .fit-status.is-warn { background: #fff3cd; border-right-color: #ffc107; color: #664d03; }
+    .paper-stage { display: flex; justify-content: center; margin: 0 auto 16px; }
+    .paper-frame {
+      background: #fff;
+      box-shadow: 0 8px 28px rgba(15, 23, 42, .14);
+      border: 1px solid #cbd5e1;
+      box-sizing: border-box;
+      overflow: hidden;
+      position: relative;
+      width: 100%;
+      max-width: 1200px;
+      padding: 12px 14px;
+    }
+    body.print-style-onepage .paper-frame {
+      width: min(100%, 1100px);
+      aspect-ratio: 297 / 210;
+      padding: 0;
+    }
+    body.print-style-onepage #printSheetWrap {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      box-sizing: border-box;
+      padding: 4mm;
+    }
+    #printSheet {
+      width: 100%;
+      box-sizing: border-box;
+      transform-origin: top center;
+    }
     .official-header {
       text-align: center;
-      margin: 0 0 10px;
-      padding-bottom: 6px;
+      margin: 0 0 8px;
+      padding-bottom: 5px;
       border-bottom: 1px solid #333;
     }
     .official-header .line1 {
       font-size: var(--exam-print-header1);
       font-weight: 700;
-      margin: 0 0 4px;
+      margin: 0 0 3px;
     }
     .official-header .line2 {
       font-size: var(--exam-print-header2);
       margin: 0;
       color: #222;
     }
-    .week-block { width: 100%; margin-bottom: 14px; }
-    .week-block .official-header { margin-top: 4px; }
+    .week-block { width: 100%; margin-bottom: 12px; }
     .exam-matrix-table {
       width: auto;
       max-width: 100%;
@@ -110,7 +139,7 @@
     .exam-matrix-table th,
     .exam-matrix-table td {
       border: 1px solid #334155;
-      padding: 6px 8px;
+      padding: 5px 7px;
       vertical-align: middle;
       text-align: center;
       white-space: nowrap;
@@ -121,11 +150,15 @@
       font-weight: 700;
     }
     .exam-matrix-table .date-header {
-      background: #f1f5f9;
+      background: #e8eef4;
       font-weight: 700;
       text-align: center;
       white-space: normal;
       max-width: 9.5rem;
+      vertical-align: middle;
+    }
+    .exam-matrix-table .date-header.date-header--merged {
+      background: #dbe4ee;
     }
     .exam-matrix-table .exam-time-band {
       background: #e2e8f0;
@@ -150,19 +183,49 @@
     .exam-matrix-table .exam-group-start { border-inline-start: 2px solid #64748b; }
     .muted { color: #64748b; }
     .hod-approval {
-      margin-top: 18px;
+      margin-top: 10px;
       text-align: center;
       font-size: var(--exam-print-approval);
-      line-height: 1.55;
+      line-height: 1.35;
       break-inside: avoid;
       page-break-inside: avoid;
     }
-    .hod-approval .hod-title { font-weight: 700; margin: 0 0 4px; }
-    .hod-approval .hod-line {
-      margin: 0;
-      letter-spacing: 0.02em;
+    .hod-approval .hod-title { font-weight: 700; margin: 0 0 2px; }
+    .hod-approval .hod-lines {
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 0 1.5rem;
     }
-    @page { size: A4 landscape; margin: 8mm; }
+    .hod-approval .hod-line { margin: 0; }
+
+    /* قائمة زمنية */
+    .exam-list-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: var(--exam-print-table);
+    }
+    .exam-list-table th,
+    .exam-list-table td {
+      border: 1px solid #64748b;
+      padding: 5px 8px;
+      text-align: right;
+      vertical-align: middle;
+    }
+    .exam-list-table th { background: #e8eef4; font-weight: 700; text-align: center; }
+    .exam-list-table .day-group {
+      background: #dbe4ee;
+      font-weight: 800;
+      text-align: center;
+    }
+    .exam-list-table td.col-time,
+    .exam-list-table td.col-room { text-align: center; }
+
+    body.print-style-onepage .official-header { margin: 0 0 4px; padding-bottom: 3px; }
+    body.print-style-onepage .official-header .line1 { font-size: 13px; }
+    body.print-style-onepage .official-header .line2 { font-size: 10.5px; }
+    body.print-style-onepage .exam-matrix-table th,
+    body.print-style-onepage .exam-matrix-table td { padding: 3px 4px; }
+    body.print-style-onepage .hod-approval { margin-top: 6px; font-size: 10px; line-height: 1.25; }
+    body.print-style-onepage .week-block { margin-bottom: 4px; }
+
     body.print-mode-multi .week-block {
       break-after: page;
       page-break-after: always;
@@ -178,26 +241,46 @@
     }
     body.print-mode-single .week-block .official-header.repeat-header { display: none; }
     body.print-mode-single .week-block:first-child .official-header.repeat-header { display: block; }
+
+    @page { size: A4 landscape; margin: 6mm; }
     @media print {
       .no-print { display: none !important; }
-      body { padding: 0; }
-      body.print-mode-single {
-        zoom: var(--exam-print-single-zoom);
+      body { padding: 0; background: #fff !important; }
+      .paper-stage, .paper-frame {
+        box-shadow: none !important;
+        border: 0 !important;
+        width: 100% !important;
+        max-width: none !important;
+        aspect-ratio: auto !important;
+        padding: 0 !important;
+        overflow: visible !important;
       }
-      body.print-mode-single .exam-matrix-table th,
-      body.print-mode-single .exam-matrix-table td { padding: 4px 5px; }
+      body.print-fit-page #printSheetWrap {
+        overflow: hidden !important;
+        padding: 0 !important;
+      }
+      body.print-fit-page #printSheetWrap {
+        height: auto !important;
+      }
+      /* يُضبط الارتفاع من JS بعد الـ scale — لا تُلغَى */
+      body.print-fit-page.print-style-onepage #printSheetWrap {
+        height: var(--fit-wrap-h, auto) !important;
+      }
     }
   </style>
 </head>
-<body class="print-mode-{{ print_mode }} font-size-medium">
+<body class="print-style-{{ print_style|default('official') }} print-mode-{{ print_mode }} font-size-medium{% if print_style|default('official') == 'onepage' %} print-fit-page{% endif %}">
   <div class="preview-banner no-print">
-    <span><strong>معاينة طباعة الامتحانات</strong> — راجع ثم اطبع أو احفظ PDF.</span>
+    <div>
+      <strong>معاينة طباعة الامتحانات {{ exam_type_ar }}</strong>
+      <div class="style-pills mt-1" id="stylePills"></div>
+    </div>
     <div class="preview-actions">
-      <label class="preview-opt">
+      <label class="preview-opt" id="modeMultiWrap"{% if print_style == 'onepage' or print_style == 'list' %} style="display:none"{% endif %}>
         <input type="radio" name="printMode" value="multi" {% if print_mode == 'multi' %}checked{% endif %}>
         عدة صفحات
       </label>
-      <label class="preview-opt">
+      <label class="preview-opt" id="modeSingleWrap"{% if print_style == 'onepage' or print_style == 'list' %} style="display:none"{% endif %}>
         <input type="radio" name="printMode" value="single" {% if print_mode == 'single' %}checked{% endif %}>
         صفحة واحدة
       </label>
@@ -209,11 +292,24 @@
           <option value="large">كبير</option>
         </select>
       </label>
+      <label class="preview-opt" id="optHodWrap">
+        <input type="checkbox" id="optHod" checked>
+        اعتماد رئيس القسم
+      </label>
       <button type="button" class="btn-print" id="btnPreviewPrint">طباعة / حفظ PDF</button>
     </div>
   </div>
+  <p class="fit-status no-print" id="fitStatus" style="display:none"></p>
 
-  <div id="printRoot"></div>
+  <div class="paper-stage">
+    <div class="paper-frame">
+      <div id="printSheetWrap">
+        <div id="printSheet">
+          <div id="printRoot"></div>
+        </div>
+      </div>
+    </div>
+  </div>
 
 <script>
 const ROWS = {{ rows|tojson }};
@@ -221,6 +317,7 @@ const META = {
   university: {{ university_name_ar|tojson }},
   college: {{ college_name_ar|tojson }},
   department: {{ department_name_ar|tojson }},
+  examType: {{ exam_type|tojson }},
   examTypeAr: {{ exam_type_ar|tojson }},
   term: {{ term_label|tojson }},
   generatedAt: {{ generated_at|tojson }},
@@ -228,6 +325,7 @@ const META = {
   end: {{ end_date|tojson }},
   time: {{ exam_time|tojson }},
   parallel: {{ parallel_columns|int }},
+  style: {{ print_style|tojson }},
 };
 
 function esc(s){
@@ -236,25 +334,53 @@ function esc(s){
 function datesBetween(start, end){
   const out = [];
   if (!start || !end) return out;
-  const s = new Date(start);
-  const e = new Date(end);
+  const s = new Date(start + 'T12:00:00');
+  const e = new Date(end + 'T12:00:00');
   if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime()) || s > e) return out;
   const c = new Date(s);
   let guard = 0;
-  const MAX_DAYS = 120;
+  const MAX_DAYS = 400;
   while (c <= e && guard < MAX_DAYS) {
-    out.push(c.toISOString().split('T')[0]);
+    const y = c.getFullYear();
+    const m = String(c.getMonth() + 1).padStart(2, '0');
+    const d = String(c.getDate()).padStart(2, '0');
+    out.push(`${y}-${m}-${d}`);
     c.setDate(c.getDate() + 1);
     guard += 1;
   }
   return out;
 }
 function fmtDate(d){
-  const x = new Date(d);
+  const x = new Date(d + 'T12:00:00');
   if (Number.isNaN(x.getTime())) return d;
   const days = ['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
   const months = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-  return `${days[x.getDay()]} ${x.getDate()} ${months[x.getMonth()]} (${d})`;
+  return `${days[x.getDay()]} ${x.getDate()} ${months[x.getMonth()]}`;
+}
+function fmtDateFull(d){
+  return `${fmtDate(d)} (${d})`;
+}
+function styleUrl(style){
+  const u = new URL(location.href);
+  u.searchParams.set('style', style);
+  if (style === 'onepage') u.searchParams.set('mode', 'single');
+  return u.pathname + '?' + u.searchParams.toString();
+}
+function renderStylePills(){
+  const wrap = document.getElementById('stylePills');
+  if (!wrap) return;
+  const styles = [
+    { id: 'onepage', label: 'صفحة واحدة ★', recommend: true },
+    { id: 'official', label: 'رسمي (شبكة)' },
+    { id: 'list', label: 'قائمة زمنية' },
+  ];
+  wrap.innerHTML = styles.map(s => {
+    const cls = [
+      s.id === META.style ? 'is-active' : '',
+      s.recommend ? 'is-recommend' : '',
+    ].filter(Boolean).join(' ');
+    return `<a class="${cls}" href="${esc(styleUrl(s.id))}">${esc(s.label)}</a>`;
+  }).join('');
 }
 function officialHeaderHtml(repeat){
   const period = (META.start && META.end) ? ` · الفترة: ${esc(META.start)} → ${esc(META.end)}` : '';
@@ -265,10 +391,13 @@ function officialHeaderHtml(repeat){
   </div>`;
 }
 function hodApprovalHtml(){
+  if (!document.getElementById('optHod')?.checked) return '';
   return `<div class="hod-approval">
     <p class="hod-title">اعتماد رئيس القسم</p>
-    <p class="hod-line">الاسم: ................................</p>
-    <p class="hod-line">التوقيع: ........................　　التاريخ: .... / .... / ........</p>
+    <div class="hod-lines">
+      <p class="hod-line">الاسم: ........................</p>
+      <p class="hod-line">التوقيع: ........................</p>
+    </div>
   </div>`;
 }
 function slotTriple(exam, groupIdx){
@@ -279,7 +408,12 @@ function slotTriple(exam, groupIdx){
       + `<td class="exam-col-room muted">—</td>`;
   }
   const room = String(exam.room || '').trim() || '—';
-  return `<td class="exam-col-course${startCls}">${esc(exam.course_name || '—')}</td>`
+  const course = esc(exam.course_name || '—');
+  const tg = exam.group_code_label || exam.teaching_group_label || '';
+  const courseHtml = tg
+    ? `${course} <span class="muted" style="font-weight:600;font-size:0.85em">(${esc(tg)})</span>`
+    : course;
+  return `<td class="exam-col-course${startCls}">${courseHtml}</td>`
     + `<td class="exam-col-instructor">${esc(exam.instructor || '—')}</td>`
     + `<td class="exam-col-room" dir="ltr" title="${esc(room)}">${esc(room)}</td>`;
 }
@@ -307,7 +441,7 @@ function buildMatrixTable(dates, rowsByDate, parallel, timeLabel){
     for (let r = 0; r < gridRows; r++) {
       html += '<tr>';
       if (r === 0) {
-        html += `<th class="date-header" rowspan="${gridRows}">${esc(fmtDate(d))}</th>`;
+        html += `<th class="date-header date-header--merged" rowspan="${gridRows}">${esc(fmtDateFull(d))}</th>`;
       }
       for (let g = 0; g < parallel; g++) {
         const exam = dayRows.length ? (dayRows[r * parallel + g] || null) : null;
@@ -319,11 +453,45 @@ function buildMatrixTable(dates, rowsByDate, parallel, timeLabel){
   html += '</tbody></table>';
   return html;
 }
+function buildListTable(dates, rowsByDate, timeLabel){
+  let html = '<table class="exam-list-table"><thead><tr>';
+  html += '<th style="width:18%">اليوم / التاريخ</th>';
+  html += '<th style="width:12%">الوقت</th>';
+  html += '<th>المقرر</th>';
+  html += '<th style="width:22%">الأستاذ</th>';
+  html += '<th style="width:12%">القاعة</th>';
+  html += '</tr></thead><tbody>';
+  dates.forEach((d) => {
+    const dayRows = (rowsByDate.get(d) || []).slice().sort((a, b) =>
+      String(a.course_name || '').localeCompare(String(b.course_name || ''), 'ar')
+    );
+    if (!dayRows.length) {
+      html += `<tr><td class="day-group" colspan="5">${esc(fmtDateFull(d))}</td></tr>`;
+      html += '<tr><td colspan="5" class="muted">لا امتحانات</td></tr>';
+      return;
+    }
+    dayRows.forEach((exam, idx) => {
+      html += '<tr>';
+      if (idx === 0) {
+        html += `<td class="day-group" rowspan="${dayRows.length}">${esc(fmtDateFull(d))}</td>`;
+      }
+      const t = String(exam.exam_time || timeLabel || '').trim() || '—';
+      const room = String(exam.room || '').trim() || '—';
+      const tg = exam.group_code_label || exam.teaching_group_label || '';
+      const course = esc(exam.course_name || '—') + (tg ? ` <span class="muted">(${esc(tg)})</span>` : '');
+      html += `<td class="col-time" dir="ltr">${esc(t)}</td>`;
+      html += `<td>${course}</td>`;
+      html += `<td>${esc(exam.instructor || '—')}</td>`;
+      html += `<td class="col-room" dir="ltr">${esc(room)}</td>`;
+      html += '</tr>';
+    });
+  });
+  html += '</tbody></table>';
+  return html;
+}
 function chunkWeeks(dates){
   const chunks = [];
-  for (let i = 0; i < dates.length; i += 7) {
-    chunks.push(dates.slice(i, i + 7));
-  }
+  for (let i = 0; i < dates.length; i += 7) chunks.push(dates.slice(i, i + 7));
   return chunks.length ? chunks : [[]];
 }
 function resolveDates(rows){
@@ -336,22 +504,9 @@ function resolveDates(rows){
   });
   return [...set].sort();
 }
-function render(){
-  const modeEl = document.querySelector('input[name="printMode"]:checked');
-  const mode = modeEl ? modeEl.value : 'multi';
-  document.body.classList.remove('print-mode-multi', 'print-mode-single');
-  document.body.classList.add(mode === 'single' ? 'print-mode-single' : 'print-mode-multi');
-
-  const parallel = META.parallel === 2 || META.parallel === 3 ? META.parallel : 1;
-  const timeLabel = META.time || '09:00-12:00';
-  const allDates = resolveDates(ROWS);
-  const occupied = new Set((ROWS || []).map((e) => e.exam_date).filter(Boolean));
-  // للطباعة: أخفِ الأيام الفارغة إن وُجدت امتحانات
-  const dates = occupied.size
-    ? allDates.filter((d) => occupied.has(d))
-    : allDates;
+function collectRowsByDate(rows){
   const rowsByDate = new Map();
-  (ROWS || []).forEach((e) => {
+  (rows || []).forEach((e) => {
     const d = String(e.exam_date || '').trim();
     if (!d) return;
     if (META.start && d < META.start) return;
@@ -359,25 +514,107 @@ function render(){
     if (!rowsByDate.has(d)) rowsByDate.set(d, []);
     rowsByDate.get(d).push(e);
   });
+  return rowsByDate;
+}
+function render(){
+  const style = META.style || 'official';
+  const modeEl = document.querySelector('input[name="printMode"]:checked');
+  let mode = modeEl ? modeEl.value : 'multi';
+  if (style === 'onepage' || style === 'list') mode = 'single';
+  document.body.classList.remove('print-mode-multi', 'print-mode-single');
+  document.body.classList.add(mode === 'single' ? 'print-mode-single' : 'print-mode-multi');
+
+  const parallel = META.parallel === 2 || META.parallel === 3 ? META.parallel : 1;
+  const timeLabel = META.time || '09:00-12:00';
+  const allDates = resolveDates(ROWS);
+  const occupied = [...new Set((ROWS || []).map((e) => String(e.exam_date || '').trim()).filter(Boolean))].sort();
+  // إن وُجدت امتحانات: اعتمد تواريخها مباشرة (أدق وأسرع من توليد كل أيام الفترة)
+  const dates = occupied.length
+    ? occupied.filter((d) => (!META.start || d >= META.start) && (!META.end || d <= META.end))
+    : allDates;
+  const rowsByDate = collectRowsByDate(ROWS);
 
   const root = document.getElementById('printRoot');
   if (!dates.length) {
     root.innerHTML = officialHeaderHtml(false)
       + '<p class="muted">لا توجد أيام/امتحانات للطباعة ضمن الفترة.</p>'
       + hodApprovalHtml();
+    queueMicrotask(fitToPage);
     return;
   }
 
-  const weeks = mode === 'single' ? [dates] : chunkWeeks(dates);
   let html = '';
-  weeks.forEach((weekDates, idx) => {
+  if (style === 'list') {
     html += '<div class="week-block">';
-    html += officialHeaderHtml(idx > 0);
-    html += buildMatrixTable(weekDates, rowsByDate, parallel, timeLabel);
+    html += officialHeaderHtml(false);
+    html += buildListTable(dates, rowsByDate, timeLabel);
     html += '</div>';
-  });
+  } else {
+    const weeks = mode === 'single' ? [dates] : chunkWeeks(dates);
+    weeks.forEach((weekDates, idx) => {
+      html += '<div class="week-block">';
+      html += officialHeaderHtml(idx > 0);
+      html += buildMatrixTable(weekDates, rowsByDate, parallel, timeLabel);
+      html += '</div>';
+    });
+  }
   html += hodApprovalHtml();
   root.innerHTML = html;
+  queueMicrotask(fitToPage);
+}
+
+function mmToPx(mm) {
+  return (mm / 25.4) * 96;
+}
+function applyScale(scale, natural) {
+  const sheet = document.getElementById('printSheet');
+  const sheetWrap = document.getElementById('printSheetWrap');
+  if (!sheet || !sheetWrap) return;
+  if (scale < 0.998) {
+    sheet.style.transformOrigin = 'top center';
+    sheet.style.transform = 'scale(' + scale.toFixed(4) + ')';
+    sheet.style.width = (100 / scale).toFixed(3) + '%';
+  } else {
+    sheet.style.transform = '';
+    sheet.style.width = '';
+  }
+  const h = natural.h || sheet.scrollHeight || sheet.offsetHeight || 0;
+  const wrapH = Math.ceil(h * Math.min(scale, 1));
+  sheetWrap.style.height = wrapH + 'px';
+  document.documentElement.style.setProperty('--fit-wrap-h', wrapH + 'px');
+}
+function fitToPage() {
+  if (!document.body.classList.contains('print-fit-page')) {
+    const sheet = document.getElementById('printSheet');
+    const sheetWrap = document.getElementById('printSheetWrap');
+    if (sheet) { sheet.style.transform = ''; sheet.style.width = ''; }
+    if (sheetWrap) sheetWrap.style.height = '';
+    const fitStatus = document.getElementById('fitStatus');
+    if (fitStatus) fitStatus.style.display = 'none';
+    return;
+  }
+  const sheet = document.getElementById('printSheet');
+  const fitStatus = document.getElementById('fitStatus');
+  if (!sheet) return;
+  sheet.style.transform = '';
+  sheet.style.width = '';
+  const natural = { w: sheet.scrollWidth || sheet.offsetWidth, h: sheet.scrollHeight || sheet.offsetHeight };
+  const page = {
+    w: mmToPx(297 - 12),
+    h: mmToPx(210 - 12),
+  };
+  let scale = Math.min(page.w / Math.max(natural.w, 1), page.h / Math.max(natural.h, 1), 1);
+  const minScale = 0.55;
+  if (scale < minScale) scale = minScale;
+  applyScale(scale, natural);
+  if (fitStatus) {
+    fitStatus.style.display = '';
+    const pct = Math.round(scale * 100);
+    fitStatus.classList.toggle('is-warn', scale < 0.88);
+    fitStatus.textContent = scale >= 0.998
+      ? 'المحتوى يلائم صفحة A4 أفقية بدون تصغير.'
+      : ('تم تصغير المحتوى إلى ' + pct + '% لصفحة واحدة (A4 أفقي).');
+  }
 }
 
 const FONT_LS_KEY = 'exam_print_font_size';
@@ -387,23 +624,34 @@ function applyFontSize(size){
   document.body.classList.add('font-size-' + allowed);
   const sel = document.getElementById('examPrintFontSize');
   if (sel) sel.value = allowed;
-  try { localStorage.setItem(FONT_LS_KEY, allowed); } catch (_e) {}
+  try { localStorage.setItem(FONT_SIZE_KEY, allowed); } catch (_e) {}
+  render();
 }
+
+renderStylePills();
 document.querySelectorAll('input[name="printMode"]').forEach((el) => {
   el.addEventListener('change', render);
 });
+document.getElementById('optHod')?.addEventListener('change', render);
 const fontSizeEl = document.getElementById('examPrintFontSize');
 if (fontSizeEl) {
   fontSizeEl.addEventListener('change', () => applyFontSize(fontSizeEl.value));
   let saved = 'medium';
   try {
-    const raw = localStorage.getItem(FONT_LS_KEY);
+    const raw = localStorage.getItem(FONT_SIZE_KEY);
     if (raw === 'small' || raw === 'medium' || raw === 'large') saved = raw;
   } catch (_e) {}
   applyFontSize(saved);
+} else {
+  render();
 }
-document.getElementById('btnPreviewPrint')?.addEventListener('click', () => window.print());
-render();
+document.getElementById('btnPreviewPrint')?.addEventListener('click', () => {
+  fitToPage();
+  setTimeout(() => window.print(), 50);
+});
+window.addEventListener('resize', () => {
+  if (document.body.classList.contains('print-fit-page')) fitToPage();
+});
 </script>
 </body>
 </html>

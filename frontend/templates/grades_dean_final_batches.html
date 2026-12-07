@@ -6,129 +6,276 @@
   <title>اعتماد حزم الدرجات النهائية</title>
   <link href="/static/vendor/bootstrap/bootstrap.rtl.min.css" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
+  <style>
+    .gdb-meta { font-size: .78rem; color: var(--bs-secondary-color); }
+    .gdb-actions .btn { white-space: nowrap; }
+    #batchList .list-group-item { padding: .7rem .9rem; }
+    #batchList .list-group-item.active { background: var(--bs-primary); border-color: var(--bs-primary); }
+  </style>
 </head>
 <body>
-  {% include "base_nav.html" %}
-  <main class="container-main container-1100">
-    <div class="page-header">
-      <h1 class="page-title">اعتماد ونشر الدرجات النهائية</h1>
-      <p class="page-subtitle">حزم الأقسام المرسلة — اعتماد ونشر للطلبة</p>
+{% include "base_nav.html" %}
+<main class="container-main container-1100 theme-formal">
+  <div id="pageAlert" class="alert d-none mb-3" role="alert"></div>
+  <div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2">
+    <div>
+      <h1 class="page-title">اعتماد حزم الدرجات النهائية</h1>
+      <p class="page-subtitle mb-0">حزم الأقسام المرسلة — معاينة ثم اعتماد ونشر للطلبة</p>
     </div>
+    <div class="d-flex gap-2 flex-wrap">
+      <a href="/grade_drafts" class="btn btn-outline-secondary btn-sm">← مسودات الدرجات</a>
+    </div>
+  </div>
 
-    <div id="loadMsg" class="text-muted py-3">جاري التحميل…</div>
-    <div class="row g-3">
-      <div class="col-md-5">
-        <div class="card">
-          <div class="card-header fw-semibold">الأقسام</div>
-          <div class="list-group list-group-flush" id="batchList"></div>
+  <div class="card shadow-sm mb-3">
+    <div class="card-body py-2">
+      <div class="row g-2 align-items-end">
+        <div class="col-md-5">
+          <label class="form-label small mb-1" for="batchSearch">بحث</label>
+          <input type="search" id="batchSearch" class="form-control form-control-sm" placeholder="اسم القسم أو الفصل…" autocomplete="off">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small mb-1" for="statusFilter">الحالة</label>
+          <select id="statusFilter" class="form-select form-select-sm">
+            <option value="">الكل</option>
+            <option value="submitted_to_dean">بانتظار الاعتماد</option>
+            <option value="returned_to_hod">مُعاد للقسم</option>
+            <option value="published">منشور</option>
+            <option value="collecting">جمع</option>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <span class="badge bg-light text-dark border" id="batchCount">0</span>
+          <span class="small text-muted ms-1">حزمة</span>
         </div>
       </div>
-      <div class="col-md-7">
-        <div class="card d-none" id="detailCard">
-          <div class="card-header fw-semibold" id="detailTitle">تفاصيل الحزمة</div>
-          <div class="card-body">
-            <div class="small text-muted mb-2" id="detailMeta"></div>
-            <div class="table-responsive mb-3">
-              <table class="table table-sm">
-                <thead><tr><th>المقرر</th><th>الأستاذ</th><th>الحالة</th></tr></thead>
-                <tbody id="detailDrafts"></tbody>
-              </table>
-            </div>
-            <textarea id="deanNote" class="form-control form-control-sm mb-2" rows="2" placeholder="ملاحظة عند الإرجاع (اختياري)"></textarea>
-            <div class="d-flex gap-2 flex-wrap">
-              <button type="button" class="btn btn-success btn-sm" id="btnPublish">اعتماد ونشر للطلبة</button>
-              <button type="button" class="btn btn-outline-danger btn-sm" id="btnReturn">إرجاع لرئيس القسم</button>
-            </div>
-            <div id="detailFeedback" class="small mt-2"></div>
+    </div>
+  </div>
+
+  <div id="loadMsg" class="text-muted py-2">جاري التحميل…</div>
+
+  <div class="row g-3">
+    <div class="col-lg-4">
+      <div class="card shadow-sm">
+        <div class="card-header py-2 fw-semibold">الأقسام</div>
+        <div class="list-group list-group-flush" id="batchList"></div>
+      </div>
+    </div>
+    <div class="col-lg-8">
+      <div class="card shadow-sm d-none" id="detailCard">
+        <div class="card-header py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <strong id="detailTitle">تفاصيل الحزمة</strong>
+          <span class="badge bg-light text-dark border" id="detailStatusBadge">—</span>
+        </div>
+        <div class="card-body">
+          <div class="small text-muted mb-2" id="detailMeta"></div>
+          <div class="table-responsive mb-3">
+            <table class="table table-sm table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>المقرر</th>
+                  <th>الأستاذ</th>
+                  <th>المرحلة</th>
+                  <th>الحالة</th>
+                </tr>
+              </thead>
+              <tbody id="detailDrafts"></tbody>
+            </table>
           </div>
+          <label class="form-label small mb-1" for="deanNote">ملاحظة عند الإرجاع (اختياري)</label>
+          <textarea id="deanNote" class="form-control form-control-sm mb-2" rows="2" placeholder="سبب الإرجاع لرئيس القسم"></textarea>
+          <div class="d-flex gap-2 flex-wrap gdb-actions">
+            <button type="button" class="btn btn-success btn-sm" id="btnPublish">اعتماد ونشر للطلبة</button>
+            <button type="button" class="btn btn-outline-danger btn-sm" id="btnReturn">إرجاع لرئيس القسم</button>
+          </div>
+          <div id="detailFeedback" class="small mt-2"></div>
         </div>
-        <div id="detailEmpty" class="text-muted">اختر حزمة من القائمة.</div>
+      </div>
+      <div id="detailEmpty" class="card shadow-sm">
+        <div class="card-body text-muted small">اختر حزمة من القائمة للمعاينة والاعتماد.</div>
       </div>
     </div>
-  </main>
-  <script>
-    let selectedId = null;
-    const statusAr = {
-      submitted_to_dean: 'بانتظار الاعتماد',
-      returned_to_hod: 'مُعاد',
-      published: 'منشور',
-      collecting: 'جمع'
-    };
+  </div>
+</main>
+<script>
+  let selectedId = null;
+  let allBatches = [];
+  const statusAr = {
+    submitted_to_dean: 'بانتظار الاعتماد',
+    returned_to_hod: 'مُعاد',
+    published: 'منشور',
+    collecting: 'جمع'
+  };
+  const draftStatusAr = {
+    Draft: 'مسودة', Submitted: 'مرسلة', Approved: 'معتمدة', Rejected: 'مرفوضة'
+  };
+  const phaseAr = { partial: 'جزئي', final: 'نهائي', combined: 'مجمّع' };
 
-    function esc(s) { return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+  function esc(s) {
+    if (typeof window.escapeHtml === 'function') return window.escapeHtml(s);
+    return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+  function soJsonHeaders() {
+    const m = document.querySelector('meta[name="csrf-token"]');
+    const t = m ? (m.getAttribute('content') || '').trim() : '';
+    const h = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
+    if (t) h['X-CSRFToken'] = t;
+    return h;
+  }
+  function soPostHeaders() {
+    const m = document.querySelector('meta[name="csrf-token"]');
+    const t = m ? (m.getAttribute('content') || '').trim() : '';
+    const h = { 'Accept': 'application/json' };
+    if (t) h['X-CSRFToken'] = t;
+    return h;
+  }
+  function pageMsg(kind, text) {
+    const el = document.getElementById('pageAlert');
+    if (!el) return;
+    if (!text) { el.className = 'alert d-none mb-3'; el.textContent = ''; return; }
+    el.className = 'alert alert-' + (kind || 'info') + ' mb-3 py-2 small';
+    el.textContent = text;
+  }
+  function statusBadgeCls(st) {
+    if (st === 'submitted_to_dean') return 'bg-warning text-dark';
+    if (st === 'published') return 'bg-success';
+    if (st === 'returned_to_hod') return 'bg-danger';
+    return 'bg-secondary';
+  }
 
-    async function loadBatches() {
-      const r = await fetch('/grades/dean/final_batches', { credentials: 'include' });
-      const j = await r.json().catch(() => null);
-      document.getElementById('loadMsg').classList.add('d-none');
-      const list = document.getElementById('batchList');
-      const batches = (j && j.batches) || [];
-      if (!batches.length) {
-        list.innerHTML = '<div class="list-group-item text-muted">لا توجد حزم.</div>';
-        return;
-      }
-      list.innerHTML = batches.map(b => `
-        <button type="button" class="list-group-item list-group-item-action batch-item" data-id="${b.id}">
-          <div class="fw-semibold">${esc(b.department_name || ('قسم #' + b.department_id))}</div>
-          <div class="small text-muted">${esc(b.semester || '')} — ${statusAr[b.status] || b.status} — ${b.completion_percent || 0}%</div>
-        </button>`).join('');
-      list.querySelectorAll('.batch-item').forEach(el => {
-        el.addEventListener('click', () => openBatch(Number(el.dataset.id)));
-      });
+  function renderBatchList() {
+    const list = document.getElementById('batchList');
+    const countEl = document.getElementById('batchCount');
+    const q = (document.getElementById('batchSearch')?.value || '').trim().toLowerCase();
+    const stF = (document.getElementById('statusFilter')?.value || '').trim();
+    let batches = allBatches.slice();
+    if (q) {
+      batches = batches.filter(b =>
+        ((b.department_name || '') + ' ' + (b.semester || '')).toLowerCase().includes(q)
+      );
     }
-
-    async function openBatch(id) {
-      selectedId = id;
-      const r = await fetch('/grades/dean/final_batches/' + id, { credentials: 'include' });
-      const j = await r.json().catch(() => null);
-      if (!r.ok) return;
-      const b = j.batch || {};
-      document.getElementById('detailEmpty').classList.add('d-none');
-      document.getElementById('detailCard').classList.remove('d-none');
-      document.getElementById('detailTitle').textContent = b.department_name || ('قسم #' + b.department_id);
-      document.getElementById('detailMeta').textContent =
-        `الفصل: ${b.semester || ''} | الحالة: ${statusAr[b.status] || b.status} | المقررات: ${(b.drafts || []).length}`;
-      document.getElementById('detailDrafts').innerHTML = (b.drafts || []).map(d =>
-        `<tr><td>${esc(d.course_name)}</td><td>${esc(d.instructor_name)}</td><td>${esc(d.status)}</td></tr>`
-      ).join('') || '<tr><td colspan="3" class="text-muted">—</td></tr>';
-      const canAct = b.status === 'submitted_to_dean';
-      document.getElementById('btnPublish').disabled = !canAct;
-      document.getElementById('btnReturn').disabled = !canAct;
-      document.getElementById('detailFeedback').textContent = '';
+    if (stF) batches = batches.filter(b => String(b.status || '') === stF);
+    if (countEl) countEl.textContent = String(batches.length);
+    if (!batches.length) {
+      list.innerHTML = '<div class="list-group-item text-muted small">لا توجد حزم مطابقة.</div>';
+      return;
     }
-
-    document.getElementById('btnPublish').addEventListener('click', async () => {
-      if (!selectedId) return;
-      const fb = document.getElementById('detailFeedback');
-      fb.textContent = 'جاري النشر…';
-      const r = await fetch('/grades/dean/final_batches/' + selectedId + '/publish', {
-        method: 'POST', credentials: 'include'
-      });
-      const j = await r.json().catch(() => null);
-      fb.className = 'small ' + (r.ok ? 'text-success' : 'text-danger');
-      fb.textContent = r.ok
-        ? ('تم النشر — ' + (j.published_grades || 0) + ' سجل')
-        : ((j && j.message) || 'فشل');
-      loadBatches();
-      if (selectedId) openBatch(selectedId);
+    list.innerHTML = batches.map(b => {
+      const active = Number(b.id) === Number(selectedId) ? ' active' : '';
+      return `
+        <button type="button" class="list-group-item list-group-item-action batch-item${active}" data-id="${b.id}">
+          <div class="d-flex justify-content-between align-items-start gap-2">
+            <div>
+              <div class="fw-semibold small">${esc(b.department_name || ('قسم #' + b.department_id))}</div>
+              <div class="gdb-meta">${esc(b.semester || '—')} · ${b.completion_percent || 0}%</div>
+            </div>
+            <span class="badge ${statusBadgeCls(b.status)}">${esc(statusAr[b.status] || b.status || '—')}</span>
+          </div>
+        </button>`;
+    }).join('');
+    list.querySelectorAll('.batch-item').forEach(el => {
+      el.addEventListener('click', () => openBatch(Number(el.dataset.id)));
     });
+  }
 
-    document.getElementById('btnReturn').addEventListener('click', async () => {
-      if (!selectedId) return;
-      const fb = document.getElementById('detailFeedback');
-      const r = await fetch('/grades/dean/final_batches/' + selectedId + '/return', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ note: document.getElementById('deanNote').value || '' })
-      });
-      const j = await r.json().catch(() => null);
-      fb.className = 'small ' + (r.ok ? 'text-success' : 'text-danger');
-      fb.textContent = r.ok ? 'تم الإرجاع لرئيس القسم.' : ((j && j.message) || 'فشل');
-      loadBatches();
+  async function loadBatches() {
+    pageMsg('', '');
+    const r = await fetch('/grades/dean/final_batches', { credentials: 'include' });
+    const j = await r.json().catch(() => null);
+    document.getElementById('loadMsg').classList.add('d-none');
+    if (!r.ok) {
+      pageMsg('danger', (j && j.message) || 'تعذر تحميل الحزم');
+      allBatches = [];
+      renderBatchList();
+      return;
+    }
+    allBatches = (j && j.batches) || [];
+    renderBatchList();
+    const waiting = allBatches.filter(b => b.status === 'submitted_to_dean').length;
+    if (waiting) pageMsg('info', waiting + ' حزمة بانتظار الاعتماد.');
+  }
+
+  async function openBatch(id) {
+    selectedId = id;
+    renderBatchList();
+    const r = await fetch('/grades/dean/final_batches/' + id, { credentials: 'include' });
+    const j = await r.json().catch(() => null);
+    if (!r.ok) {
+      pageMsg('danger', (j && j.message) || 'تعذر فتح الحزمة');
+      return;
+    }
+    const b = j.batch || {};
+    document.getElementById('detailEmpty').classList.add('d-none');
+    document.getElementById('detailCard').classList.remove('d-none');
+    document.getElementById('detailTitle').textContent = b.department_name || ('قسم #' + b.department_id);
+    const stBadge = document.getElementById('detailStatusBadge');
+    stBadge.className = 'badge ' + statusBadgeCls(b.status);
+    stBadge.textContent = statusAr[b.status] || b.status || '—';
+    document.getElementById('detailMeta').textContent =
+      'الفصل: ' + (b.semester || '—') +
+      ' · المقررات: ' + ((b.drafts || []).length) +
+      (b.hod_note ? (' · ملاحظة القسم: ' + b.hod_note) : '');
+    const drafts = b.drafts || [];
+    document.getElementById('detailDrafts').innerHTML = drafts.length
+      ? drafts.map(d =>
+          '<tr><td>' + esc(d.course_name) + '</td>' +
+          '<td>' + esc(d.instructor_name || '—') + '</td>' +
+          '<td><span class="badge bg-light text-dark border">' + esc(phaseAr[d.draft_phase] || d.draft_phase || '—') + '</span></td>' +
+          '<td><span class="badge bg-secondary">' + esc(draftStatusAr[d.status] || d.status || '—') + '</span></td></tr>'
+        ).join('')
+      : '<tr><td colspan="4" class="text-muted text-center">لا مقررات في الحزمة.</td></tr>';
+    const canAct = b.status === 'submitted_to_dean';
+    document.getElementById('btnPublish').disabled = !canAct;
+    document.getElementById('btnReturn').disabled = !canAct;
+    document.getElementById('detailFeedback').textContent = '';
+  }
+
+  document.getElementById('batchSearch').addEventListener('input', renderBatchList);
+  document.getElementById('statusFilter').addEventListener('change', renderBatchList);
+
+  document.getElementById('btnPublish').addEventListener('click', async () => {
+    if (!selectedId) return;
+    if (!confirm('اعتماد الحزمة ونشر الدرجات النهائية للطلبة؟')) return;
+    const fb = document.getElementById('detailFeedback');
+    const btn = document.getElementById('btnPublish');
+    fb.className = 'small text-muted';
+    fb.textContent = 'جاري النشر…';
+    btn.disabled = true;
+    const r = await fetch('/grades/dean/final_batches/' + selectedId + '/publish', {
+      method: 'POST',
+      credentials: 'include',
+      headers: soPostHeaders(),
+      body: '{}'
     });
+    const j = await r.json().catch(() => null);
+    fb.className = 'small ' + (r.ok ? 'text-success' : 'text-danger');
+    fb.textContent = r.ok
+      ? ('تم النشر — ' + (j.published_grades || 0) + ' سجل')
+      : ((j && j.message) || 'فشل');
+    if (r.ok) pageMsg('success', fb.textContent);
+    else pageMsg('danger', fb.textContent);
+    await loadBatches();
+    if (selectedId) openBatch(selectedId);
+  });
 
-    loadBatches();
-  </script>
+  document.getElementById('btnReturn').addEventListener('click', async () => {
+    if (!selectedId) return;
+    if (!confirm('إرجاع الحزمة لرئيس القسم؟')) return;
+    const fb = document.getElementById('detailFeedback');
+    const r = await fetch('/grades/dean/final_batches/' + selectedId + '/return', {
+      method: 'POST',
+      credentials: 'include',
+      headers: soJsonHeaders(),
+      body: JSON.stringify({ note: document.getElementById('deanNote').value || '' })
+    });
+    const j = await r.json().catch(() => null);
+    fb.className = 'small ' + (r.ok ? 'text-success' : 'text-danger');
+    fb.textContent = r.ok ? 'تم الإرجاع لرئيس القسم.' : ((j && j.message) || 'فشل');
+    if (r.ok) pageMsg('success', 'تم إرجاع الحزمة للقسم.');
+    await loadBatches();
+  });
+
+  loadBatches();
+</script>
 </body>
 </html>

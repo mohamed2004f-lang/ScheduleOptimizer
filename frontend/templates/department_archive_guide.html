@@ -6,6 +6,22 @@
   <title>دليل أرشفة القسم</title>
   <link href="/static/vendor/bootstrap/bootstrap.rtl.min.css" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
+  <style>
+    .guide-type-card { border: 1px solid var(--bs-border-color); border-radius: .5rem; padding: .85rem; height: 100%; }
+    .guide-type-card .meta { font-size: .78rem; color: var(--bs-secondary-color); }
+    .guide-toc a { text-decoration: none; }
+    .guide-draft {
+      white-space: pre-wrap;
+      font-size: .8rem;
+      background: var(--bs-tertiary-bg, #f8f9fa);
+      border: 1px solid var(--bs-border-color);
+      border-radius: .375rem;
+      padding: .75rem;
+      max-height: 220px;
+      overflow: auto;
+      direction: rtl;
+    }
+  </style>
 </head>
 <body>
   {% include "base_nav.html" %}
@@ -14,58 +30,114 @@
     {% set qa_crumb_mid_label = 'أرشيف القسم' %}
     {% set qa_crumb_title = 'دليل الأرشفة' %}
     {% include 'partials/quality_breadcrumb.html' %}
-    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+
+    <div class="page-header d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
       <div>
         <h1 class="page-title h4 mb-1"><i class="fa-solid fa-book text-primary"></i> دليل أرشفة القسم</h1>
-        <p class="text-muted small mb-0">قواعد التسمية، أنواع السجلات، قوالب جاهزة، وسياسة الربط اليدوي بالاعتماد.</p>
+        <p class="page-subtitle mb-0">قواعد التسمية · أنواع السجلات · قوالب جاهزة · سياسة الربط اليدوي</p>
       </div>
-      <a class="btn btn-outline-secondary btn-sm" href="/academic_quality/archive">العودة للأرشيف</a>
-    </div>
-
-    {% for sec in catalog.guide_sections %}
-    <div class="card mb-3 border-0 border-start border-primary border-4 shadow-sm">
-      <div class="card-body">
-        <h2 class="h6">{{ sec.title_ar }}</h2>
-        <p class="mb-0 small">{{ sec.body_ar }}</p>
+      <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-primary btn-sm" href="/academic_quality/archive">فتح الأرشيف</a>
+        <a class="btn btn-outline-info btn-sm" href="/academic_quality/archive/shared">مشارَك معي</a>
       </div>
     </div>
-    {% endfor %}
 
-    <h2 class="h5 mt-4">السجلات الخمسة</h2>
-    <div class="table-responsive mb-4">
-      <table class="table table-sm table-bordered align-middle">
-        <thead class="table-light">
-          <tr>
-            <th>السجل</th>
-            <th>أمثلة</th>
-            <th>مثال تسمية</th>
-            <th>قالب</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for t in record_types %}
-          <tr>
-            <td><strong>{{ t.title_ar }}</strong></td>
-            <td class="small">{{ t.examples_ar }}</td>
-            <td class="small font-monospace" dir="ltr">{{ catalog.naming_examples.get(t.code, '') }}</td>
-            <td>
-              <a class="btn btn-outline-primary btn-sm"
-                 href="/academic_quality/api/archive/templates/{{ t.code }}">تنزيل قالب نصي</a>
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+    <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+      <input id="guideSearch" class="form-control form-control-sm so-max-260" placeholder="بحث في الدليل أو الأنواع…">
+      <nav class="guide-toc d-flex flex-wrap gap-2 small">
+        <a class="btn btn-sm btn-outline-secondary" href="#secRules">القواعد</a>
+        <a class="btn btn-sm btn-outline-secondary" href="#secTypes">السجلات</a>
+        <a class="btn btn-sm btn-outline-secondary" href="#secDrafts">القوالب</a>
+        <a class="btn btn-sm btn-outline-secondary" href="#secNaming">التسمية</a>
+      </nav>
     </div>
 
-    <div class="alert alert-light border small">
-      <strong>الصيغة العامة للتسمية:</strong>
-      <code dir="ltr">{{ catalog.naming_pattern_ar }}</code>
+    <div id="secRules" class="mb-3">
+      {% for sec in catalog.guide_sections %}
+      <div class="card shadow-sm mb-2 guide-block" data-q="{{ (sec.title_ar ~ ' ' ~ sec.body_ar)|e }}">
+        <div class="card-body py-3">
+          <h2 class="h6 mb-1">{{ sec.title_ar }}</h2>
+          <p class="mb-0 small text-muted">{{ sec.body_ar }}</p>
+        </div>
+      </div>
+      {% endfor %}
     </div>
 
-    <div class="alert alert-warning small">
-      <strong>تذكير:</strong> ربط الأرشيف بمؤشرات QAA يبقى يدوياً بعد مراجعة الاقتراح. المساعد لا يعتمد الامتثال تلقائياً.
+    <div id="secTypes" class="mb-4">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h5 mb-0">السجلات الخمسة</h2>
+        <span class="small text-muted" id="typesCount">{{ record_types|length }} أنواع</span>
+      </div>
+      <div class="row g-3" id="typesGrid">
+        {% for t in record_types %}
+        <div class="col-md-6 col-lg-4 guide-type" data-code="{{ t.code }}" data-q="{{ (t.title_ar ~ ' ' ~ t.examples_ar ~ ' ' ~ (catalog.naming_examples.get(t.code, '') or ''))|e }}">
+          <div class="guide-type-card">
+            <div class="fw-semibold mb-1">{{ t.title_ar }}</div>
+            <div class="meta mb-2">{{ t.examples_ar }}</div>
+            <div class="meta mb-2" dir="ltr"><code>{{ catalog.naming_examples.get(t.code, '') }}</code></div>
+            <a class="btn btn-sm btn-outline-primary" href="/academic_quality/api/archive/templates/{{ t.code }}">تنزيل قالب نصي</a>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div id="secDrafts" class="mb-4">
+      <h2 class="h5 mb-2">معاينة القوالب</h2>
+      <p class="small text-muted mb-2">نص القالب كما يولّده المساعد — يمكن تنزيله كملف من بطاقة النوع أعلاه.</p>
+      <div class="row g-3">
+        {% for t in record_types %}
+        {% set draft = drafts.get(t.code) if drafts else none %}
+        {% if draft %}
+        <div class="col-lg-6 guide-draft-wrap" data-q="{{ (t.title_ar ~ ' ' ~ draft)|e }}">
+          <div class="card shadow-sm h-100">
+            <div class="card-header py-2 d-flex justify-content-between align-items-center">
+              <strong class="small">{{ t.title_ar }}</strong>
+              <a class="btn btn-sm btn-outline-secondary" href="/academic_quality/api/archive/templates/{{ t.code }}">تنزيل</a>
+            </div>
+            <div class="card-body py-2">
+              <pre class="guide-draft mb-0">{{ draft.replace('{title_ar}', 'موضوع الوثيقة').replace('{department_name_ar}', 'القسم').replace('{doc_date}', 'YYYY-MM-DD').replace('{ref_number}', '—').replace('{party_ar}', '—').replace('{body_text}', '…') }}</pre>
+            </div>
+          </div>
+        </div>
+        {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+
+    <div id="secNaming" class="mb-3">
+      <div class="alert alert-light border small mb-2">
+        <strong>الصيغة العامة للتسمية:</strong>
+        <code dir="ltr" class="ms-1">{{ catalog.naming_pattern_ar }}</code>
+      </div>
+      <div class="alert alert-warning small mb-0">
+        <strong>تذكير:</strong> ربط الأرشيف بمؤشرات QAA يبقى يدوياً بعد مراجعة الاقتراح. المساعد لا يعتمد الامتثال تلقائياً.
+      </div>
     </div>
   </main>
+  <script>
+  (function () {
+    function filterGuide() {
+      const q = (document.getElementById('guideSearch').value || '').trim().toLowerCase();
+      let nTypes = 0;
+      document.querySelectorAll('.guide-block').forEach(function (el) {
+        const blob = (el.getAttribute('data-q') || '').toLowerCase();
+        el.classList.toggle('d-none', !!(q && blob.indexOf(q) === -1));
+      });
+      document.querySelectorAll('.guide-type').forEach(function (el) {
+        const blob = (el.getAttribute('data-q') || '').toLowerCase();
+        const show = !q || blob.indexOf(q) !== -1;
+        el.classList.toggle('d-none', !show);
+        if (show) nTypes += 1;
+      });
+      document.querySelectorAll('.guide-draft-wrap').forEach(function (el) {
+        const blob = (el.getAttribute('data-q') || '').toLowerCase();
+        el.classList.toggle('d-none', !!(q && blob.indexOf(q) === -1));
+      });
+      document.getElementById('typesCount').textContent = nTypes + ' أنواع';
+    }
+    document.getElementById('guideSearch').addEventListener('input', filterGuide);
+  })();
+  </script>
 </body>
 </html>

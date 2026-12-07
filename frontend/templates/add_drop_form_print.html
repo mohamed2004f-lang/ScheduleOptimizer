@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <base href="{{ absolute_base }}">
+  <title>{{ form_title }} — {{ student_name }}</title>
+  <link rel="stylesheet" href="{{ absolute_base }}static/css/add-drop-form-print.css">
+  {# احتياطي إن تعذّر تحميل ملف CSS (معاينة Blob / معاينة ثابتة) #}
+  <style>
+    @media print { .no-print { display: none !important; } }
+    body { font-family: "Amiri","Noto Naskh Arabic","Traditional Arabic","Times New Roman",serif; color:#111; }
+    .meta-table th,.meta-table td,.courses-table th,.courses-table td { border:1px solid #222; padding:6px 8px; }
+    .meta-table,.courses-table { width:100%; border-collapse:collapse; table-layout:fixed; }
+    .courses-table thead th { background:#f3f3f3; text-align:center; font-weight:700; }
+    .tag-add { background:#e8f5e9; color:#1b5e20; font-weight:700; }
+    .tag-drop { background:#ffebee; color:#b71c1c; font-weight:700; }
+  </style>
+</head>
+<body>
+  <div class="toolbar no-print">
+    <button type="button" id="btnPrintForm">طباعة</button>
+    <button type="button" class="secondary" id="btnCloseForm">إغلاق</button>
+  </div>
+  {# الأزرار تُربط عبر /static/js/add-drop-form-print.js (CSP يمنع السكربت المضمّن في iframe/معاينة) #}
+
+  <div class="sheet">
+    <div class="hdr-brand">
+      <div class="hdr-logo">
+        <img src="{{ logo_url }}" alt="شعار كلية الهندسة — جامعة درنة"
+             onerror="this.style.display='none'">
+      </div>
+      <div class="hdr-uni">
+        <p class="uni-name">جامعة درنة</p>
+        <p class="college-name">كلية الهندسة</p>
+      </div>
+    </div>
+    <div class="hdr-meta">
+      <p class="office">مكتب التسجيل والقبول</p>
+      <p class="dept">قسم {{ department }}</p>
+      <p class="title">{{ form_title }}</p>
+    </div>
+
+    <table class="meta-table">
+      <tr>
+        <td class="lbl">اسم الطالب/ ــــة:</td>
+        <td>{{ student_name }}</td>
+        <td class="lbl">الرقم الدراسي:</td>
+        <td dir="ltr">{{ student_id }}</td>
+      </tr>
+      <tr>
+        <td class="lbl">العام الجامعي:</td>
+        <td>{{ academic_year or '—' }}</td>
+        <td class="lbl">الفصل الدراسي:</td>
+        <td>{{ term_season or semester or '—' }}</td>
+      </tr>
+    </table>
+
+    <div class="section-label">{{ section_label }}</div>
+
+    {% set col_count = 6 if show_status_col else 5 %}
+    <table class="courses-table">
+      <thead>
+        <tr>
+          <th style="width:6%">ت</th>
+          <th style="width:{% if show_status_col %}26{% else %}34{% endif %}%">اسم المقرر</th>
+          <th style="width:14%">رمز المقرر</th>
+          <th style="width:10%">الوحدات</th>
+          {% if show_status_col %}
+          <th style="width:14%">حالة المقرر</th>
+          {% endif %}
+          <th style="width:{% if show_status_col %}30{% else %}36{% endif %}%">ملاحظات المشرف الأكاديمي</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% if courses %}
+          {% for c in courses %}
+          <tr class="{% if c.status_tag == 'مقرر مضاف' %}row-added{% elif c.status_tag == 'مقرر مسقط' %}row-dropped{% endif %}">
+            <td class="num">{{ c.index }}</td>
+            <td class="name">{{ c.name }}</td>
+            <td class="code" dir="ltr">{{ c.code }}</td>
+            <td class="units" dir="ltr">{{ c.units }}</td>
+            {% if show_status_col %}
+            <td class="tag {% if c.status_tag == 'مقرر مضاف' %}tag-add{% elif c.status_tag == 'مقرر مسقط' %}tag-drop{% endif %}">
+              {{ c.status_tag or '' }}
+            </td>
+            {% endif %}
+            <td class="notes"></td>
+          </tr>
+          {% endfor %}
+        {% else %}
+          <tr>
+            <td class="num">1</td>
+            <td colspan="{{ col_count - 2 }}" style="text-align:center;color:#666">لا توجد مقررات</td>
+            <td class="notes"></td>
+          </tr>
+        {% endif %}
+
+        {% if form_type == 'drop' %}
+        <tr class="summary">
+          <td colspan="2">مجموع الوحدات المسقطة = {{ dropped_units }}</td>
+          <td colspan="{{ col_count - 3 }}">مجموع وحدات الفصل الدراسي = {{ term_units }}</td>
+          <td></td>
+        </tr>
+        {% else %}
+        <tr class="summary">
+          <td colspan="{{ col_count - 2 }}"></td>
+          <td class="units">مجموع الوحدات = {{ total_units }}</td>
+          <td></td>
+        </tr>
+        {% endif %}
+        <tr class="summary">
+          <td colspan="2">عدد الوحدات المنجزة = {{ completed_units }}</td>
+          <td colspan="2">المعدل التراكمي = {{ cumulative_gpa }} %</td>
+          <td colspan="{{ col_count - 4 }}">التقدير / الحالة: {{ status }}</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="sign-block">
+      <div class="section-label">(التوقيعات)</div>
+      <div class="sign-line">
+        <span class="sign-field"><span class="sign-lbl">اسم الطالب / ــــة:</span><span class="sign-dots">........................</span></span>
+        <span class="sign-date">التاريخ: <span class="sign-dots" dir="ltr">{{ form_date }}</span> م</span>
+        <span class="sign-field"><span class="sign-lbl">التوقيع:</span><span class="sign-dots">........................</span></span>
+      </div>
+      <div class="sign-line">
+        <span class="sign-field"><span class="sign-lbl">المشرف الأكاديمي:</span><span class="sign-dots">........................</span></span>
+        <span class="sign-date">التاريخ: <span class="sign-dots" dir="ltr">{{ form_date }}</span> م</span>
+        <span class="sign-field"><span class="sign-lbl">التوقيع:</span><span class="sign-dots">........................</span></span>
+      </div>
+    </div>
+
+    {% if form_type == 'drop' %}
+    <div class="important-note">
+      ملاحظة هامة:
+      <span class="sub">لا يتم إسقاط أي مقررات دراسية من قبل المرشد الأكاديمي إلا بوجود نسخة من استمارة تسجيل المقررات الدراسية.</span>
+      <span class="sub">علي الطالب / ــة احضار هذا النموذج طيلة فترة الامتحانات.</span>
+    </div>
+    {% else %}
+    <div class="important-note">
+      (((ملاحظة هامة: - علي الطالب / ــة احضار هذا النموذج طيلة فترة الامتحانات)))
+    </div>
+    {% endif %}
+
+    <div class="approvals">
+      <div class="box">
+        <div>رئيس القسم</div>
+        <div class="line"></div>
+      </div>
+      <div class="box">
+        <div>رئيس قسم الدراسة والامتحانات</div>
+        <div class="line"></div>
+      </div>
+    </div>
+
+    <div class="registrar">
+      <div><strong>يعتمد</strong></div>
+      <div>مسجل الكلية</div>
+      <div class="line"></div>
+    </div>
+
+    <div class="copies">
+      يعد هذا النموذج من ثلاث نسخ: 1) نسخة القسم العلمي 2) نسخة مكتب التسجيل وشؤون الطلبة 3) نسخة الطالب / ــــة
+    </div>
+  </div>
+
+  <script src="{{ absolute_base }}static/js/add-drop-form-print.js"></script>
+</body>
+</html>

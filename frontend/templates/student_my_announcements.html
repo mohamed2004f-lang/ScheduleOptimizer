@@ -5,27 +5,102 @@
   <title>إعلانات المقررات</title>
   <link href="/static/vendor/bootstrap/bootstrap.rtl.min.css" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
+  <style>
+    .st-ann-item{border:1px solid var(--bs-border-color);border-radius:.5rem;background:var(--bs-body-bg);padding:.85rem 1rem;margin-bottom:.65rem;}
+    .st-ann-meta{font-size:.78rem;color:var(--bs-secondary-color);}
+    .st-ann-body{white-space:pre-wrap;line-height:1.55;}
+  </style>
 </head>
 <body>
   {% include "base_nav.html" %}
   <main class="container-main container-900 theme-formal">
-    <div class="page-header d-flex justify-content-between"><div><h1 class="page-title">إعلانات المقررات</h1></div><a href="/my_portal" class="btn btn-outline-secondary btn-sm">بوابتي</a></div>
+    <div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2">
+      <div>
+        <h1 class="page-title">إعلانات المقررات</h1>
+        <p class="page-subtitle mb-0">إعلانات الأساتذة المنشورة لمقرراتك المسجّلة</p>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <a href="/my_course_pages" class="btn btn-outline-primary btn-sm">صفحات المقررات</a>
+        <a href="/my_portal" class="btn btn-outline-secondary btn-sm">بوابتي</a>
+      </div>
+    </div>
     <div id="loadState" class="text-muted py-3">جاري التحميل…</div>
-    <div id="listWrap" class="list-group d-none"></div>
+    <div id="listWrap" class="d-none"></div>
   </main>
   <script>
-    function esc(s){return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;');}
+    const TYPE_LABEL = {
+      general: 'عام',
+      postponement: 'تأجيل',
+      makeup: 'محاضرة تعويضية',
+      extra_lecture: 'محاضرة إضافية'
+    };
+    const TYPE_BADGE = {
+      general: 'bg-secondary',
+      postponement: 'bg-warning text-dark',
+      makeup: 'bg-info text-dark',
+      extra_lecture: 'bg-primary'
+    };
+    function esc(s){
+      return String(s ?? '').replace(/[&<>"']/g, c => ({
+        '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+      }[c]));
+    }
+    function fmtDate(iso){
+      if (!iso) return '';
+      return String(iso).replace('T', ' ').slice(0, 16);
+    }
+    function pageUrl(a){
+      const params = new URLSearchParams();
+      if (a.course_name) params.set('course_name', a.course_name);
+      if (a.teaching_group_id) params.set('teaching_group_id', String(a.teaching_group_id));
+      const q = params.toString();
+      return q ? ('/my_course_page?' + q) : '/my_course_pages';
+    }
     (async function(){
       try{
-        const r=await fetch('/schedule/student_my_announcements',{credentials:'include'});
-        const j=await r.json();
-        const items=j.items||[];
+        const r = await fetch('/schedule/student_my_announcements', {credentials:'include'});
+        const j = await r.json().catch(() => ({}));
+        const items = j.items || [];
         document.getElementById('loadState').classList.add('d-none');
-        const w=document.getElementById('listWrap');
-        if(!items.length){w.innerHTML='<div class="alert alert-info">لا إعلانات حالياً.</div>';w.classList.remove('d-none');return;}
-        w.innerHTML=items.map(a=>'<div class="list-group-item"><div class="fw-semibold">'+esc(a.title)+'</div><div class="small text-muted">'+esc(a.course_name)+' · '+esc(a.created_at||'')+'</div><div class="small mt-1">'+esc(a.body||'')+'</div></div>').join('');
+        const w = document.getElementById('listWrap');
+        if (!r.ok) {
+          w.innerHTML = '<div class="alert alert-danger">' + esc(j.message || 'تعذر التحميل') + '</div>';
+          w.classList.remove('d-none');
+          return;
+        }
+        if (!items.length) {
+          w.innerHTML = '<div class="alert alert-info mb-0">لا إعلانات حالياً لمقرراتك المسجّلة.</div>';
+          w.classList.remove('d-none');
+          return;
+        }
+        w.innerHTML = items.map(a => {
+          const typ = a.announcement_type || 'general';
+          const title = (a.title || '').trim() || 'إعلان المقرر';
+          const meta = [
+            a.course_name || '',
+            fmtDate(a.created_at),
+            a.lecture_date ? ('محاضرة: ' + a.lecture_date) : ''
+          ].filter(Boolean).join(' · ');
+          return (
+            '<article class="st-ann-item">' +
+              '<div class="d-flex justify-content-between align-items-start flex-wrap gap-2">' +
+                '<div class="min-w-0 flex-grow-1">' +
+                  '<div class="d-flex flex-wrap gap-1 align-items-center mb-1">' +
+                    '<span class="badge ' + (TYPE_BADGE[typ] || 'bg-secondary') + '">' + esc(TYPE_LABEL[typ] || typ) + '</span>' +
+                    '<strong>' + esc(title) + '</strong>' +
+                  '</div>' +
+                  '<div class="st-ann-body small mt-1">' + esc(a.body || '') + '</div>' +
+                  '<div class="st-ann-meta mt-2" dir="ltr">' + esc(meta) + '</div>' +
+                '</div>' +
+                '<a class="btn btn-sm btn-outline-primary" href="' + esc(pageUrl(a)) + '">صفحة المقرر</a>' +
+              '</div>' +
+            '</article>'
+          );
+        }).join('');
         w.classList.remove('d-none');
-      }catch(e){document.getElementById('loadState').textContent='تعذر التحميل.';}
+      } catch (e) {
+        document.getElementById('loadState').textContent = 'تعذر التحميل.';
+      }
     })();
   </script>
 </body>

@@ -744,19 +744,38 @@ def mfa_verify_page():
 @app.route("/mfa/setup")
 def mfa_setup_page():
     from backend.core.auth import SESSION_KEY
-    from backend.core.mfa import SESSION_MFA_PENDING, SESSION_MFA_SETUP, role_requires_mfa
+    from backend.core.mfa import (
+        SESSION_MFA_PENDING,
+        SESSION_MFA_SETUP,
+        SESSION_MFA_SOFT_NAG,
+        instructor_mfa_policy,
+        role_requires_mfa,
+        role_requires_mfa_hard,
+    )
     pending = bool(session.get(SESSION_MFA_PENDING))
-    if pending and session.get(SESSION_MFA_SETUP):
-        return render_template("mfa_setup.html")
-    if session.get(SESSION_KEY) and role_requires_mfa((session.get("user_role") or "").strip()):
-        return render_template("mfa_setup.html")
-    try:
-        from backend.core.mfa import SESSION_MFA_SOFT_NAG
+    role = (session.get("user_role") or "").strip()
+    # soft للأساتذة = توصية؛ hard/قيادات = إلزام
+    mfa_mode = "required"
+    if session.get(SESSION_KEY) and session.get(SESSION_MFA_SOFT_NAG):
+        mfa_mode = "recommended"
+    elif role and role_requires_mfa(role) and not role_requires_mfa_hard(role):
+        mfa_mode = "recommended"
+    elif (
+        (role or "").strip().lower().replace("-", "_").replace(" ", "_") == "instructor"
+        and instructor_mfa_policy() == "soft"
+    ):
+        mfa_mode = "recommended"
 
-        if session.get(SESSION_KEY) and session.get(SESSION_MFA_SOFT_NAG):
-            return render_template("mfa_setup.html")
-    except Exception:
-        pass
+    def _render_setup():
+        return render_template("mfa_setup.html", mfa_mode=mfa_mode)
+
+    if pending and session.get(SESSION_MFA_SETUP):
+        # مسار الإلزام أثناء الدخول (قيادات أو hard)
+        return render_template("mfa_setup.html", mfa_mode="required")
+    if session.get(SESSION_KEY) and role_requires_mfa(role):
+        return _render_setup()
+    if session.get(SESSION_KEY) and session.get(SESSION_MFA_SOFT_NAG):
+        return _render_setup()
     if pending:
         return redirect("/mfa/verify")
     return redirect("/login")
@@ -1353,6 +1372,13 @@ def transcript_page():
             current_supervisor_effective() and not can_manage_transcript
         )
 
+    if can_manage_transcript:
+        transcript_mode = "manage"
+    elif can_propose_transcript:
+        transcript_mode = "propose"
+    else:
+        transcript_mode = "view"
+
     return render_template(
         "transcript.html",
         students=students_list,
@@ -1360,6 +1386,8 @@ def transcript_page():
         initial_transcript=initial_transcript,
         can_manage_transcript=can_manage_transcript,
         can_propose_transcript=can_propose_transcript,
+        transcript_mode=transcript_mode,
+        students_count=len(students_list),
     )
 
 
@@ -1440,6 +1468,25 @@ def registration_changes_report_page():
     if _is_instructor_or_supervisor_role():
         return redirect(url_for("performance_report_page"))
     return render_template("registration_changes_report.html")
+
+
+@app.route("/add_drop_forms_page")
+@login_required
+def add_drop_forms_page():
+    """نماذج الإسقاط والإضافة الرسمية — إدارة/قيادة أو مشرف لطلبته المسندين."""
+    from backend.core.auth import current_supervisor_effective
+
+    role = (session.get("user_role") or "").strip()
+    if role == "student":
+        return redirect(url_for("my_portal_page"))
+    # أستاذ عادي (بدون وضع مشرف فعّال) لا يدخل الصفحة
+    if role == "instructor" and not current_supervisor_effective():
+        return redirect(url_for("my_courses_page"))
+    supervisor_scope = bool(role == "supervisor" or current_supervisor_effective())
+    return render_template(
+        "add_drop_forms.html",
+        supervisor_forms_scope=supervisor_scope,
+    )
 
 
 @app.route("/failed_courses_report_page")

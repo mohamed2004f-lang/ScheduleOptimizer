@@ -6,16 +6,21 @@
   <title>سجل الطالب الأكاديمي</title>
   {% set can_manage_transcript = can_manage_transcript|default(false) %}
   {% set can_propose_transcript = can_propose_transcript|default(false) %}
+  {% set transcript_mode = transcript_mode|default('view') %}
+  {% set students_count = students_count|default((students|length) if students is defined else 0) %}
   <link href="/static/vendor/bootstrap/bootstrap.rtl.min.css" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
   <style>
     .row-uncompleted {
-      background: #fff4e6;
+      background: rgba(255, 193, 7, .12);
     }
     .badge-uncompleted {
       background: #fd7e14;
       color: #fff;
     }
+    .tx-meta { font-size: .78rem; color: var(--bs-secondary-color); }
+    .tx-stat .tx-val { font-size: 1.55rem; font-weight: 700; line-height: 1.1; }
+    .tx-stat .tx-lbl { font-size: .78rem; color: var(--bs-secondary-color); }
     /* قائمة التصدير تُقصّ داخل البطاقة بدون هذا */
     .transcript-toolbar-card,
     .transcript-toolbar-card .card-body {
@@ -55,82 +60,113 @@
       opacity: .9;
       white-space: nowrap;
     }
+    .sem-card { margin-bottom: .85rem; }
   </style>
 </head>
 <body>
   {% include "base_nav.html" %}
   <main class="container-main container-1100 theme-formal schedule-wide">
-
-    <div class="page-header">
+    <div id="pageAlert" class="alert d-none mb-3" role="alert"></div>
+    <div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2">
       <div>
         <h1 class="page-title">سجل الطالب الأكاديمي</h1>
-        <p class="page-subtitle">عرض النتائج حسب الفصل، وتصدير/طباعة السجل</p>
+        <p class="page-subtitle mb-0" id="pageSubtitle">
+          {% if transcript_mode == 'manage' %}
+            إدارة الكشوف ضمن نطاقك — عرض وتصحيح وتصدير
+          {% elif transcript_mode == 'propose' %}
+            تصحيح فصول سابقة لطلبتك المسندين — يُعتمد فوراً ويُشعر رئيس القسم
+          {% else %}
+            عرض وطباعة السجل ضمن نطاق صلاحيتك (بدون تعديل)
+          {% endif %}
+        </p>
       </div>
-      <div class="d-flex gap-2">
-        <button type="button" class="btn btn-outline-info btn-sm" onclick="PageGuide.open()" title="دليل استخدام الصفحة">❓ دليل الاستخدام</button>
-        <a href="/" class="btn btn-outline-secondary btn-sm">العودة</a>
+      <div class="d-flex gap-2 flex-wrap">
+        <span class="badge align-self-center {% if transcript_mode == 'manage' %}bg-primary{% elif transcript_mode == 'propose' %}bg-warning text-dark{% else %}bg-secondary{% endif %}" id="roleModeBadge">
+          {% if transcript_mode == 'manage' %}إدارة{% elif transcript_mode == 'propose' %}مشرف أكاديمي{% else %}عرض فقط{% endif %}
+        </span>
+        <a href="/grade_drafts" class="btn btn-outline-secondary btn-sm" id="linkGradeDrafts">مسودات الدرجات</a>
+        <button type="button" class="btn btn-outline-info btn-sm" onclick="PageGuide.open()" title="دليل استخدام الصفحة">دليل الاستخدام</button>
       </div>
     </div>
 
-    <span data-hint="هذا سجلك الأكاديمي الكامل — يعرض جميع المقررات ودرجاتك والمعدل التراكمي والساعات المكتسبة. يمكنك تصديره كملف PDF أو طباعته مباشرة." data-hint-id="transcript_main" data-hint-icon="📋" data-for-role="student"></span>
-    <!-- المعدل التراكمي والوحدات المنجزة أعلى الصفحة -->
-    <div class="card mb-3 transcript-summary-card">
-      <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
-        <div class="d-flex flex-wrap gap-4 align-items-baseline">
-          <div class="transcript-summary-item">
-            <h6 class="mb-1 text-muted small">المعدل التراكمي</h6>
-            <div id="cumulativeGPA" class="display-6 text-primary mono fw-bold">-</div>
+    <div class="alert {% if transcript_mode == 'manage' %}alert-primary{% elif transcript_mode == 'propose' %}alert-warning{% else %}alert-light border{% endif %} small py-2 mb-3" id="roleModeBanner" role="status">
+      {% if transcript_mode == 'manage' %}
+        صلاحيتك: إدارة السجل (إدخال/تصحيح/حذف فصول) للطلبة داخل نطاقك. سبب التصحيح إلزامي لرئيس القسم.
+      {% elif transcript_mode == 'propose' %}
+        صلاحيتك: تصحيح فصول سابقة لطلبتك فقط — الحفظ يعتمد مباشرة ويُشعر رئيس القسم.
+      {% else %}
+        صلاحيتك: عرض وتصدير فقط. لا يمكن تعديل الدرجات من هذه الصفحة.
+      {% endif %}
+    </div>
+
+    <span data-hint="سجل أكاديمي كامل حسب نطاق الصلاحية: اختيار طالب، عرض الفصول، وتصدير/طباعة. أدوات التعديل تظهر فقط لمن لديه صلاحية الإدارة أو الإشراف." data-hint-id="transcript_main" data-hint-icon="📋"></span>
+
+    <div class="card shadow-sm mb-3 transcript-summary-card">
+      <div class="card-body py-3">
+        <div class="row g-3">
+          <div class="col-6 col-md-3 tx-stat">
+            <div class="tx-lbl">المعدل التراكمي</div>
+            <div id="cumulativeGPA" class="tx-val text-primary mono">—</div>
           </div>
-          <div class="transcript-summary-item">
-            <h6 class="mb-1 text-muted small">الوحدات المنجزة</h6>
-            <div id="completedUnits" class="display-6 mono fw-bold transcript-completed-units">-</div>
+          <div class="col-6 col-md-3 tx-stat">
+            <div class="tx-lbl">الوحدات المنجزة</div>
+            <div id="completedUnits" class="tx-val mono transcript-completed-units">—</div>
           </div>
-          <div class="transcript-summary-item">
-            <h6 class="mb-1 text-muted small">المقررات الاختيارية</h6>
-            <div id="electivesStatus" class="fw-bold small">-</div>
+          <div class="col-6 col-md-3 tx-stat">
+            <div class="tx-lbl">المقررات الاختيارية</div>
+            <div id="electivesStatus" class="tx-val fs-5">—</div>
           </div>
-          <div class="transcript-summary-item d-none" id="graduationPlanWrap">
-            <h6 class="mb-1 text-muted small">خطة التخرج</h6>
-            <div id="graduationPlanLabel" class="fw-bold">-</div>
+          <div class="col-6 col-md-3 tx-stat">
+            <div class="tx-lbl">طلبة النطاق</div>
+            <div class="tx-val" id="studentsScopeCount">{{ students_count }}</div>
           </div>
-          <div class="transcript-summary-item d-none" id="joinSemesterWrap">
-            <h6 class="mb-1 text-muted small">فصل وسنة الالتحاق</h6>
-            <div id="joinSemesterLabel" class="fw-bold">-</div>
+          <div class="col-6 col-md-3 tx-stat d-none" id="graduationPlanWrap">
+            <div class="tx-lbl">خطة التخرج</div>
+            <div id="graduationPlanLabel" class="fw-semibold">—</div>
           </div>
-          <div class="transcript-summary-item d-none" id="transferBadgeWrap">
-            <h6 class="mb-1 text-muted small">انتقال / معادلة</h6>
-            <div id="transferBadgeLabel" class="fw-bold text-primary">-</div>
+          <div class="col-6 col-md-3 tx-stat d-none" id="joinSemesterWrap">
+            <div class="tx-lbl">فصل وسنة الالتحاق</div>
+            <div id="joinSemesterLabel" class="fw-semibold">—</div>
+          </div>
+          <div class="col-6 col-md-3 tx-stat d-none" id="transferBadgeWrap">
+            <div class="tx-lbl">انتقال / معادلة</div>
+            <div id="transferBadgeLabel" class="fw-semibold text-primary">—</div>
           </div>
         </div>
-        <div class="text-end small text-muted">يتم حسابه تلقائياً من أفضل الدرجات؛ الوحدات تُستكمل من جدول المقررات إن لزم.</div>
+        <div class="tx-meta mt-2">يُحسب تلقائياً من أفضل الدرجات؛ الوحدات تُستكمل من جدول المقررات عند الحاجة.</div>
       </div>
     </div>
 
-    <!-- الجدول الأسبوعي المعتمد (عرض موحّد: مقرر — قاعة — أستاذ) -->
-    <div class="card mb-3" id="weeklyScheduleCard">
-      <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <span class="fw-semibold mb-0">الجدول الأسبوعي (المعتمد)</span>
-        <span class="small text-muted" id="weeklyScheduleStatus"></span>
-      </div>
-      <div class="card-body">
-        <div id="weeklyScheduleWrap" class="timetable-wrapper">
-          <p class="text-muted small mb-0">اختر طالباً لعرض جدوله الأسبوعي.</p>
+    <div class="mb-3 d-flex flex-wrap gap-2">
+      <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="collapse" data-bs-target="#weeklyScheduleCollapse" aria-expanded="false">الجدول الأسبوعي</button>
+      <button type="button" class="btn btn-outline-secondary btn-sm d-none" id="btnToggleUnitsReview" data-bs-toggle="collapse" data-bs-target="#completedUnitsBreakdownCollapse" aria-expanded="false">تفصيل الوحدات</button>
+    </div>
+
+    <div class="collapse mb-3" id="weeklyScheduleCollapse">
+      <div class="card shadow-sm" id="weeklyScheduleCard">
+        <div class="card-header py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <strong>الجدول الأسبوعي (المعتمد)</strong>
+          <span class="small text-muted" id="weeklyScheduleStatus"></span>
+        </div>
+        <div class="card-body">
+          <div id="weeklyScheduleWrap" class="timetable-wrapper">
+            <p class="text-muted small mb-0">اختر طالباً لعرض جدوله الأسبوعي.</p>
+          </div>
         </div>
       </div>
     </div>
 
-    <!-- مراجعة تفصيل الوحدات المنجزة (قابل للطي) -->
-    <div class="card mb-3 d-none" id="completedUnitsReviewCard">
-      <div class="card-header d-flex justify-content-between align-items-center pointer" data-bs-toggle="collapse" data-bs-target="#completedUnitsBreakdownCollapse" aria-expanded="false">
-        <h6 class="mb-0">مراجعة تفصيل الوحدات المنجزة</h6>
-        <span class="badge bg-secondary" id="completedUnitsBreakdownSum">0</span>
+    <div class="card shadow-sm mb-3 d-none" id="completedUnitsReviewCard">
+      <div class="card-header py-2 d-flex justify-content-between align-items-center">
+        <strong>مراجعة تفصيل الوحدات المنجزة</strong>
+        <span class="badge bg-light text-dark border" id="completedUnitsBreakdownSum">0</span>
       </div>
       <div class="collapse" id="completedUnitsBreakdownCollapse">
         <div class="card-body">
-          <p class="small text-muted">المقررات التي تحسب ضمن الوحدات المنجزة هي التي حصل فيها الطالب على درجة &ge; 50. إذا كانت الوحدات غير مسجلة في الدرجة تُؤخذ من تعريف المقرر.</p>
+          <p class="small text-muted mb-2">المقررات ضمن الوحدات المنجزة هي التي درجتها ≥ 50. إن لم تُسجَّل الوحدات في الدرجة تُؤخذ من تعريف المقرر.</p>
           <div class="table-responsive">
-            <table class="table table-sm table-striped">
-              <thead><tr><th>المقرر</th><th>أفضل درجة</th><th>الوحدات</th><th>ناجح</th></tr></thead>
+            <table class="table table-sm table-striped mb-0">
+              <thead class="table-light"><tr><th>المقرر</th><th>أفضل درجة</th><th>الوحدات</th><th>ناجح</th></tr></thead>
               <tbody id="completedUnitsBreakdownBody"></tbody>
             </table>
           </div>
@@ -138,57 +174,56 @@
       </div>
     </div>
 
-    <div class="card mb-3 transcript-toolbar-card" id="studentPickerCard">
+    <div class="card shadow-sm mb-3 transcript-toolbar-card" id="studentPickerCard">
+      <div class="card-header py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <strong>اختيار الطالب</strong>
+        <span class="badge bg-light text-dark border" id="studentPickerCount">{{ students_count }}</span>
+      </div>
       <div class="card-body">
-        <div class="page-header so-mb-10">
-          <div>
-            <h2 class="page-title so-fs-16">تحديد الطالب والفصل</h2>
-            <p class="page-subtitle">اختر الطالب ثم اضغط تحميل السجل</p>
-          </div>
-        </div>
         <div class="row g-2 align-items-end">
-          <div class="col-md-5">
-            <label class="form-label">اختر الطالب</label>
-            <select id="studentSelect" class="form-select">
+          <div class="col-md-4">
+            <label class="form-label small mb-1" for="studentSearch">بحث سريع</label>
+            <input type="search" id="studentSearch" class="form-control form-control-sm" placeholder="اسم أو رقم دراسي…" autocomplete="off">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small mb-1" for="studentSelect">الطالب</label>
+            <select id="studentSelect" class="form-select form-select-sm">
               {% if students %}
-                <option value="">-- اختر طالب --</option>
+                <option value="">— اختر طالب —</option>
                 {% for s in students %}
-                  <option value="{{ s.student_id }}" {% if selected_student_id and s.student_id == selected_student_id %}selected{% endif %}>
+                  <option value="{{ s.student_id }}" data-search="{{ ((s.student_name or '') ~ ' ' ~ (s.student_id or ''))|lower }}" {% if selected_student_id and s.student_id == selected_student_id %}selected{% endif %}>
                     {{ (s.student_name or s.student_id) }} — {{ s.student_id }}
                   </option>
                 {% endfor %}
+              {% else %}
+                <option value="">لا طلبة ضمن نطاقك</option>
               {% endif %}
             </select>
           </div>
 
-          <div class="col-md-3">
-            <label class="form-label">سنة/فصل (اختياري للفلترة)</label>
-            <select id="semesterFilter" class="form-select">
+          <div class="col-md-2">
+            <label class="form-label small mb-1" for="semesterFilter">فصل العرض</label>
+            <select id="semesterFilter" class="form-select form-select-sm">
               <option value="">كل الفصول</option>
             </select>
           </div>
 
           <div class="col-md-2">
-            <label class="form-label">خطة تسجيل الطالب</label>
-            <select id="planSelect" class="form-select">
-              <option value="">الخطة الافتراضية</option>
+            <label class="form-label small mb-1" for="planSelect">خطة التسجيل</label>
+            <select id="planSelect" class="form-select form-select-sm">
+              <option value="">الافتراضية</option>
             </select>
           </div>
 
-          <div class="col-md-2 d-grid">
-            <button id="btnReload" class="btn btn-primary">تحميل السجل</button>
+          <div class="col-12 col-md-2 d-grid">
+            <button id="btnReload" type="button" class="btn btn-primary btn-sm">تحميل السجل</button>
           </div>
         </div>
 
-        <!-- شريط إدارة كشف الدرجات — الظهور من الخادم أولاً لتفادي وميض صلاحيات أعلى -->
-        <div id="toolbarAdmin" class="mt-4 pt-3 border-top border-secondary-subtle{% if not (can_manage_transcript or can_propose_transcript) %} transcript-priv-pending{% endif %} d-none"{% if not (can_manage_transcript or can_propose_transcript) %} hidden{% endif %}>
-          <div class="rounded-3 border bg-light p-3 shadow-sm transcript-toolbar-inner">
-            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-              <span class="small fw-semibold text-secondary">إجراءات السجل والدرجات</span>
-              <span class="small text-muted d-none d-md-inline">{% if can_manage_transcript %}ترحيل التسجيلات واللائحة: من القائمة العلوية (التسجيلات / الإدارة){% else %}تصحيح فصول سابقة لطلبتك المسندين — يُعتمد فوراً ويُشعر رئيس القسم{% endif %}</span>
-            </div>
+        <div class="mt-3 pt-3 border-top border-secondary-subtle">
+          <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between">
             <div class="d-flex flex-wrap gap-2 align-items-center">
-              <div class="btn-group" role="group" aria-label="تعديل درجات الفصل">
+              <div id="toolbarAdmin" class="btn-group{% if not (can_manage_transcript or can_propose_transcript) %} transcript-priv-pending d-none{% endif %}"{% if not (can_manage_transcript or can_propose_transcript) %} hidden{% endif %} role="group" aria-label="تعديل درجات الفصل">
                 <button type="button" id="btnAddGradeRow" class="btn btn-outline-primary btn-sm">إدخال نتيجة فصل يدوياً</button>
                 <button type="button" id="btnSaveGrades" class="btn btn-success btn-sm d-none">حفظ درجات الفصل</button>
               </div>
@@ -205,38 +240,42 @@
                 </ul>
               </div>
             </div>
-            <div id="msg" class="mt-2 mb-0 small"></div>
+            <span class="small text-muted d-none d-md-inline" id="toolbarHint">
+              {% if can_manage_transcript %}إدارة ضمن النطاق — سبب التصحيح إلزامي لرئيس القسم{% elif can_propose_transcript %}تصحيح فصول سابقة لطلبتك — اعتماد فوري مع إشعار رئيس القسم{% else %}عرض وتصدير فقط{% endif %}
+            </span>
           </div>
+          <div id="msg" class="mt-2 mb-0 small"></div>
         </div>
 
       </div>
     </div>
 
     <!-- إشعارات اعتماد المشرفين لكشف الدرجات (رئيس القسم) — مخفية حتى يؤكد JS الدور -->
-    <div class="card mb-3 d-none is-collapsed" id="txCorrHodCard" hidden aria-hidden="true">
-      <div class="card-body">
+    <div class="card shadow-sm mb-3 d-none is-collapsed" id="txCorrHodCard" hidden aria-hidden="true">
+      <div class="card-body py-3">
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-0">
           <button type="button" class="tx-corr-toggle d-flex align-items-center gap-2 flex-grow-1" id="btnToggleTxCorr" aria-expanded="false" aria-controls="txCorrBody">
             <span class="tx-corr-chevron" aria-hidden="true">▼</span>
-            <h5 class="mb-0">اعتمادات المشرفين (إشعار) <span class="badge text-bg-secondary" id="txCorrCountBadge">0</span></h5>
+            <strong class="mb-0">اعتمادات المشرفين (إشعار) <span class="badge text-bg-secondary" id="txCorrCountBadge">0</span></strong>
           </button>
           <button type="button" class="btn btn-outline-secondary btn-sm" id="btnReloadTxCorr">تحديث</button>
-          </div>
+        </div>
         <div id="txCorrBody" hidden>
-          <p class="small text-muted mb-2 mt-2">المشرف يعتمد درجات طلبته مباشرة؛ هذه القائمة للإطلاع فقط (آخر الاعتمادات).</p>
+          <p class="small text-muted mb-2 mt-2">المشرف يعتمد درجات طلبته مباشرة؛ هذه القائمة للاطلاع فقط (آخر الاعتمادات).</p>
           <div id="txCorrList" class="small"></div>
-          </div>
-          </div>
+        </div>
+      </div>
     </div>
 
-    <div id="transcriptArea">
-      <div class="mb-3">
-        <h5>النتائج</h5>
-        <div id="summary" class="mb-2 small mono"></div>
-        <div id="academicStatusNote" class="small text-muted"></div>
+    <div id="transcriptArea" class="card shadow-sm mb-3">
+      <div class="card-header py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <strong>نتائج الفصول</strong>
+        <span class="badge bg-light text-dark border" id="summary">—</span>
       </div>
-
-      <div id="semestersList"></div>
+      <div class="card-body py-2 border-bottom">
+        <div id="academicStatusNote" class="tx-meta"></div>
+      </div>
+      <div class="card-body" id="semestersList"></div>
     </div>
 
     <!-- محرر درجات فصل (نافذة منبثقة) -->
@@ -852,10 +891,10 @@ function renderTranscript(data){
     const body = document.createElement('div'); body.className='card-body';
     const header = document.createElement('div'); header.className='d-flex justify-content-between align-items-center mb-2';
     let actionsHtml = `
-        <div class="nowrap">معدل الفصل: <span class="badge bg-info text-dark">${semesterGPAs[sem] ?? (semUnits? (Math.round((semPoints/semUnits)*100)/100) : '—')}</span></div>
-        <div class="nowrap">مجموع الدرجات: <span class="badge bg-primary text-white">${Math.round(semPoints * 100) / 100}</span></div>
-        <div class="nowrap">مجموع الوحدات: <span class="badge bg-success text-white">${semUnits}</span></div>
-        <div class="nowrap">الوحدات المنجزة: <span class="badge bg-secondary text-white">${semCompleted}</span></div>
+        <span class="badge text-bg-info">معدل ${semesterGPAs[sem] ?? (semUnits? (Math.round((semPoints/semUnits)*100)/100) : '—')}</span>
+        <span class="badge text-bg-primary">درجات ${Math.round(semPoints * 100) / 100}</span>
+        <span class="badge text-bg-success">وحدات ${semUnits}</span>
+        <span class="badge text-bg-secondary">منجَز ${semCompleted}</span>
     `;
     if (CAN_MANAGE_TRANSCRIPT) {
       if (CURRENT_ROLE === 'admin_main') {
@@ -973,6 +1012,12 @@ function renderTranscript(data){
     }
   }
 
+  function setWrapVisible(el, on){
+    if (!el) return;
+    el.classList.toggle('d-none', !on);
+    el.style.display = on ? '' : 'none';
+  }
+
   const plan = (data.graduation_plan || '').trim();
   const planWrap = document.getElementById('graduationPlanWrap');
   const planLabel = document.getElementById('graduationPlanLabel');
@@ -981,15 +1026,15 @@ function renderTranscript(data){
       planLabel.textContent = plan === '150'
         ? '150 وحدة (نظام وحدات تراثي)'
         : '155 وحدة (نظام وحدات تراثي)';
-      planWrap.style.display = '';
+      setWrapVisible(planWrap, true);
     } else if (data.graduation_plan_label) {
       planLabel.textContent = data.graduation_plan_label;
-      planWrap.style.display = '';
+      setWrapVisible(planWrap, true);
     } else if (data.graduation_target_units) {
       planLabel.textContent = data.graduation_target_units + ' وحدة — خطة القسم';
-      planWrap.style.display = '';
+      setWrapVisible(planWrap, true);
     } else {
-      planWrap.style.display = 'none';
+      setWrapVisible(planWrap, false);
     }
   }
 
@@ -1000,9 +1045,9 @@ function renderTranscript(data){
   if (joinWrap && joinLabel) {
     if (jTerm || jYear) {
       joinLabel.textContent = [jTerm, jYear].filter(Boolean).join(' ');
-      joinWrap.style.display = '';
+      setWrapVisible(joinWrap, true);
     } else {
-      joinWrap.style.display = 'none';
+      setWrapVisible(joinWrap, false);
     }
   }
 
@@ -1013,26 +1058,31 @@ function renderTranscript(data){
     const badge = (transfer.badge || '').trim();
     if (badge) {
       transferLabel.textContent = badge;
-      transferWrap.style.display = '';
+      setWrapVisible(transferWrap, true);
     } else {
-      transferWrap.style.display = 'none';
+      setWrapVisible(transferWrap, false);
     }
   }
 
   const breakdown = Array.isArray(data.completed_units_breakdown) ? data.completed_units_breakdown : [];
   const reviewCard = document.getElementById('completedUnitsReviewCard');
+  const unitsToggle = document.getElementById('btnToggleUnitsReview');
   const breakdownBody = document.getElementById('completedUnitsBreakdownBody');
   const breakdownSum = document.getElementById('completedUnitsBreakdownSum');
   if (reviewCard && breakdownBody) {
     if (breakdown.length) {
-      reviewCard.style.display = 'block';
+      reviewCard.classList.remove('d-none');
+      reviewCard.style.display = '';
+      if (unitsToggle) unitsToggle.classList.remove('d-none');
       if (breakdownSum) breakdownSum.textContent = data.completed_units != null ? data.completed_units : '0';
       breakdownBody.innerHTML = breakdown.map(b => {
         const name = (b.course_name || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
         return `<tr><td>${name}</td><td class="text-center">${b.best_grade != null ? b.best_grade : '—'}</td><td class="text-center">${b.units_used || 0}</td><td class="text-center">${b.passed ? 'نعم' : 'لا'}</td></tr>`;
       }).join('');
     } else {
+      reviewCard.classList.add('d-none');
       reviewCard.style.display = 'none';
+      if (unitsToggle) unitsToggle.classList.add('d-none');
     }
   }
 
@@ -1761,8 +1811,48 @@ if(btnExportText){
 
 /* filters and startup */
 const btnReload = document.getElementById('btnReload'); if(btnReload) btnReload.addEventListener('click', ()=> loadTranscript((document.getElementById('studentSelect')||{}).value));
-function handleStudentChange(){ const sid = (document.getElementById('studentSelect')||{}).value; if(sid){ loadTranscript(sid); } else { CURRENT_TRANSCRIPT = null; const semDiv = document.getElementById('semestersList'); if(semDiv) semDiv.innerHTML=''; const summaryEl = document.getElementById('summary'); if(summaryEl) summaryEl.textContent=''; const cumEl = document.getElementById('cumulativeGPA'); if(cumEl) cumEl.textContent='-'; const completedEl = document.getElementById('completedUnits'); if(completedEl) completedEl.textContent='-'; const planWrap = document.getElementById('graduationPlanWrap'); if(planWrap) planWrap.style.display = 'none'; const joinWrap = document.getElementById('joinSemesterWrap'); if(joinWrap) joinWrap.style.display = 'none'; const transferWrap = document.getElementById('transferBadgeWrap'); if(transferWrap) transferWrap.style.display = 'none'; loadWeeklySchedule(''); } }
+function handleStudentChange(){
+  const sid = (document.getElementById('studentSelect')||{}).value;
+  if(sid){
+    loadTranscript(sid);
+  } else {
+    CURRENT_TRANSCRIPT = null;
+    const semDiv = document.getElementById('semestersList'); if(semDiv) semDiv.innerHTML='';
+    const summaryEl = document.getElementById('summary'); if(summaryEl) summaryEl.textContent='—';
+    const cumEl = document.getElementById('cumulativeGPA'); if(cumEl) cumEl.textContent='—';
+    const completedEl = document.getElementById('completedUnits'); if(completedEl) completedEl.textContent='—';
+    const electEl = document.getElementById('electivesStatus'); if(electEl) electEl.textContent='—';
+    ['graduationPlanWrap','joinSemesterWrap','transferBadgeWrap'].forEach((id)=>{
+      const el = document.getElementById(id);
+      if (el){ el.classList.add('d-none'); el.style.display='none'; }
+    });
+    const unitsToggle = document.getElementById('btnToggleUnitsReview');
+    if (unitsToggle) unitsToggle.classList.add('d-none');
+    const reviewCard = document.getElementById('completedUnitsReviewCard');
+    if (reviewCard){ reviewCard.classList.add('d-none'); reviewCard.style.display='none'; }
+    loadWeeklySchedule('');
+  }
+}
 const studentSelect = document.getElementById('studentSelect'); if(studentSelect) studentSelect.addEventListener('change', handleStudentChange);
+(function wireStudentSearch(){
+  const search = document.getElementById('studentSearch');
+  const sel = document.getElementById('studentSelect');
+  const countEl = document.getElementById('studentPickerCount');
+  if (!search || !sel) return;
+  const apply = () => {
+    const q = (search.value || '').trim().toLowerCase();
+    let visible = 0;
+    Array.from(sel.options).forEach((opt, idx) => {
+      if (idx === 0 && !opt.value) { opt.hidden = false; return; }
+      const hay = (opt.getAttribute('data-search') || (opt.textContent || '')).toLowerCase();
+      const show = !q || hay.includes(q);
+      opt.hidden = !show;
+      if (show && opt.value) visible += 1;
+    });
+    if (countEl) countEl.textContent = String(visible);
+  };
+  search.addEventListener('input', apply);
+})();
 const semesterFilter = document.getElementById('semesterFilter'); if(semesterFilter) semesterFilter.addEventListener('change', ()=>{ const f = (document.getElementById('semesterFilter')||{}).value; if(!CURRENT_TRANSCRIPT) return; if(!f) renderTranscript(CURRENT_TRANSCRIPT); else { const filtered = { transcript: {}, semester_gpas: {}, cumulative_gpa: CURRENT_TRANSCRIPT.cumulative_gpa || 0, completed_units: CURRENT_TRANSCRIPT.completed_units }; if(CURRENT_TRANSCRIPT.transcript && CURRENT_TRANSCRIPT.transcript[f]) filtered.transcript[f]=CURRENT_TRANSCRIPT.transcript[f]; if(CURRENT_TRANSCRIPT.semester_gpas && CURRENT_TRANSCRIPT.semester_gpas[f]) filtered.semester_gpas[f]=CURRENT_TRANSCRIPT.semester_gpas[f]; renderTranscript(filtered); } });
 
 /* startup */
@@ -1841,6 +1931,40 @@ const semesterFilter = document.getElementById('semesterFilter'); if(semesterFil
     el.removeAttribute('hidden');
     el.style.display = '';
   }
+  function applyRoleModeChrome(){
+    const mode = CAN_MANAGE_TRANSCRIPT ? 'manage' : (CAN_PROPOSE_TRANSCRIPT ? 'propose' : 'view');
+    const badge = document.getElementById('roleModeBadge');
+    const banner = document.getElementById('roleModeBanner');
+    const subtitle = document.getElementById('pageSubtitle');
+    const hint = document.getElementById('toolbarHint');
+    if (badge) {
+      badge.className = 'badge align-self-center ' + (mode === 'manage' ? 'bg-primary' : (mode === 'propose' ? 'bg-warning text-dark' : 'bg-secondary'));
+      badge.textContent = mode === 'manage' ? 'إدارة' : (mode === 'propose' ? 'مشرف أكاديمي' : 'عرض فقط');
+    }
+    if (banner) {
+      banner.className = 'alert small py-2 mb-3 ' + (mode === 'manage' ? 'alert-primary' : (mode === 'propose' ? 'alert-warning' : 'alert-light border'));
+      banner.textContent = mode === 'manage'
+        ? 'صلاحيتك: إدارة السجل (إدخال/تصحيح/حذف فصول) للطلبة داخل نطاقك. سبب التصحيح إلزامي لرئيس القسم.'
+        : (mode === 'propose'
+          ? 'صلاحيتك: تصحيح فصول سابقة لطلبتك فقط — الحفظ يعتمد مباشرة ويُشعر رئيس القسم.'
+          : 'صلاحيتك: عرض وتصدير فقط. لا يمكن تعديل الدرجات من هذه الصفحة.');
+    }
+    if (subtitle) {
+      subtitle.textContent = mode === 'manage'
+        ? 'إدارة الكشوف ضمن نطاقك — عرض وتصحيح وتصدير'
+        : (mode === 'propose'
+          ? 'تصحيح فصول سابقة لطلبتك المسندين — يُعتمد فوراً ويُشعر رئيس القسم'
+          : 'عرض وطباعة السجل ضمن نطاق صلاحيتك (بدون تعديل)');
+    }
+    if (hint) {
+      hint.textContent = mode === 'manage'
+        ? 'إدارة ضمن النطاق — سبب التصحيح إلزامي لرئيس القسم'
+        : (mode === 'propose'
+          ? 'تصحيح فصول سابقة لطلبتك — اعتماد فوري مع إشعار رئيس القسم'
+          : 'عرض وتصدير فقط');
+    }
+  }
+  applyRoleModeChrome();
   if (!CAN_MANAGE_TRANSCRIPT){
     const toolbarAdmin = document.getElementById('toolbarAdmin');
     if (toolbarAdmin) {
@@ -1865,7 +1989,7 @@ const semesterFilter = document.getElementById('semesterFilter'); if(semesterFil
       } else {
         toolbarAdmin.style.display = 'none';
         toolbarAdmin.setAttribute('hidden', '');
-        toolbarAdmin.classList.add('transcript-priv-pending');
+        toolbarAdmin.classList.add('transcript-priv-pending', 'd-none');
       }
     }
   } else {
@@ -1873,12 +1997,12 @@ const semesterFilter = document.getElementById('semesterFilter'); if(semesterFil
     const addBtn = document.getElementById('btnAddGradeRow');
     if (addBtn) addBtn.textContent = 'إدخال نتيجة فصل يدوياً';
     if (REQUIRE_TRANSCRIPT_REASON) {
-    const egReq = document.getElementById('egReasonRequiredMark');
-    if (egReq) egReq.classList.remove('d-none');
-    const noteReq = document.getElementById('gradeNoteRequiredMark');
-    if (noteReq) noteReq.classList.remove('d-none');
-    const egHint = document.getElementById('egReasonHint');
-    if (egHint) egHint.textContent = 'مطلوب لرئيس القسم — يُسجَّل مع هوية المعدّل في التدقيق.';
+      const egReq = document.getElementById('egReasonRequiredMark');
+      if (egReq) egReq.classList.remove('d-none');
+      const noteReq = document.getElementById('gradeNoteRequiredMark');
+      if (noteReq) noteReq.classList.remove('d-none');
+      const egHint = document.getElementById('egReasonHint');
+      if (egHint) egHint.textContent = 'مطلوب لرئيس القسم — يُسجَّل مع هوية المعدّل في التدقيق.';
     }
   }
 

@@ -73,7 +73,7 @@
 
     function enforceStudentNavShell() {
       const hideIds = [
-        'navDashboardWrap', 'navStudentAffairsWrap', 'navAcademicRecordsMenuWrap', 'navDeptReportsMenuWrap',
+        'navDashboardWrap', 'navAnalyticsWrap', 'navStudentAffairsWrap', 'navAcademicRecordsMenuWrap', 'navDeptReportsMenuWrap',
         'navPlanningMenuWrap', 'navCatalogWrap', 'navFacultySupervisionWrap',
         'navAdminSettingsWrap', 'navQualityAccreditationWrap', 'navArchivesMenuWrap',
         'navMyCoursesWrap', 'navInstructorMoreWrap', 'navInstructorGradeDraftsWrap',
@@ -96,12 +96,12 @@
     function enforceInstructorNavShell() {
       hideStudentNavShell();
       const hideIds = [
-        'navDashboardWrap', 'navStudentAffairsWrap', 'navAcademicRecordsMenuWrap', 'navDeptReportsMenuWrap',
+        'navDashboardWrap', 'navAnalyticsWrap', 'navStudentAffairsWrap', 'navAcademicRecordsMenuWrap', 'navDeptReportsMenuWrap',
         'navPlanningMenuWrap', 'navCatalogWrap', 'navFacultySupervisionWrap',
         'navAdminSettingsWrap', 'navQualityAccreditationWrap',
         'navSupervisorPortalWrap', 'navSupervisorSurveysWrap',
         'navSupCollegeStoryWrap', 'navSupQualityReportWrap', 'navSupTranscriptWrap',
-        'navSupPerformanceWrap', 'navSupSummaryPdfWrap', 'navSupSurveysFullWrap',
+        'navSupPerformanceWrap', 'navSupAddDropFormsWrap', 'navSupSummaryPdfWrap', 'navSupSurveysFullWrap',
         'navSupervisorMoreWrap',
         'navHodCourseDeliveryWrap', 'navInstructorMoreWrap',
       ];
@@ -136,7 +136,7 @@
       hideStudentNavShell();
       hideInstructorFlatNav();
       const hideIds = [
-        'navDashboardWrap', 'navStudentAffairsWrap', 'navAcademicRecordsMenuWrap', 'navDeptReportsMenuWrap',
+        'navDashboardWrap', 'navAnalyticsWrap', 'navStudentAffairsWrap', 'navAcademicRecordsMenuWrap', 'navDeptReportsMenuWrap',
         'navPlanningMenuWrap', 'navCatalogWrap', 'navFacultySupervisionWrap',
         'navAdminSettingsWrap', 'navQualityAccreditationWrap', 'navArchivesMenuWrap',
         'navMyCoursesWrap', 'navInstructorMoreWrap', 'navInstructorGradeDraftsWrap',
@@ -149,7 +149,8 @@
       const SUPERVISOR_FLAT_WRAP_IDS = [
         'navSupervisorPortalWrap', 'navSupervisorSurveysWrap',
         'navSupQualityReportWrap', 'navSupTranscriptWrap',
-        'navSupPerformanceWrap', 'navSupSummaryPdfWrap', 'navSupSurveysFullWrap',
+        'navSupPerformanceWrap', 'navSupAddDropFormsWrap',
+        'navSupSummaryPdfWrap', 'navSupSurveysFullWrap',
       ];
       SUPERVISOR_FLAT_WRAP_IDS.forEach(id => {
         const el = document.getElementById(id);
@@ -360,7 +361,8 @@
       if (wrapSupSurveys) navSetVisible(wrapSupSurveys, showSupervisorPortalMenu);
       [
         'navSupQualityReportWrap', 'navSupTranscriptWrap',
-        'navSupPerformanceWrap', 'navSupSummaryPdfWrap', 'navSupSurveysFullWrap',
+        'navSupPerformanceWrap', 'navSupAddDropFormsWrap',
+        'navSupSummaryPdfWrap', 'navSupSurveysFullWrap',
       ].forEach(id => {
         const el = document.getElementById(id);
         if (el) navSetVisible(el, showSupervisorPortalMenu);
@@ -580,7 +582,6 @@
           ['navPrereqRegistrationReport', showPrereqRegReport],
           ['navGradeCourseAudit', showGradeAuditReport],
           ['navCourseRegistrationReport', showCourseReg],
-          ['navAnalytics', showAnalyticsReport],
         ];
         reportMap.forEach(function ([id, show]) {
           const el = document.getElementById(id);
@@ -602,8 +603,20 @@
         if (hub) navSetVisible(hub, showMenu);
         const hubDiv = document.getElementById('navDeptReportsHubDivider');
         if (hubDiv) navSetVisible(hubDiv, (showMenu && anyReport));
-        const analyticsDiv = document.getElementById('navDeptReportsAnalyticsDivider');
-        if (analyticsDiv) navSetVisible(analyticsDiv, (showMenu && showAnalyticsReport));
+        // التحليلات أصبحت أيقونة رئيسية بجانب لوحة القيادة
+        const analyticsWrap = document.getElementById('navAnalyticsWrap');
+        if (analyticsWrap) {
+          const showPrimaryAnalytics = showAnalyticsReport
+            && !inSupervisorPortal && !useInstructorMore && !isStudentUi;
+          navSetVisible(analyticsWrap, showPrimaryAnalytics);
+        }
+        // نماذج الإسقاط والإضافة تحت شؤون الطلبة
+        const addDropForms = document.getElementById('navAddDropForms');
+        if (addDropForms) {
+          const showAddDropForms = showRegChangesReport
+            && !inSupervisorPortal && !useInstructorMore && !isStudentUi;
+          navSetVisible(addDropForms, showAddDropForms);
+        }
       }
       applyDepartmentReportNavVisibility();
       const elScheduleVersions = document.getElementById('navScheduleVersions');
@@ -744,12 +757,14 @@
         // phase-2 RBAC UI: إخفاء الصفحات غير المسموحة وإبقاء العرض فقط
         const hideIds = [
           'navDashboard',
+          'navAnalyticsWrap',
           'navAnalytics',
           'navInstructors',
           'navSupervision',
           'navPrereqs',
           'navPrereqsFlowchart',
           'navElectivesReport',
+          'navAddDropForms',
           'navRegistrationChangesReport',
           'navFailedCoursesReport',
           'navNotRegisteredCoursesReport',
@@ -889,7 +904,7 @@
         [
           'navMyCoursesWrap', 'navInstructorGradeDraftsWrap', 'navInstructorMoreWrap',
           'navPlanningMenuWrap', 'navStudentAffairsWrap', 'navCatalogWrap',
-          'navFacultySupervisionWrap', 'navAdminSettingsWrap', 'navDashboardWrap',
+          'navFacultySupervisionWrap', 'navAdminSettingsWrap', 'navDashboardWrap', 'navAnalyticsWrap',
           'navHodCourseDeliveryWrap', 'navQualityAccreditationWrap',
         ].forEach(id => {
           const el = document.getElementById(id);
@@ -905,7 +920,8 @@
           [
             'navSupervisorPortalWrap', 'navSupervisorSurveysWrap',
             'navSupQualityReportWrap', 'navSupTranscriptWrap',
-            'navSupPerformanceWrap', 'navSupSummaryPdfWrap', 'navSupSurveysFullWrap',
+            'navSupPerformanceWrap', 'navSupAddDropFormsWrap',
+            'navSupSummaryPdfWrap', 'navSupSurveysFullWrap',
           ].forEach(id => {
             const el = document.getElementById(id);
             if (el) { el.classList.remove('d-none'); }
@@ -942,15 +958,17 @@
         }
         [
           'navGradeDrafts', 'navElectivesReport',
-          'navRegistrationChangesReport', 'navFailedCoursesReport',
+          'navAddDropForms', 'navRegistrationChangesReport', 'navFailedCoursesReport',
           'navNotRegisteredCoursesReport', 'navUncompletedCoursesReport',
           'navPrereqRegistrationReport',
-          'navGradeCourseAudit', 'navCourseRegistrationReport', 'navAnalytics',
+          'navGradeCourseAudit', 'navCourseRegistrationReport',
           'navDeptReportsHub',
         ].forEach(id => {
           const el = document.getElementById(id);
           if (el) navHide(el);
         });
+        const elAnalyticsWrapSup = document.getElementById('navAnalyticsWrap');
+        if (elAnalyticsWrapSup) navHide(elAnalyticsWrapSup);
         const elTranscriptSup = document.getElementById('navTranscript');
         if (elTranscriptSup) navSetVisible(elTranscriptSup, showTranscriptNav);
         const elPerfSup = document.getElementById('navPerformance');
@@ -1432,6 +1450,7 @@
         skipAutoShow.add('navArchivesMenuWrap');
         skipAutoShow.add('navHodCourseDeliveryWrap');
         skipAutoShow.add('navDashboardWrap');
+        skipAutoShow.add('navAnalyticsWrap');
       }
       document.querySelectorAll('.nav-item.dropdown').forEach(dd => {
         if (skipAutoShow.has(dd.id)) return;
@@ -1510,22 +1529,22 @@
       ];
       const EXPANDED_NAV_ORDER = {
         admin_main: [
-          'navDashboardWrap', 'navStudentAffairsWrap', 'navPlanningMenuWrap',
+          'navDashboardWrap', 'navAnalyticsWrap', 'navStudentAffairsWrap', 'navPlanningMenuWrap',
           'navAcademicRecordsMenuWrap', 'navDeptReportsMenuWrap', 'navCatalogWrap', 'navFacultySupervisionWrap',
           'navQualityAccreditationWrap', 'navArchivesMenuWrap', 'navAdminSettingsWrap',
         ],
         head_of_department: [
-          'navDashboardWrap', 'navHodCourseDeliveryWrap', 'navStudentAffairsWrap',
+          'navDashboardWrap', 'navAnalyticsWrap', 'navHodCourseDeliveryWrap', 'navStudentAffairsWrap',
           'navPlanningMenuWrap', 'navAcademicRecordsMenuWrap', 'navDeptReportsMenuWrap', 'navCatalogWrap',
           'navQualityAccreditationWrap', 'navArchivesMenuWrap', 'navFacultySupervisionWrap', 'navAdminSettingsWrap',
         ],
         college_dean: [
-          'navDashboardWrap', 'navStudentAffairsWrap', 'navPlanningMenuWrap',
+          'navDashboardWrap', 'navAnalyticsWrap', 'navStudentAffairsWrap', 'navPlanningMenuWrap',
           'navAcademicRecordsMenuWrap', 'navDeptReportsMenuWrap', 'navCatalogWrap', 'navFacultySupervisionWrap',
           'navQualityAccreditationWrap', 'navArchivesMenuWrap', 'navAdminSettingsWrap',
         ],
         academic_vice_dean: [
-          'navDashboardWrap', 'navStudentAffairsWrap', 'navPlanningMenuWrap',
+          'navDashboardWrap', 'navAnalyticsWrap', 'navStudentAffairsWrap', 'navPlanningMenuWrap',
           'navAcademicRecordsMenuWrap', 'navDeptReportsMenuWrap', 'navCatalogWrap', 'navQualityAccreditationWrap', 'navArchivesMenuWrap',
         ],
       };
@@ -1533,13 +1552,13 @@
         'admin_main', 'college_dean', 'academic_vice_dean', 'head_of_department',
       ]);
       const STAFF_NAV_ORDER_RESET_IDS = [
-        'navDashboardWrap', 'navHodCourseDeliveryWrap', 'navStudentAffairsWrap',
+        'navDashboardWrap', 'navAnalyticsWrap', 'navHodCourseDeliveryWrap', 'navStudentAffairsWrap',
         'navPlanningMenuWrap', 'navAcademicRecordsMenuWrap', 'navDeptReportsMenuWrap', 'navCatalogWrap',
         'navFacultySupervisionWrap', 'navQualityAccreditationWrap', 'navArchivesMenuWrap',
         'navAdminSettingsWrap',
       ];
       const STAFF_NAV_ALL_OPS_WRAP_IDS = [
-        'navDashboardWrap', 'navHodCourseDeliveryWrap', 'navStudentAffairsWrap',
+        'navDashboardWrap', 'navAnalyticsWrap', 'navHodCourseDeliveryWrap', 'navStudentAffairsWrap',
         'navPlanningMenuWrap', 'navAcademicRecordsMenuWrap', 'navDeptReportsMenuWrap', 'navCatalogWrap',
         'navFacultySupervisionWrap', 'navQualityAccreditationWrap', 'navArchivesMenuWrap',
         'navAdminSettingsWrap',
@@ -1630,7 +1649,6 @@
             'navFailedCoursesReport', 'navNotRegisteredCoursesReport', 'navUncompletedCoursesReport',
             'navPrereqRegistrationReport',
             'navGradeCourseAudit', 'navCourseRegistrationReport',
-            'navDeptReportsAnalyticsDivider', 'navAnalytics',
           ]);
         } else if (roleKey === 'college_dean' || roleKey === 'academic_vice_dean' || roleKey === 'admin_main') {
           reorderMenuByIds('academicRecordsMenuList', [
@@ -1642,12 +1660,11 @@
             'navFailedCoursesReport', 'navNotRegisteredCoursesReport', 'navUncompletedCoursesReport',
             'navPrereqRegistrationReport',
             'navGradeCourseAudit', 'navCourseRegistrationReport',
-            'navDeptReportsAnalyticsDivider', 'navAnalytics',
           ]);
         }
         reorderMenuByIds('studentAffairsMenuList', [
           'navStudents', 'navRegistrations', 'navEnrollmentPlans', 'navRegistrationRequests',
-          'navStudentAccountRequests',
+          'navAddDropForms', 'navStudentAccountRequests',
           'navAttendance', 'navGraduates', 'navWithdrawnFiles',
         ]);
         if (roleKey === 'admin_main') {
@@ -1772,6 +1789,9 @@
         ['/course_pages_hod','navHodCoursePagesFaculty'],
         ['/dashboard','navDashboard'],
         ['/analytics','navAnalytics'],
+        ['/add_drop_forms_page','navAddDropForms'],
+        ['/add_drop_forms_page','navSupAddDropForms'],
+        ['/registration_changes_report_page','navRegistrationChangesReport'],
         ['/academic_calendar_page','navAcademicCalendar'],
         ['/students_form','navStudents'],
         ['/graduates_page','navGraduates'],

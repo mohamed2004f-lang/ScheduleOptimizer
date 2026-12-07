@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>نماذج الإسقاط والإضافة — منظومة الإدارة الأكاديمية</title>
+  <link href="/static/vendor/bootstrap/bootstrap.rtl.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css">
+  <style>
+    .adf-preview-wrap {
+      border: 1px solid #d0d7de;
+      border-radius: 8px;
+      background: #e9eef3;
+      min-height: 420px;
+      overflow: hidden;
+    }
+    .adf-preview-wrap iframe {
+      width: 100%;
+      min-height: 640px;
+      border: 0;
+      background: #e9eef3;
+      display: block;
+    }
+    .adf-type-pills .form-check {
+      padding: 0.45rem 0.75rem;
+      border: 1px solid #d0d7de;
+      border-radius: 6px;
+      background: #fff;
+      margin: 0;
+    }
+    .adf-type-pills .form-check-input:checked + .form-check-label {
+      font-weight: 700;
+      color: #072f5f;
+    }
+  </style>
+</head>
+<body>
+{% include "base_nav.html" %}
+
+<main class="container-main container-1100">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">نماذج الإسقاط والإضافة</h1>
+      <p class="page-subtitle">
+        {% if supervisor_forms_scope %}
+        طباعة النماذج الرسمية لطلبتك المسندين إليك كمشرف أكاديمي
+        {% else %}
+        طباعة النماذج الرسمية: مقررات مسقطة، مقررات مضافة، والوضع الحالي بعد التعديل
+        {% endif %}
+      </p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      {% if not supervisor_forms_scope %}
+      <a class="btn btn-outline-secondary btn-sm" href="/registration_changes_report_page">تقرير الحركات (إدارة)</a>
+      {% else %}
+      <a class="btn btn-outline-secondary btn-sm" href="/enrollment_plans">عودة للإشراف والتسجيل</a>
+      {% endif %}
+      <button type="button" class="btn btn-outline-info btn-sm" onclick="PageGuide.open()">❓ دليل الاستخدام</button>
+    </div>
+  </div>
+
+  {% if supervisor_forms_scope %}
+  <div class="alert alert-info border mb-3">
+    <div class="fw-semibold mb-1">نطاق المشرف الأكاديمي</div>
+    <p class="mb-0 small">تظهر هنا فقط حركات طلبتك المسندين إليك. اختر نوع النموذج ثم عاين/اطبع.</p>
+  </div>
+  {% endif %}
+
+  <div class="alert alert-light border mb-3">
+    <div class="fw-semibold mb-1">ثلاثة نماذج رسمية</div>
+    <ul class="mb-0 small">
+      <li><strong>إسقاط:</strong> الجدول والمعاينة يعرضان المقررات المسقطة فقط.</li>
+      <li><strong>إضافة:</strong> الجدول والمعاينة يعرضان المقررات المضافة فقط.</li>
+      <li><strong>الوضع الحالي:</strong> كل الحركات في الجدول، والمعاينة تعرض التسجيل الفعلي مع وسم مضاف/مسقط.</li>
+    </ul>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-body">
+      <h6 class="card-title mb-3">اختيار الطالب والنموذج</h6>
+      <div class="row g-2 align-items-end">
+        <div class="col-md-4">
+          <label class="form-label small mb-0" for="studentSearch">بحث طالب</label>
+          <input type="text" id="studentSearch" class="form-control form-control-sm" placeholder="رقم أو اسم…">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small mb-0" for="studentSelect">الطالب</label>
+          <select id="studentSelect" class="form-select form-select-sm">
+            <option value="">— اختر طالباً له حركات —</option>
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small mb-0" for="termFilter">الفصل (اختياري)</label>
+          <select id="termFilter" class="form-select form-select-sm">
+            <option value="">تلقائي من الحركات / الفصل الحالي</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row g-2 align-items-end mt-2">
+        <div class="col-md-6">
+          <label class="form-label small mb-0 d-block">نوع النموذج</label>
+          <div class="d-flex flex-wrap gap-2 mt-1 adf-type-pills">
+            <div class="form-check">
+              <input class="form-check-input" type="radio" name="formType" id="ftDrop" value="drop">
+              <label class="form-check-label" for="ftDrop">نموذج إسقاط</label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" type="radio" name="formType" id="ftAdd" value="add">
+              <label class="form-check-label" for="ftAdd">نموذج إضافة</label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" type="radio" name="formType" id="ftStatus" value="status" checked>
+              <label class="form-check-label" for="ftStatus">الوضع الحالي</label>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small mb-0 d-block">مصدر الحركات</label>
+          <div class="d-flex flex-wrap gap-3 mt-1">
+            <div class="form-check">
+              <input class="form-check-input" type="radio" name="printSource" id="srcAll" value="all" checked>
+              <label class="form-check-label small" for="srcAll">كل الظاهر للطالب</label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" type="radio" name="printSource" id="srcSelected" value="selected">
+              <label class="form-check-label small" for="srcSelected">المحدَّد من الجدول</label>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-3 d-grid gap-1">
+          <button type="button" class="btn btn-primary" id="btnPreview">
+            <i class="fa-solid fa-eye me-1"></i>معاينة
+          </button>
+          <button type="button" class="btn btn-success" id="btnPrint">
+            <i class="fa-solid fa-print me-1"></i>فتح للطباعة
+          </button>
+        </div>
+      </div>
+      <p class="small text-muted mb-0 mt-2" id="hintBox">اختر طالباً ثم نوع النموذج.</p>
+    </div>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-body">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <h6 class="card-title mb-0">معاينة النموذج</h6>
+        <span class="small text-muted" id="previewStatus">اختر طالباً ثم اضغط معاينة</span>
+      </div>
+      <div class="adf-preview-wrap" id="previewWrap">
+        <iframe id="previewFrame" title="معاينة نموذج الإسقاط/الإضافة"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-body">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <h6 class="card-title mb-0" id="changesTitle">حركات الإضافة والإسقاط</h6>
+        <button type="button" class="btn btn-outline-primary btn-sm" id="btnReload">تحديث</button>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th style="width:2.5rem"><input type="checkbox" id="chkAll" title="تحديد الكل"></th>
+              <th>الطالب</th>
+              <th>الفصل</th>
+              <th>المقرر</th>
+              <th>العملية</th>
+              <th>الوحدات</th>
+              <th>التاريخ</th>
+            </tr>
+          </thead>
+          <tbody id="changesBody">
+            <tr><td colspan="7" class="text-center text-muted">جاري التحميل…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+(function () {
+  let _items = [];
+  let _studentsMap = new Map();
+  let _lastHtml = '';
+  let _previewTimer = null;
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function selectedIds() {
+    return Array.from(document.querySelectorAll('#changesBody input.row-chk:checked'))
+      .map(el => Number(el.value))
+      .filter(n => Number.isFinite(n) && n > 0);
+  }
+
+  function currentFormType() {
+    const el = document.querySelector('input[name="formType"]:checked');
+    return el ? el.value : 'status';
+  }
+
+  function currentSource() {
+    const el = document.querySelector('input[name="printSource"]:checked');
+    return el ? el.value : 'all';
+  }
+
+  function updateHint() {
+    const sid = document.getElementById('studentSelect').value;
+    const ft = currentFormType();
+    const labels = { drop: 'إسقاط', add: 'إضافة', status: 'الوضع الحالي' };
+    const filterHint = {
+      drop: 'الجدول يعرض المسقط فقط',
+      add: 'الجدول يعرض المضاف فقط',
+      status: 'الجدول يعرض كل الحركات',
+    };
+    const hint = document.getElementById('hintBox');
+    if (!sid) {
+      hint.textContent = 'اختر طالباً ثم نوع النموذج.';
+      return;
+    }
+    const n = selectedIds().length;
+    hint.textContent = 'الطالب ' + sid + ' — نموذج «' + (labels[ft] || ft) + '» — '
+      + (filterHint[ft] || '')
+      + (currentSource() === 'selected' ? (' — صفوف محدّدة: ' + n) : ' — مصدر الطباعة: كل الظاهر');
+  }
+
+  function updateChangesTitle() {
+    const title = document.getElementById('changesTitle');
+    if (!title) return;
+    const ft = currentFormType();
+    if (ft === 'drop') title.textContent = 'المقررات المسقطة (حسب نوع النموذج)';
+    else if (ft === 'add') title.textContent = 'المقررات المضافة (حسب نوع النموذج)';
+    else title.textContent = 'كل حركات الإضافة والإسقاط';
+  }
+
+  /** إصلاح base/CSP قبل Blob أو iframe حتى تعمل الأنماط والشعار والزرّان. */
+  function sanitizePrintHtml(html) {
+    const origin = (window.location.origin || '').replace(/\/$/, '') + '/';
+    let out = String(html || '');
+    out = out.replace(/<base\s+href=["'][^"']*["']\s*\/?>/i, '<base href="' + origin + '">');
+    out = out.replace(/\bnonce=["'][^"']*["']/gi, '');
+    out = out.replace(/https?:\/\/localhost\//gi, origin);
+    out = out.replace(
+      /(?:href|src)=["'][^"']*static\/css\/add-drop-form-print\.css["']/gi,
+      'href="' + origin + 'static/css/add-drop-form-print.css"'
+    );
+    out = out.replace(
+      /src=["'][^"']*static\/js\/add-drop-form-print\.js["']/gi,
+      'src="' + origin + 'static/js/add-drop-form-print.js"'
+    );
+    // إن غاب سكربت الأزرار تمامًا — أضفه قبل </body>
+    if (out.indexOf('add-drop-form-print.js') === -1) {
+      out = out.replace(
+        /<\/body>/i,
+        '<script src="' + origin + 'static/js/add-drop-form-print.js"><\/script></body>'
+      );
+    }
+    return out;
+  }
+
+  /** ربط الأزرار من الصفحة الأم (srcdoc يرث CSP وقد يمنع السكربت الداخلي). */
+  function bindPreviewButtons(frame) {
+    try {
+      const doc = frame.contentDocument || frame.contentWindow.document;
+      if (!doc) return;
+      const printBtn = doc.getElementById('btnPrintForm');
+      const closeBtn = doc.getElementById('btnCloseForm');
+      if (printBtn) {
+        printBtn.onclick = function (e) {
+          e.preventDefault();
+          try { frame.contentWindow.focus(); } catch (_e) {}
+          try { frame.contentWindow.print(); } catch (_e2) { window.print(); }
+          return false;
+        };
+      }
+      if (closeBtn) {
+        closeBtn.onclick = function (e) {
+          e.preventDefault();
+          clearPreview();
+          return false;
+        };
+      }
+    } catch (err) {
+      console.warn('bindPreviewButtons', err);
+    }
+  }
+
+  function clearPreview() {
+    const frame = document.getElementById('previewFrame');
+    const status = document.getElementById('previewStatus');
+    if (frame) frame.srcdoc = '';
+    if (status) status.textContent = 'أُغلقت المعاينة — اختر طالباً ثم اضغط معاينة';
+    _lastHtml = '';
+  }
+
+  function fillStudents(autoSelectFirst) {
+    const sel = document.getElementById('studentSelect');
+    const q = (document.getElementById('studentSearch').value || '').trim().toLowerCase();
+    const keep = sel.value;
+    const opts = Array.from(_studentsMap.values())
+      .filter(s => {
+        if (!q) return true;
+        return String(s.id).toLowerCase().includes(q) || String(s.name).toLowerCase().includes(q);
+      })
+      .sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar'));
+    sel.innerHTML = '<option value="">— اختر طالباً له حركات —</option>';
+    opts.forEach(s => {
+      const o = document.createElement('option');
+      o.value = s.id;
+      o.textContent = (s.name || s.id) + ' — ' + s.id;
+      sel.appendChild(o);
+    });
+    if (keep && opts.some(s => String(s.id) === String(keep))) {
+      sel.value = keep;
+    } else if (autoSelectFirst && opts.length) {
+      sel.value = opts[0].id;
+    }
+  }
+
+  function fillTerms() {
+    const sel = document.getElementById('termFilter');
+    const keep = sel.value;
+    const set = new Set();
+    _items.forEach(it => {
+      const t = String(it.term || '').replace(/\s+/g, ' ').trim();
+      if (t) set.add(t);
+    });
+    sel.innerHTML = '<option value="">تلقائي من الحركات / الفصل الحالي</option>';
+    Array.from(set).sort().forEach(t => {
+      const o = document.createElement('option');
+      o.value = t;
+      o.textContent = t;
+      sel.appendChild(o);
+    });
+    if (keep) sel.value = keep;
+  }
+
+  function renderTable() {
+    const body = document.getElementById('changesBody');
+    const sid = document.getElementById('studentSelect').value;
+    const term = document.getElementById('termFilter').value;
+    const ft = currentFormType();
+    updateChangesTitle();
+    let rows = _items.slice();
+    if (sid) rows = rows.filter(r => String(r.student_id) === String(sid));
+    if (term) {
+      rows = rows.filter(r => String(r.term || '').replace(/\s+/g, ' ').trim() === term);
+    }
+    // تصفية الجدول حسب نوع النموذج المختار
+    if (ft === 'add') {
+      rows = rows.filter(r => String(r.action || '').toLowerCase() === 'add');
+    } else if (ft === 'drop') {
+      rows = rows.filter(r => String(r.action || '').toLowerCase() === 'drop');
+    }
+    if (!rows.length) {
+      const emptyMsg = ft === 'add'
+        ? 'لا توجد مقررات مضافة مطابقة'
+        : (ft === 'drop' ? 'لا توجد مقررات مسقطة مطابقة' : 'لا توجد حركات مطابقة');
+      body.innerHTML = '<tr><td colspan="7" class="text-center text-muted">' + emptyMsg + '</td></tr>';
+      updateHint();
+      return;
+    }
+    body.innerHTML = rows.map(r => {
+      const act = String(r.action || '').toLowerCase();
+      const actLabel = act === 'add' ? 'إضافة' : (act === 'drop' ? 'إسقاط' : act);
+      const badge = act === 'add' ? 'success' : (act === 'drop' ? 'danger' : 'secondary');
+      return '<tr>'
+        + '<td><input type="checkbox" class="form-check-input row-chk" value="' + esc(r.id) + '"></td>'
+        + '<td>' + esc(r.student_name || '') + '<div class="small text-muted" dir="ltr">' + esc(r.student_id) + '</div></td>'
+        + '<td>' + esc(r.term || '—') + '</td>'
+        + '<td>' + esc(r.course_name || '') + (r.course_code ? (' <span class="small text-muted" dir="ltr">' + esc(r.course_code) + '</span>') : '') + '</td>'
+        + '<td><span class="badge text-bg-' + badge + '">' + esc(actLabel) + '</span></td>'
+        + '<td dir="ltr">' + esc(r.units != null ? r.units : '—') + '</td>'
+        + '<td dir="ltr" class="small">' + esc(r.action_time || '') + '</td>'
+        + '</tr>';
+    }).join('');
+    body.querySelectorAll('.row-chk').forEach(chk => chk.addEventListener('change', updateHint));
+    updateHint();
+  }
+
+  async function loadChanges() {
+    const body = document.getElementById('changesBody');
+    body.innerHTML = '<tr><td colspan="7" class="text-center text-muted">جاري التحميل…</td></tr>';
+    try {
+      const r = await fetch('/students/registration_changes_report', { credentials: 'include' });
+      const data = await r.json();
+      _items = Array.isArray(data.items) ? data.items : [];
+      _studentsMap = new Map();
+      _items.forEach(it => {
+        const id = String(it.student_id || '').trim();
+        if (!id) return;
+        if (!_studentsMap.has(id)) {
+          _studentsMap.set(id, { id, name: it.student_name || id });
+        }
+      });
+      fillStudents(true);
+      fillTerms();
+      renderTable();
+      schedulePreview();
+    } catch (e) {
+      console.error(e);
+      body.innerHTML = '<tr><td colspan="7" class="text-center text-danger">فشل تحميل الحركات</td></tr>';
+      if (window.showToast) showToast('فشل تحميل حركات الإضافة/الإسقاط', 'error');
+    }
+  }
+
+  function buildPayload() {
+    const sid = document.getElementById('studentSelect').value;
+    if (!sid) return null;
+    const payload = {
+      student_id: sid,
+      form_type: currentFormType(),
+      term: document.getElementById('termFilter').value || '',
+    };
+    if (currentSource() === 'selected') {
+      const ids = selectedIds();
+      if (!ids.length) return { error: 'حدّد صفوفاً من الجدول أو اختر «كل الظاهر»' };
+      payload.ids = ids;
+    }
+    return payload;
+  }
+
+  async function fetchFormHtml() {
+    const payload = buildPayload();
+    if (!payload) {
+      return { error: 'اختر طالباً أولاً' };
+    }
+    if (payload.error) return payload;
+    const r = await fetch('/students/registration_changes_report/print_form', {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(window.csrfHeaders ? window.csrfHeaders() : {}),
+      },
+      body: JSON.stringify(payload),
+    });
+    const ct = (r.headers.get('content-type') || '').toLowerCase();
+    if (!r.ok) {
+      let msg = 'تعذّرت الطباعة';
+      try {
+        if (ct.includes('json')) {
+          const j = await r.json();
+          msg = j.message || msg;
+        }
+      } catch (e) {}
+      return { error: msg };
+    }
+    const html = sanitizePrintHtml(await r.text());
+    _lastHtml = html;
+    return { html };
+  }
+
+  function showInPreview(html) {
+    const frame = document.getElementById('previewFrame');
+    const status = document.getElementById('previewStatus');
+    frame.onload = function () { bindPreviewButtons(frame); };
+    frame.srcdoc = html;
+    // بعض المتصفحات لا تطلق onload لـ srcdoc بشكل موثوق
+    setTimeout(function () { bindPreviewButtons(frame); }, 50);
+    setTimeout(function () { bindPreviewButtons(frame); }, 250);
+    status.textContent = 'معاينة جاهزة — استخدم «فتح للطباعة» أو زر الطباعة داخل المعاينة';
+  }
+
+  async function previewForm() {
+    const status = document.getElementById('previewStatus');
+    try {
+      if (window.showLoading) showLoading();
+      status.textContent = 'جاري تجهيز المعاينة…';
+      const res = await fetchFormHtml();
+      if (res.error) {
+        status.textContent = res.error;
+        if (window.showToast) showToast(res.error, 'warning');
+        return;
+      }
+      showInPreview(res.html);
+    } catch (e) {
+      console.error(e);
+      status.textContent = 'فشل طلب المعاينة';
+      if (window.showToast) showToast('فشل طلب المعاينة', 'error');
+    } finally {
+      if (window.hideLoading) hideLoading();
+    }
+  }
+
+  async function printForm() {
+    try {
+      if (window.showLoading) showLoading();
+      const res = _lastHtml
+        ? { html: sanitizePrintHtml(_lastHtml) }
+        : await fetchFormHtml();
+      if (res.error) {
+        if (window.showToast) showToast(res.error, 'warning');
+        return;
+      }
+      showInPreview(res.html);
+      const blob = new Blob([res.html], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const w = window.open(url, '_blank');
+      if (!w) {
+        URL.revokeObjectURL(url);
+        if (window.showToast) showToast('اسمح بالنوافذ المنبثقة لمعاينة النموذج', 'warning');
+        return;
+      }
+      setTimeout(() => URL.revokeObjectURL(url), 90000);
+    } catch (e) {
+      console.error(e);
+      if (window.showToast) showToast('فشل طلب الطباعة', 'error');
+    } finally {
+      if (window.hideLoading) hideLoading();
+    }
+  }
+
+  function schedulePreview() {
+    clearTimeout(_previewTimer);
+    _previewTimer = setTimeout(() => {
+      const sid = document.getElementById('studentSelect').value;
+      if (!sid) return;
+      previewForm();
+    }, 350);
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    window.addEventListener('message', function (ev) {
+      if (ev && ev.data && ev.data.type === 'add-drop-print-close') clearPreview();
+    });
+    document.getElementById('btnReload').addEventListener('click', loadChanges);
+    document.getElementById('btnPreview').addEventListener('click', previewForm);
+    document.getElementById('btnPrint').addEventListener('click', printForm);
+    document.getElementById('studentSelect').addEventListener('change', () => {
+      renderTable(); updateHint(); schedulePreview();
+    });
+    document.getElementById('termFilter').addEventListener('change', () => {
+      renderTable(); updateHint(); schedulePreview();
+    });
+    document.getElementById('studentSearch').addEventListener('input', () => fillStudents(false));
+    document.querySelectorAll('input[name="formType"]').forEach(el => {
+      el.addEventListener('change', () => {
+        renderTable();
+        updateHint();
+        schedulePreview();
+      });
+    });
+    document.querySelectorAll('input[name="printSource"]').forEach(el => {
+      el.addEventListener('change', () => { updateHint(); schedulePreview(); });
+    });
+    document.getElementById('chkAll').addEventListener('change', (e) => {
+      document.querySelectorAll('#changesBody .row-chk').forEach(chk => { chk.checked = e.target.checked; });
+      updateHint();
+    });
+    loadChanges();
+    if (typeof window.cleanupUiBlockers === 'function') window.cleanupUiBlockers();
+    if (typeof window.initNavDropdowns === 'function') window.initNavDropdowns();
+  });
+})();
+</script>
+</body>
+</html>

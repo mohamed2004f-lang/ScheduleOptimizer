@@ -32,9 +32,9 @@ services:
       - ENABLE_CSP_LEGACY=0
       # STYLE_STRICT: style-src-attr 'none' بعد تصفير style= في القوالب + helpers بدون element.style
       - ENABLE_CSP_STYLE_STRICT=1
-      # MFA أساتذة+قيادات: hard=إلزام تفعيل TOTP قبل الدخول (مع رسالة إعداد أكاديمية)
+      # MFA: قيادات=إلزام دائماً؛ أساتذة soft=تذكير قوي بلا حجب (hard=إلزام لاحقاً إن لزم)
       - MFA_EXTRA_ROLES=${MFA_EXTRA_ROLES:-instructor}
-      - MFA_INSTRUCTOR_POLICY=${MFA_INSTRUCTOR_POLICY:-hard}
+      - MFA_INSTRUCTOR_POLICY=${MFA_INSTRUCTOR_POLICY:-soft}
       - ENABLE_ROLE_PROFILE_ADMIN=${ENABLE_ROLE_PROFILE_ADMIN:-1}
       - ADMIN_USERNAME=${ADMIN_USERNAME:?يجب تعيين ADMIN_USERNAME في ملف .env}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:?يجب تعيين ADMIN_PASSWORD في ملف .env}

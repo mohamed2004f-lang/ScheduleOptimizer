@@ -3998,6 +3998,15 @@ def schedule_print_preview():
     """معاينة طباعة HTML بأسلوب الاستبيانات (محتوى = العرض المناسب للدور)."""
     uname = (session.get("user") or session.get("username") or "").strip()
     scope = request.args.get("scope") or "editor"
+    raw_style = (request.args.get("style") or "official").strip().lower()
+    allowed_styles = {"official", "personal", "onepage"}
+    # توافق روابط قديمة: compact/bw → official
+    if raw_style in ("compact", "bw"):
+        print_style = "official"
+    else:
+        print_style = raw_style if raw_style in allowed_styles else "official"
+    if print_style == "personal":
+        scope = "personal"
     with get_connection() as conn:
         from backend.core.schedule_stage_layout import build_display_layout_payload
         from backend.services.term_engine import (
@@ -4171,6 +4180,7 @@ def schedule_print_preview():
         university_name_ar="جامعة درنة",
         college_name_ar="كلية الهندسة",
         generated_at=datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
+        print_style=print_style,
     )
 
 
@@ -6173,6 +6183,27 @@ def my_assigned_sections():
     )
 
 
+def _dedupe_portal_action_items(items: list[dict] | None) -> list[dict]:
+    """إزالة تكرار مهام البوابة عند تعدد صفوف الجدول لنفس المجموعة/المقرر."""
+    out: list[dict] = []
+    seen: set[str] = set()
+    for raw in items or []:
+        if not isinstance(raw, dict):
+            continue
+        typ = str(raw.get("type") or "").strip()
+        course = str(raw.get("course") or raw.get("course_name") or "").strip().lower()
+        tgid = raw.get("teaching_group_id")
+        msg = str(raw.get("message") or "").strip()
+        # إن تميّزت الرسالة بالمجموعة نُبقيها؛ وإلا ندمج على النوع+المقرر+النص
+        scope = f"tg:{tgid}" if tgid not in (None, "", 0, "0") else ""
+        key = f"{typ}|{course}|{scope}|{msg}"
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(raw)
+    return out
+
+
 def _portal_section_metrics(conn, *, instructor_id: int, tuples: list) -> tuple[int, int, list[dict]]:
     """محاور مدمجة + مهام مقترحة لملخص بوابة الأستاذ."""
     from backend.services.course_workflow import delivery_action_items_for_row, enriched_axis_progress
@@ -6187,7 +6218,8 @@ def _portal_section_metrics(conn, *, instructor_id: int, tuples: list) -> tuple[
         prog = enriched.get("progress") or {}
         axes_done += int(prog.get("done") or 0)
         axes_total += int(prog.get("total") or 0)
-        dkey = f"{cn}:{sid}"
+        # تجميع حسب المقرر+الشعبة لتقليل تكرار صفوف الوقت لنفس المحتوى
+        dkey = f"{cn.lower()}:{sid}"
         if dkey not in seen_delivery:
             seen_delivery.add(dkey)
             row = {
@@ -6197,7 +6229,7 @@ def _portal_section_metrics(conn, *, instructor_id: int, tuples: list) -> tuple[
                 "delivery_summary": enriched.get("delivery_summary") or {},
             }
             action_items.extend(delivery_action_items_for_row(row))
-    return axes_done, axes_total, action_items
+    return axes_done, axes_total, _dedupe_portal_action_items(action_items)
 
 
 @schedule_bp.route("/my_dashboard_summary", methods=["GET"])
@@ -6253,7 +6285,7 @@ def my_dashboard_summary():
         "axes_done": axes_done,
         "axes_total": axes_total,
         "clo_avg": clo_avg,
-        "action_items": action_items,
+        "action_items": _dedupe_portal_action_items(action_items),
     })
 
 
@@ -6343,6 +6375,7 @@ def instructor_portal_summary():
                             "section_id": int(item.get("section_id") or 0) or None,
                             "teaching_group_id": int(item.get("teaching_group_id") or 0) or None,
                             "course_name": item.get("course_name"),
+                            "group_code_label": item.get("group_code_label"),
                             "semester": item.get("semester") or term_label,
                         }
                     )
@@ -6367,22 +6400,43 @@ def instructor_portal_summary():
             base["library_files_count"] = int(cp_extras.get("library_files_count") or 0)
         except Exception as exc:
             logger.warning("course page portal extras failed: %s", exc)
-        for t in tuples:
-            sid, cn = t[0], t[1]
+        # CLO/إقفال على مستوى مجموعات التدريس (أو مقرر) وليس كل صف وقت في الجدول
+        metric_rows = portal_rows or [
+            {
+                "section_id": int(t[0]),
+                "teaching_group_id": None,
+                "course_name": t[1],
+            }
+            for t in tuples
+        ]
+        seen_metric: set[str] = set()
+        for row in metric_rows:
+            sid = row.get("section_id")
+            cn = (row.get("course_name") or "").strip()
+            tgid = row.get("teaching_group_id")
+            gcode = (row.get("group_code_label") or "").strip()
+            course_label = f"{cn} ({gcode})" if gcode else cn
+            mkey = f"{cn.lower()}:tg:{tgid or 0}:sec:{sid or 0}"
+            if mkey in seen_metric:
+                continue
+            seen_metric.add(mkey)
+            if not sid:
+                continue
             try:
                 clo_count = cur.execute(
                     "SELECT COUNT(*) FROM section_clo_assessments WHERE section_id = ? AND achievement_percent IS NOT NULL",
-                    (sid,),
+                    (int(sid),),
                 ).fetchone()
                 if not clo_count or clo_count[0] == 0:
                     action_items.append(
                         {
                             "type": "clo_missing",
-                            "section_id": sid,
+                            "section_id": int(sid),
+                            "teaching_group_id": tgid,
                             "course": cn,
                             "tab": "sections",
                             "focus": "clo",
-                            "message": f"لم تُقيّم CLOs لشعبة {cn} بعد",
+                            "message": f"لم تُقيّم CLOs لـ {course_label} بعد",
                         }
                     )
             except Exception:
@@ -6390,21 +6444,23 @@ def instructor_portal_summary():
             try:
                 closure = cur.execute(
                     "SELECT status FROM course_closure_reports WHERE section_id = ? AND instructor_id = ? ORDER BY id DESC LIMIT 1",
-                    (sid, iid),
+                    (int(sid), iid),
                 ).fetchone()
                 if not closure or (closure[0] or "").strip().lower() not in ("submitted", "approved", "admin_closed"):
                     action_items.append(
                         {
                             "type": "closure_pending",
-                            "section_id": sid,
+                            "section_id": int(sid),
+                            "teaching_group_id": tgid,
                             "course": cn,
                             "tab": "reports",
                             "focus": "",
-                            "message": f"تقرير إقفال {cn} لم يُرسل بعد",
+                            "message": f"تقرير إقفال {course_label} لم يُرسل بعد",
                         }
                     )
             except Exception:
                 pass
+        action_items = _dedupe_portal_action_items(action_items)
         grade_drafts_total = 0
         grade_drafts_draft = 0
         grade_drafts_by_section: dict[str, dict] = {}
@@ -7901,30 +7957,40 @@ def student_my_announcements():
                    COALESCE(a.body,'') AS body,
                    COALESCE(a.announcement_type,'general') AS announcement_type,
                    COALESCE(a.lecture_date,'') AS lecture_date,
-                   COALESCE(a.created_at,'') AS created_at
+                   COALESCE(CAST(a.created_at AS TEXT),'') AS created_at,
+                   COALESCE(s.teaching_group_id, 0) AS teaching_group_id
             FROM faculty_course_announcements a
             JOIN schedule s ON s.{SCHEDULE_PK_COL} = a.section_id
             JOIN registrations r ON LOWER(TRIM(r.course_name)) = LOWER(TRIM(s.course_name))
             WHERE r.student_id = ?
               AND COALESCE(a.published_to_students, 1) = 1
             ORDER BY a.id DESC
-            LIMIT 50
+            LIMIT 120
             """,
             (sid,),
         ).fetchall()
-    out = [
-        {
-            "id": int(r[0]),
-            "section_id": int(r[1]),
-            "course_name": r[2] or "",
-            "title": r[3] or "",
-            "body": r[4] or "",
-            "announcement_type": r[5] or "general",
-            "lecture_date": r[6] or "",
-            "created_at": r[7] or "",
-        }
-        for r in (rows or [])
-    ]
+    seen = set()
+    out = []
+    for r in rows or []:
+        aid = int(r[0])
+        if aid in seen:
+            continue
+        seen.add(aid)
+        out.append(
+            {
+                "id": aid,
+                "section_id": int(r[1]),
+                "course_name": r[2] or "",
+                "title": r[3] or "",
+                "body": r[4] or "",
+                "announcement_type": r[5] or "general",
+                "lecture_date": r[6] or "",
+                "created_at": r[7] or "",
+                "teaching_group_id": int(r[8] or 0) or None,
+            }
+        )
+        if len(out) >= 50:
+            break
     return jsonify({"items": out})
 
 

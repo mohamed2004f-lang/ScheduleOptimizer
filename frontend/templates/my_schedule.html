@@ -6,37 +6,53 @@
   <title>جدولي — الفصل الحالي</title>
   <link href="/static/vendor/bootstrap/bootstrap.rtl.min.css" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
+  <style>
+    .sch-meta { font-size: .78rem; color: var(--bs-secondary-color); }
+    @media print {
+      .no-print, .navbar, base-nav, nav { display: none !important; }
+      body { background: #fff !important; }
+      main { max-width: none !important; padding: 0 !important; }
+      .card { border: 0 !important; box-shadow: none !important; }
+      .card-header { border: 0 !important; padding-bottom: .25rem !important; }
+    }
+  </style>
 </head>
 <body>
   {% include "base_nav.html" %}
   <main class="container-main container-1100 theme-formal schedule-wide">
-    <div class="page-header">
+    <div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2 no-print">
       <div>
         <h1 class="page-title">جدولي</h1>
-        <p class="page-subtitle" id="termLine">حصصك للفصل الحالي</p>
+        <p class="page-subtitle mb-0" id="termLine">حصصك للفصل الحالي</p>
       </div>
-      <div>
+      <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-primary btn-sm" id="btnPrintMySchedule">طباعة</button>
+        <a href="/schedule_form" class="btn btn-outline-secondary btn-sm">جدول القسم</a>
         <a href="/my_courses" class="btn btn-outline-secondary btn-sm">مقرراتي</a>
       </div>
     </div>
+    <p class="sch-meta no-print mb-3">جدولك الشخصي المعتمد — للطباعة استخدم الزر أعلاه (اتجاه عمودي).</p>
 
     <div id="loadState" class="text-muted small py-3">جاري التحميل…</div>
-    <div id="unpublishedNote" class="alert alert-warning small d-none"></div>
+    <div id="unpublishedNote" class="alert alert-warning small d-none no-print"></div>
 
-    <div class="card mb-3 d-none" id="listCard">
-      <div class="card-header fw-semibold">قائمة الشعب (قبل اعتماد الجدول)</div>
+    <div class="card shadow-sm mb-3 d-none" id="listCard">
+      <div class="card-header py-2"><strong>قائمة الشعب (قبل اعتماد الجدول)</strong></div>
       <div class="card-body p-0">
         <div class="table-responsive">
           <table class="table table-sm table-striped mb-0 align-middle">
-            <thead><tr><th>المقرر</th><th>اليوم</th><th>الوقت</th><th>القاعة</th></tr></thead>
+            <thead class="table-light"><tr><th>المقرر</th><th>اليوم</th><th>الوقت</th><th>القاعة</th></tr></thead>
             <tbody id="sectionsList"></tbody>
           </table>
         </div>
       </div>
     </div>
 
-    <div class="card d-none" id="timetableCard">
-      <div class="card-header fw-semibold">الجدول الأسبوعي المعتمد</div>
+    <div class="card shadow-sm d-none" id="timetableCard">
+      <div class="card-header py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <strong>الجدول الأسبوعي المعتمد</strong>
+        <span class="badge bg-light text-dark border no-print" id="myScheduleCount">0</span>
+      </div>
       <div class="card-body">
         <div id="timetableWrap" class="timetable-wrapper text-muted small"></div>
       </div>
@@ -46,12 +62,14 @@
     function esc(s) {
       return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
     }
+    document.getElementById('btnPrintMySchedule')?.addEventListener('click', () => window.print());
 
     (async function () {
       const loadState = document.getElementById('loadState');
       const unpublishedNote = document.getElementById('unpublishedNote');
       const listCard = document.getElementById('listCard');
       const timetableCard = document.getElementById('timetableCard');
+      const countEl = document.getElementById('myScheduleCount');
       try {
         const [secRes, ttRes] = await Promise.all([
           fetch('/schedule/my_assigned_sections', { credentials: 'include' }),
@@ -79,14 +97,16 @@
             '<td>' + esc(r.day) + '</td><td>' + esc(r.time) + '</td><td>' + esc(r.room) + '</td></tr>'
           ).join('');
           listCard.classList.remove('d-none');
+          if (countEl) countEl.textContent = String(rows.length);
         }
 
         const ttRows = Array.isArray(tt.rows) ? tt.rows : [];
         if (tt.published && ttRows.length) {
           timetableCard.classList.remove('d-none');
+          if (countEl) countEl.textContent = String(ttRows.length);
           const wrap = document.getElementById('timetableWrap');
           if (typeof buildPersonalWeeklyTimetableHtml === 'function') {
-            wrap.innerHTML = buildPersonalWeeklyTimetableHtml(ttRows, {});
+            wrap.innerHTML = buildPersonalWeeklyTimetableHtml(ttRows, { printMode: false, compact: true });
           } else if (typeof buildPublishedTimetableHtml === 'function') {
             wrap.innerHTML = buildPublishedTimetableHtml(ttRows, {});
           } else {

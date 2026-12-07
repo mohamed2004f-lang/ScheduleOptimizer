@@ -916,6 +916,8 @@ def course_page_portal_extras(
         cn = (row.get("course_name") or "").strip()
         sid = row.get("section_id")
         tgid = row.get("teaching_group_id")
+        gcode = (row.get("group_code_label") or "").strip()
+        course_label = f"{cn} ({gcode})" if gcode else cn
         key = f"{(cn or '').lower()}:{tgid or sid or ''}"
         if key in seen:
             continue
@@ -931,7 +933,7 @@ def course_page_portal_extras(
                     "tab": "sections",
                     "focus": "course_page",
                     "href": href,
-                    "message": f"صفحة المقرر غير مكتملة: {cn}",
+                    "message": f"صفحة المقرر غير مكتملة: {course_label}",
                 }
             )
         elif not rd.get("assessment_ok"):
@@ -944,7 +946,7 @@ def course_page_portal_extras(
                     "tab": "sections",
                     "focus": "course_page",
                     "href": href,
-                    "message": f"خطة التقييم ليست 100٪: {cn}",
+                    "message": f"خطة التقييم ليست 100٪: {course_label}",
                 }
             )
         elif not rd.get("has_materials"):
@@ -957,7 +959,7 @@ def course_page_portal_extras(
                     "tab": "sections",
                     "focus": "course_page",
                     "href": href,
-                    "message": f"لا مواد منشورة للطلاب: {cn}",
+                    "message": f"لا مواد منشورة للطلاب: {course_label}",
                 }
             )
     try:
@@ -3211,23 +3213,62 @@ def api_student_course():
                 assessments = assessment_plan_to_methods(
                     normalize_assessment_plan(d.get("assessment_plan_json"))
                 )
-        # announcements if section_id known
+        # إعلانات الشعبة المنشورة: حسب مجموعة التدريس أو اسم المقرر عبر schedule
         anns = []
         try:
-            sec_id = section.get("section_id") if section else None
-            if sec_id:
+            if tgid:
                 arows = cur.execute(
                     """
-                    SELECT id, title, body, announcement_type, lecture_date, created_at
-                    FROM faculty_course_announcements
-                    WHERE section_id=? AND COALESCE(published_to_students,1)=1
-                    ORDER BY id DESC LIMIT 30
+                    SELECT a.id, a.title, a.body, a.announcement_type, a.lecture_date, a.created_at
+                    FROM faculty_course_announcements a
+                    JOIN schedule s ON s.id = a.section_id
+                    WHERE LOWER(TRIM(s.course_name)) = LOWER(TRIM(?))
+                      AND s.teaching_group_id = ?
+                      AND COALESCE(a.published_to_students, 1) = 1
+                    ORDER BY a.id DESC
+                    LIMIT 30
                     """,
-                    (int(sec_id),),
+                    (course_name, int(tgid)),
                 ).fetchall()
-                anns = [_row_dict(a) for a in arows or []]
+            else:
+                arows = cur.execute(
+                    """
+                    SELECT a.id, a.title, a.body, a.announcement_type, a.lecture_date, a.created_at
+                    FROM faculty_course_announcements a
+                    JOIN schedule s ON s.id = a.section_id
+                    WHERE LOWER(TRIM(s.course_name)) = LOWER(TRIM(?))
+                      AND COALESCE(a.published_to_students, 1) = 1
+                    ORDER BY a.id DESC
+                    LIMIT 30
+                    """,
+                    (course_name,),
+                ).fetchall()
+            # إزالة تكرار إن وُجدت صفوف جدول متعددة لنفس الإعلان
+            seen = set()
+            for a in arows or []:
+                d = _row_dict(a)
+                aid = int(d.get("id") or 0)
+                if aid in seen:
+                    continue
+                seen.add(aid)
+                anns.append(d)
         except Exception:
-            pass
+            # fallback: section_id من صفحة الشعبة إن وُجد
+            try:
+                sec_id = section.get("section_id") if section else None
+                if sec_id:
+                    arows = cur.execute(
+                        """
+                        SELECT id, title, body, announcement_type, lecture_date, created_at
+                        FROM faculty_course_announcements
+                        WHERE section_id=? AND COALESCE(published_to_students,1)=1
+                        ORDER BY id DESC LIMIT 30
+                        """,
+                        (int(sec_id),),
+                    ).fetchall()
+                    anns = [_row_dict(a) for a in arows or []]
+            except Exception:
+                pass
         contact = build_student_visible_contact(
             conn, course_name=course_name, teaching_group_id=tgid
         )

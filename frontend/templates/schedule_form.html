@@ -3,99 +3,137 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>محرر جدول المقررات</title>
+  <title>الجدول الدراسي</title>
   <link href="/static/vendor/bootstrap/bootstrap.rtl.min.css" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css?v=20261117conflict">
+  <style>
+    .sch-meta { font-size: .78rem; color: var(--bs-secondary-color); }
+    .schedule-export-menu { min-width: 16rem; }
+  </style>
 </head>
 <body>
   {% include "base_nav.html" %}
   <main class="container-main theme-formal schedule-wide">
 
-    <div class="page-header">
+    <div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2">
       <div>
-        <h1 class="page-title">محرر جدول المقررات</h1>
-        <p class="page-subtitle" id="schedulePageSubtitle">إدارة جلسات المقررات ثم اعتماد/نشر الجدول ليظهر للطلبة والمشرفين</p>
+        <h1 class="page-title">الجدول الدراسي</h1>
+        <p class="page-subtitle mb-0" id="schedulePageSubtitle">إدارة جلسات المقررات ثم اعتماد/نشر الجدول ليظهر للطلبة والمشرفين</p>
       </div>
-      <button type="button" class="btn btn-outline-info btn-sm" id="btnSchedulePageGuide">❓ دليل الاستخدام</button>
+      <div class="d-flex gap-2 flex-wrap align-items-center">
+        <span class="badge bg-primary align-self-center" id="scheduleModeBadge">إدارة</span>
+        <a href="/schedule_versions_page" class="btn btn-outline-secondary btn-sm">أرشيف النسخ</a>
+        <a href="/my_schedule" class="btn btn-outline-secondary btn-sm d-none" id="btnMyScheduleLink">جدولي</a>
+        <button type="button" class="btn btn-outline-info btn-sm" id="btnSchedulePageGuide">دليل الاستخدام</button>
+      </div>
+    </div>
+    <div class="alert alert-primary small py-2 mb-3" id="scheduleModeBanner" role="status">
+      صلاحيتك: تحرير الجدول ضمن نطاقك — فعّل «أزرار إدارة المقررات» من قائمة عرض ثم عدّل الخلايا.
     </div>
     <div id="schedulePublishBanner" class="alert alert-warning py-2 small d-none mb-2" role="status"></div>
     <div id="sd_msg" class="mb-2" aria-live="polite"></div>
 
-      <div class="card mb-3 filter-section d-none" id="scheduleReadonlyToolbar">
-        <div class="card-body d-flex flex-wrap align-items-center gap-2">
-          <a class="btn btn-outline-success btn-sm" href="/schedule/export/excel" target="_blank" title="بنفس تنسيق الطباعة (مقررات دراسية)">تصدير Excel</a>
-          <a class="btn btn-outline-danger btn-sm" href="/schedule/export/pdf" target="_blank">تصدير PDF</a>
-          <a class="btn btn-outline-secondary btn-sm" href="/schedule/print_preview" target="_blank">عرض</a>
-          <a class="btn btn-outline-dark btn-sm" href="/schedule/print_preview" target="_blank">طباعة</a>
+      <div class="card shadow-sm mb-3 d-none" id="scheduleReadonlyToolbar">
+        <div class="card-header py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <strong>طباعة وتصدير</strong>
+          <span class="sch-meta">عرض فقط — بدون تعديل الخلايا</span>
+        </div>
+        <div class="card-body py-2 d-flex flex-wrap align-items-center gap-2">
+          <div class="dropdown">
+            <button class="btn btn-primary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">معاينة / طباعة</button>
+            <ul class="dropdown-menu dropdown-menu-end schedule-export-menu">
+              <li><h6 class="dropdown-header">أنماط الطباعة</h6></li>
+              <li><a class="dropdown-item" href="/schedule/print_preview?style=onepage" target="_blank">صفحة واحدة ★ (موصى به)</a></li>
+              <li><a class="dropdown-item" href="/schedule/print_preview?style=official" target="_blank">رسمي (شبكة المراحل)</a></li>
+              <li><a class="dropdown-item" href="/schedule/print_preview?style=personal" target="_blank">أسبوعي شخصي</a></li>
+            </ul>
+          </div>
+          <a class="btn btn-outline-success btn-sm" href="/schedule/export/excel" target="_blank">Excel</a>
+          <a class="btn btn-outline-danger btn-sm" href="/schedule/export/pdf" target="_blank">PDF رسمي</a>
         </div>
       </div>
 
       <div id="scheduleAdminPanel">
-      <div class="instruction-text">
-        <strong>تعليمات:</strong> فعّل <strong>أزرار إدارة المقررات</strong> من قائمة عرض، ثم من الصف اضغط الإدارة لإضافة المحاضرات أو <strong>تعديل فترات اليوم</strong>.
-        في عرض المراحل: <strong>اليوم ثم الوقت صفوف، والمراحل أعمدة</strong>.
-      </div>
-
-      <div class="card mb-3 filter-section">
+      <div class="card shadow-sm mb-3 filter-section">
+        <div class="card-header py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <strong>أدوات التحرير والنشر</strong>
+          <span class="sch-meta d-none d-md-inline">المراحل أعمدة · اليوم والوقت صفوف</span>
+        </div>
         <div class="card-body">
-          <div class="d-flex flex-wrap align-items-center justify-content-between">
-            <div class="btn-group-gap" id="scheduleExportWrap">
-              <a class="btn btn-outline-success btn-sm" id="btnScheduleExportExcel" href="/schedule/export/excel" target="_blank" title="بنفس تنسيق الطباعة (مقررات دراسية)">تصدير Excel</a>
-              <a class="btn btn-outline-danger btn-sm" id="btnScheduleExportPdf" href="/schedule/export/pdf" target="_blank">تصدير PDF</a>
-              <a class="btn btn-outline-dark btn-sm" id="btnSchedulePrintStudentStyle" href="/schedule/print_preview" target="_blank">طباعة</a>
-              <a class="btn btn-outline-primary btn-sm d-none" id="btnTeachingGroupsSetup" href="/schedule_teaching_groups">مجموعات المقررات</a>
-              <div class="dropdown d-inline-block">
-                <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" id="btnScheduleExportMore" data-bs-toggle="dropdown" aria-expanded="false">المزيد</button>
-                <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="btnScheduleExportMore">
-                  <li><a class="dropdown-item" id="btnScheduleExportExcelTpl" href="/schedule/export/excel?include_empty=1" target="_blank">قالب Excel</a></li>
-                  <li><a class="dropdown-item" id="btnScheduleExportPdfTpl" href="/schedule/export/pdf?include_empty=1" target="_blank">قالب PDF</a></li>
-                  <li><a class="dropdown-item" id="btnSchedulePreview" href="/schedule/print_preview" target="_blank">معاينة الطباعة</a></li>
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div class="d-flex flex-wrap gap-2 align-items-center" id="scheduleExportWrap">
+              <div class="dropdown">
+                <button class="btn btn-primary btn-sm dropdown-toggle" type="button" id="btnSchedulePrintMenu" data-bs-toggle="dropdown" aria-expanded="false">معاينة / طباعة</button>
+                <ul class="dropdown-menu dropdown-menu-end schedule-export-menu" aria-labelledby="btnSchedulePrintMenu">
+                  <li><h6 class="dropdown-header">أنماط الطباعة</h6></li>
+                  <li><a class="dropdown-item" id="btnSchedulePrintOnepage" href="/schedule/print_preview?style=onepage" target="_blank">صفحة واحدة ★ (موصى به)</a></li>
+                  <li><a class="dropdown-item" id="btnSchedulePrintOfficial" href="/schedule/print_preview?style=official" target="_blank">رسمي (شبكة المراحل)</a></li>
+                  <li><a class="dropdown-item" id="btnSchedulePrintPersonal" href="/schedule/print_preview?style=personal" target="_blank">أسبوعي شخصي</a></li>
+                  <li><hr class="dropdown-divider"></li>
+                  <li><a class="dropdown-item" id="btnSchedulePrintStudentStyle" href="/schedule/print_preview?style=onepage" target="_blank">فتح المعاينة الافتراضية</a></li>
                 </ul>
               </div>
+              <div class="dropdown">
+                <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" id="btnScheduleExportMore" data-bs-toggle="dropdown" aria-expanded="false">تصدير</button>
+                <ul class="dropdown-menu dropdown-menu-end schedule-export-menu" aria-labelledby="btnScheduleExportMore">
+                  <li><a class="dropdown-item" id="btnScheduleExportExcel" href="/schedule/export/excel" target="_blank">Excel (شبكة المقررات)</a></li>
+                  <li><a class="dropdown-item" id="btnScheduleExportPdf" href="/schedule/export/pdf" target="_blank">PDF رسمي من الخادم</a></li>
+                  <li><hr class="dropdown-divider"></li>
+                  <li><a class="dropdown-item" id="btnScheduleExportExcelTpl" href="/schedule/export/excel?include_empty=1" target="_blank">قالب Excel فارغ</a></li>
+                  <li><a class="dropdown-item" id="btnScheduleExportPdfTpl" href="/schedule/export/pdf?include_empty=1" target="_blank">قالب PDF فارغ</a></li>
+                  <li><a class="dropdown-item d-none" id="btnSchedulePreview" href="/schedule/print_preview?style=official" target="_blank">معاينة</a></li>
+                </ul>
+              </div>
+              <a class="btn btn-outline-primary btn-sm d-none" id="btnTeachingGroupsSetup" href="/schedule_teaching_groups">مجموعات المقررات</a>
             </div>
             <div id="publishScheduleWrap" class="d-none align-items-center gap-2">
               <span id="publishStatusText" class="small text-muted"></span>
-              <button type="button" class="btn btn-outline-primary btn-sm" id="btnPublishSchedule">اعتماد ونشر الجدول</button>
+              <button type="button" class="btn btn-success btn-sm" id="btnPublishSchedule">اعتماد ونشر الجدول</button>
             </div>
           </div>
-          <hr>
-          <div class="d-flex flex-wrap gap-2 mb-2">
-            <button type="button" class="btn btn-outline-primary btn-sm" id="btnSaveTimeSlots" disabled>
-              حفظ التقسيمات للفصل الحالي
-            </button>
-            <button type="button" class="btn btn-outline-secondary btn-sm" id="btnNormalizeTimes" disabled>
-              توحيد/تحويل الأوقات غير المطابقة
-            </button>
-            <button type="button" class="btn btn-outline-danger btn-sm" id="btnClearSchedule" disabled>
-              تفريغ جدول الفصل الحالي
-            </button>
-            <button type="button" class="btn btn-outline-warning btn-sm" id="btnClearOtherTerms" disabled title="حذف صفوف ربيع/فصول سابقة وغيرها غير مطابقة للفصل الحالي">
-              تفريغ بقايا الفصول السابقة
-            </button>
-          </div>
-          <details class="mt-1" id="timeSlotsSettingsDetails">
-            <summary class="small text-muted so-cursor-pointer">إعدادات الوقت (ملخص / متقدم) — التعديل اليومي من «تعديل فترات اليوم» داخل نافذة إدارة المقررات</summary>
+          <details class="mt-3" id="scheduleAdvancedTools">
+            <summary class="small text-muted so-cursor-pointer">أدوات متقدمة (تقسيمات الوقت / تفريغ)</summary>
             <div class="mt-2">
-              <div id="timeSlotsByDayEditor" class="time-slots-by-day-editor"></div>
-              <details class="mt-2" id="legacyUnionSlotsDetails">
-                <summary class="small text-muted so-cursor-pointer">قائمة موحّدة لكل الأيام (للتوافق)</summary>
+              <div class="d-flex flex-wrap gap-2 mb-2">
+                <button type="button" class="btn btn-outline-primary btn-sm" id="btnSaveTimeSlots" disabled>
+                  حفظ التقسيمات للفصل الحالي
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="btnNormalizeTimes" disabled>
+                  توحيد/تحويل الأوقات غير المطابقة
+                </button>
+                <button type="button" class="btn btn-outline-danger btn-sm" id="btnClearSchedule" disabled>
+                  تفريغ جدول الفصل الحالي
+                </button>
+                <button type="button" class="btn btn-outline-warning btn-sm" id="btnClearOtherTerms" disabled title="حذف صفوف ربيع/فصول سابقة وغيرها غير مطابقة للفصل الحالي">
+                  تفريغ بقايا الفصول السابقة
+                </button>
+              </div>
+              <details class="mt-1" id="timeSlotsSettingsDetails">
+                <summary class="small text-muted so-cursor-pointer">إعدادات الوقت (ملخص / متقدم) — التعديل اليومي من «تعديل فترات اليوم» داخل نافذة إدارة المقررات</summary>
                 <div class="mt-2">
-                  <input id="customTimeSlotsInput" class="form-control form-control-sm"
-                         placeholder="مثال: 08:00-10:00, 10:00-12:00, 12:00-14:00">
-                  <div class="form-text">
-                    تُحدَّث تلقائياً كاتحاد عند الحفظ من نافذة فترات اليوم. يمكن تطبيقها يدوياً على كل الأيام.
-                  </div>
-                  <button type="button" class="btn btn-outline-secondary btn-sm mt-1" id="btnApplyUnionToAllDays">تطبيق القائمة الموحّدة على كل الأيام</button>
+                  <div id="timeSlotsByDayEditor" class="time-slots-by-day-editor"></div>
+                  <details class="mt-2" id="legacyUnionSlotsDetails">
+                    <summary class="small text-muted so-cursor-pointer">قائمة موحّدة لكل الأيام (للتوافق)</summary>
+                    <div class="mt-2">
+                      <input id="customTimeSlotsInput" class="form-control form-control-sm"
+                             placeholder="مثال: 08:00-10:00, 10:00-12:00, 12:00-14:00">
+                      <div class="form-text">
+                        تُحدَّث تلقائياً كاتحاد عند الحفظ من نافذة فترات اليوم. يمكن تطبيقها يدوياً على كل الأيام.
+                      </div>
+                      <button type="button" class="btn btn-outline-secondary btn-sm mt-1" id="btnApplyUnionToAllDays">تطبيق القائمة الموحّدة على كل الأيام</button>
+                    </div>
+                  </details>
                 </div>
               </details>
             </div>
           </details>
         </div>
       </div>
-      <div class="card mb-3 filter-section" id="instructorDeptStudentsCard">
+      <details class="mb-3" id="instructorDeptStudentsCardWrap">
+        <summary class="small fw-semibold so-cursor-pointer">طلاب الأستاذ حسب القسم (أداة إدارية)</summary>
+      <div class="card shadow-sm mt-2 filter-section" id="instructorDeptStudentsCard">
         <div class="card-body">
-          <h6 class="mb-2">طلاب الأستاذ حسب القسم</h6>
-          <p class="small text-muted mb-2">أداة إدارية: اختر مقررات الأستاذ ثم اعرض الطلاب تحت كل مقرر منفرداً ضمن القسم والفصل.</p>
+          <p class="small text-muted mb-2">اختر مقررات الأستاذ ثم اعرض الطلاب تحت كل مقرر ضمن القسم والفصل.</p>
           <div class="row g-2 align-items-end">
             <div class="col-md-3">
               <label class="form-label small mb-0">الأستاذ</label>
@@ -134,13 +172,16 @@
           <div id="isdOut" class="small mt-2"></div>
         </div>
       </div>
-      </div>
+      </details>
       </div>
 
-      <div class="card mb-3 chart-container">
+      <div class="card shadow-sm mb-3 chart-container">
         <div class="card-body">
           <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-            <h6 class="mb-0">الجدول الزمني</h6>
+            <div>
+              <strong class="mb-0 d-block" id="scheduleChartHeading">الجدول الزمني</strong>
+              <span class="sch-meta" id="scheduleChartMeta">الفصل الحالي ضمن نطاقك</span>
+            </div>
             <div class="d-flex flex-wrap gap-1 align-items-center" id="scheduleToolbarMain">
               <div class="btn-group btn-group-sm" role="group" aria-label="شكل العرض">
                 <button id="btnScheduleViewTable" class="btn btn-outline-secondary active" type="button">جدول</button>
@@ -170,7 +211,14 @@
                   </div>
                 </div>
                 <button type="button" class="btn btn-outline-danger btn-sm" id="btnToggleStudentConflicts" title="إظهار/إخفاء تمييز تعارضات الطلبة (اللون الأحمر + الشارات)">تعارضات الطلبة</button>
-                <a id="btnSchedulePrintPreview" class="btn btn-outline-dark btn-sm" href="/schedule/print_preview" target="_blank">طباعة</a>
+                <div class="dropdown">
+                  <button type="button" class="btn btn-outline-dark btn-sm dropdown-toggle" id="btnSchedulePrintPreview" data-bs-toggle="dropdown" aria-expanded="false">طباعة</button>
+                  <ul class="dropdown-menu dropdown-menu-end schedule-export-menu">
+                    <li><a class="dropdown-item" href="/schedule/print_preview?style=onepage" target="_blank">صفحة واحدة ★</a></li>
+                    <li><a class="dropdown-item" href="/schedule/print_preview?style=official" target="_blank">رسمي</a></li>
+                    <li><a class="dropdown-item" href="/schedule/print_preview?style=personal" target="_blank">أسبوعي شخصي</a></li>
+                  </ul>
+                </div>
                 <button id="btnRun" class="btn btn-success btn-sm" type="button">إنتاج الجداول</button>
                 <a href="/results" class="btn btn-outline-secondary btn-sm">النتائج</a>
               </span>
@@ -3349,6 +3397,7 @@ document.addEventListener('DOMContentLoaded', () => {
       : ((role === 'supervisor') || (role === 'instructor' && Number(auth?.is_supervisor || 0) === 1 && activeMode !== 'instructor'));
     const isStudent = (role === 'student') || !!(caps && caps.is_student);
     const hodTeachingMode = role === 'head_of_department' && (activeMode === 'instructor' || activeMode === 'supervisor');
+    const isLeadershipViewer = role === 'college_dean' || role === 'academic_vice_dean';
     // مصدر الحقيقة: can_manage_schedule_edit === true فقط (fail-closed للعميد/الوكيل)
     if (caps && caps.v >= 1) {
       const canEdit = (window.CapabilityUI
@@ -3358,9 +3407,13 @@ document.addEventListener('DOMContentLoaded', () => {
       IS_ADMIN = canEdit;
     } else {
       IS_VIEW_ONLY_ROLE = (role === 'instructor') || isSupervisor || isStudent || hodTeachingMode
-        || role === 'college_dean' || role === 'academic_vice_dean';
+        || isLeadershipViewer;
       IS_ADMIN = ['admin', 'admin_main', 'head_of_department'].includes(role) && !hodTeachingMode;
     }
+
+    const canPrintExport = IS_ADMIN || isLeadershipViewer;
+    const showPersonalLink = role === 'instructor' || isSupervisor || hodTeachingMode
+      || role === 'college_dean' || role === 'academic_vice_dean' || role === 'head_of_department';
 
     const adminPanel = document.getElementById('scheduleAdminPanel');
     const readonlyToolbar = document.getElementById('scheduleReadonlyToolbar');
@@ -3370,24 +3423,52 @@ document.addEventListener('DOMContentLoaded', () => {
     const subtitle = document.getElementById('schedulePageSubtitle');
     const pageTitle = document.querySelector('.page-header .page-title');
     const pageGuide = document.getElementById('btnSchedulePageGuide');
-    const chartHeading = document.querySelector('.chart-container .card-body > .d-flex h6');
+    const chartHeading = document.getElementById('scheduleChartHeading');
+    const modeBadge = document.getElementById('scheduleModeBadge');
+    const modeBanner = document.getElementById('scheduleModeBanner');
+    const mySchLink = document.getElementById('btnMyScheduleLink');
 
     document.body.classList.toggle('schedule-viewer-only', !!IS_VIEW_ONLY_ROLE);
 
+    if (mySchLink) mySchLink.classList.toggle('d-none', !showPersonalLink);
+
     if (IS_VIEW_ONLY_ROLE) {
-      // عارض فقط: الشبكة بلا تصدير/طباعة/إنتاج/إدارة — مثل معاينة نظيفة بدون أزرار
       if (adminPanel) adminPanel.style.display = 'none';
       if (readonlyToolbar) {
-        readonlyToolbar.classList.add('d-none');
-        readonlyToolbar.style.display = 'none';
+        if (canPrintExport) {
+          readonlyToolbar.classList.remove('d-none');
+          readonlyToolbar.style.display = '';
+        } else {
+          readonlyToolbar.classList.add('d-none');
+          readonlyToolbar.style.display = 'none';
+        }
       }
       if (chartAdminBtns) chartAdminBtns.style.display = 'none';
-      if (toolbarMain) toolbarMain.style.display = 'none';
+      if (toolbarMain) toolbarMain.style.display = canPrintExport ? '' : 'none';
+      // للعرض مع الطباعة: أبقِ مبدّل الجدول/البطاقات فقط
+      if (toolbarMain && canPrintExport) {
+        const viewGroup = toolbarMain.querySelector('.btn-group');
+        if (viewGroup) viewGroup.style.display = '';
+      }
       if (insights) insights.style.display = 'none';
-      if (pageGuide) pageGuide.style.display = 'none';
+      if (pageGuide) pageGuide.style.display = '';
       if (pageTitle) pageTitle.textContent = 'الجدول الدراسي';
-      if (subtitle) subtitle.textContent = 'عرض للفصل الحالي — قراءة فقط';
+      if (subtitle) {
+        subtitle.textContent = isLeadershipViewer
+          ? 'عرض القسم/الكلية — طباعة وتصدير بدون تعديل'
+          : 'عرض للفصل الحالي — قراءة فقط';
+      }
       if (chartHeading) chartHeading.textContent = 'الجدول الزمني';
+      if (modeBadge) {
+        modeBadge.className = 'badge align-self-center ' + (canPrintExport ? 'bg-secondary' : 'bg-light text-dark border');
+        modeBadge.textContent = canPrintExport ? 'عرض + طباعة' : 'عرض فقط';
+      }
+      if (modeBanner) {
+        modeBanner.className = 'alert alert-light border small py-2 mb-3';
+        modeBanner.textContent = canPrintExport
+          ? 'صلاحيتك: عرض الجدول وتصديره/طباعة بعدة أنماط — بدون تحرير الخلايا أو النشر.'
+          : 'صلاحيتك: عرض الجدول فقط. لجدولك الشخصي استخدم «جدولي».';
+      }
       SHOW_STUDENT_CONFLICTS = false;
       SCHEDULE_SLOT_MANAGE_VISIBLE = false;
       try { applyStudentConflictsVisibility(); } catch (_e) {}
@@ -3396,13 +3477,22 @@ document.addEventListener('DOMContentLoaded', () => {
       if (adminPanel) adminPanel.style.display = '';
       if (readonlyToolbar) {
         readonlyToolbar.classList.add('d-none');
-        readonlyToolbar.style.display = '';
+        readonlyToolbar.style.display = 'none';
       }
       if (chartAdminBtns) chartAdminBtns.style.display = '';
       if (toolbarMain) toolbarMain.style.display = '';
       if (insights) insights.style.display = '';
       if (pageGuide) pageGuide.style.display = '';
-      if (pageTitle) pageTitle.textContent = 'محرر جدول المقررات';
+      if (pageTitle) pageTitle.textContent = 'الجدول الدراسي';
+      if (subtitle) subtitle.textContent = 'إدارة جلسات المقررات ثم اعتماد/نشر الجدول ليظهر للطلبة والمشرفين';
+      if (modeBadge) {
+        modeBadge.className = 'badge align-self-center bg-primary';
+        modeBadge.textContent = 'إدارة';
+      }
+      if (modeBanner) {
+        modeBanner.className = 'alert alert-primary small py-2 mb-3';
+        modeBanner.textContent = 'صلاحيتك: تحرير الجدول ضمن نطاقك — فعّل «أزرار إدارة المقررات» من قائمة عرض ثم عدّل الخلايا. الطباعة متاحة بعدة أنماط.';
+      }
     }
 
     const btnSaveSlots = document.getElementById('btnSaveTimeSlots');

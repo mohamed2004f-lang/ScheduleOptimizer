@@ -457,6 +457,58 @@
     );
   }
 
+  /**
+   * خلية واحدة لكل مسار تعبئة (طباعة صفحة واحدة): مقرر + أستاذ + قاعة بشكل مضغوط.
+   * يقلّل الأعمدة من 9 إلى 3 وارتفاع الصف مقارنة بالتكديس الثلاثي الكامل.
+   */
+  function renderOnePageSlot(row, opts) {
+    opts = opts || {};
+    const showAsst = !!opts.showAssistantLine;
+    const primaryInst = String(
+      row.instructor_primary || row.instructor || ''
+    ).trim();
+    const asst = showAsst
+      ? String(row.instructor_assistant || row.assistant || '').trim()
+      : '';
+    const room = String(row.room || '').trim();
+    const groupBadge = groupBadgeHtml(row, opts);
+    const course =
+      `<span class="onepage-course">` +
+      `<span class="slot-course-name">${esc(courseDisplayName(row))}</span>` +
+      groupBadge +
+      `</span>`;
+    let meta = esc(primaryInst || '—');
+    if (asst) meta += ` + ${esc(asst)}`;
+    if (room) meta += ` · ${esc(room)}`;
+    else meta += ' · —';
+    return (
+      `<div class="onepage-slot">` +
+      course +
+      `<div class="onepage-meta">${meta}</div>` +
+      `</div>`
+    );
+  }
+
+  function renderBucketOneTd(courses, day, time, bucketId, opts) {
+    opts = opts || {};
+    const list = Array.isArray(courses) ? courses : [];
+    const base =
+      `data-slot-day="${escAttr(day)}" data-slot-time="${escAttr(time)}" ` +
+      `data-stage-bucket="${escAttr(bucketId)}"`;
+    if (!list.length) {
+      const empty = opts.showSlotManage
+        ? '<span class="slot-placeholder">—</span>'
+        : '';
+      return `<td class="stage-col stage-col--pack time-slot-cell" ${base}>${empty}</td>`;
+    }
+    let html = '';
+    list.forEach((row, i) => {
+      if (i > 0) html += '<div class="stage-col-sep" aria-hidden="true"></div>';
+      html += renderOnePageSlot(row, opts);
+    });
+    return `<td class="stage-col stage-col--pack time-slot-cell" ${base}>${html}</td>`;
+  }
+
   function renderCourseTriple(row, opts) {
     opts = opts || {};
     const showManage = !!opts.showSlotManage;
@@ -596,10 +648,13 @@
   }
 
   /**
-   * خلية اليوم لكل صف (بدون rowspan) لتفادي تداخل sticky مع عمود الوقت.
+   * خلية اليوم.
+   * - المحرر (شاشة): صف لكل وقت بدون rowspan لتفادي تعارض sticky.
+   * - الطباعة/المعاينة (printMode): rowspan يدمج اسم اليوم مرة واحدة لكل أوقاته.
    * @param {'start'|'cont'} role
+   * @param {number} [rowSpan]
    */
-  function dayHeaderCellHtml(day, opts, role) {
+  function dayHeaderCellHtml(day, opts, role, rowSpan) {
     opts = opts || {};
     const r = role === 'cont' ? 'cont' : 'start';
     if (r === 'cont') {
@@ -609,7 +664,18 @@
     if (opts.showDayPeriodEdit) {
       inner += `<button type="button" class="btn btn-outline-primary btn-sm btn-edit-day-periods" data-day="${escAttr(day)}" title="تعديل فترات هذا اليوم">فترات</button>`;
     }
-    return `<th class="day-header day-header--start" data-day="${escAttr(day)}"><div class="day-header-inner">${inner}</div></th>`;
+    const spanN = Math.max(1, Number(rowSpan) || 1);
+    const rs = spanN > 1 ? ` rowspan="${spanN}"` : '';
+    const mergeClass = spanN > 1 ? ' day-header--merged' : '';
+    return `<th class="day-header day-header--start${mergeClass}" data-day="${escAttr(day)}"${rs}><div class="day-header-inner">${inner}</div></th>`;
+  }
+
+  function dayCellForRow(day, opts, idx, timesLen) {
+    const merge = !!(opts && (opts.printMode || opts.mergeDayHeader));
+    if (merge) {
+      return idx === 0 ? dayHeaderCellHtml(day, opts, 'start', timesLen) : '';
+    }
+    return dayHeaderCellHtml(day, opts, idx === 0 ? 'start' : 'cont');
   }
 
   function buildPersonalWeeklyTimetableHtml(scheduleRows, opts) {
@@ -659,7 +725,7 @@
       times.forEach((time, idx) => {
         const courses = slotsMap[`${day}|${time}`] || [];
         html += `<tr class="personal-time-row${idx === 0 ? ' is-day-start' : ''}">`;
-        html += dayHeaderCellHtml(day, opts, idx === 0 ? 'start' : 'cont');
+        html += dayCellForRow(day, opts, idx, times.length);
         html += timeCellHtml(day, time, opts);
         html += `<td colspan="3" class="time-slot-cell slot-slot-block" data-slot-day="${escAttr(day)}" data-slot-time="${escAttr(time)}">`;
         html += '<div class="slot-aligned-rows">';
@@ -728,7 +794,7 @@
       if (!times.length) return;
       times.forEach((time, idx) => {
         html += `<tr class="personal-time-row${idx === 0 ? ' is-day-start' : ''}">`;
-        html += dayHeaderCellHtml(day, opts, idx === 0 ? 'start' : 'cont');
+        html += dayCellForRow(day, opts, idx, times.length);
         html += timeCellHtml(day, time, opts);
         trackList.forEach((tr) => {
           const courses = slotsMap[`${day}|${time}|${tr.index}`] || [];
@@ -746,7 +812,7 @@
 
   /**
    * مصفوفة أعمدة تعبئة للأقسام التخصصية (3× مقرر|أستاذ|قاعة).
-   * صف واحد لكل (يوم، وقت) — بلا rowspan.
+   * صف واحد لكل (يوم، وقت). في الطباعة: rowspan لاسم اليوم مرة واحدة لكل أوقاته.
    */
   function buildStageMatrixTimetableHtml(scheduleRows, opts) {
     opts = opts || {};
@@ -766,41 +832,67 @@
     });
 
     const isPrint = !!opts.printMode;
-    const stageOpts = Object.assign({}, opts, { stacked: false, plainCourses: true });
-    const tableExtra = isPrint ? ' timetable--stages-print' : ' timetable--stages-ruled';
+    const onePageLayout = !!opts.onePageLayout;
+    const stageOpts = Object.assign({}, opts, {
+      stacked: !!onePageLayout,
+      plainCourses: true,
+    });
+    const tableExtra =
+      (isPrint ? ' timetable--stages-print' : ' timetable--stages-ruled') +
+      (onePageLayout ? ' timetable--stages-onepage' : '');
     const stickyMap = buildStickyPackMap(rows, BUCKETS.length);
 
-    // colgroup ضروري: صف الترويسة الأول بـ colspan يساوي عرض المقرر/الأستاذ/القاعة
     let html =
       `<table class="timetable timetable--stages${tableExtra}${compactClass}${cleanClass}">` +
       `<colgroup>` +
       `<col class="col-day" />` +
       `<col class="col-time" />`;
-    BUCKETS.forEach(() => {
+    if (onePageLayout) {
+      BUCKETS.forEach(() => {
+        html += `<col class="col-pack" />`;
+      });
+    } else {
+      BUCKETS.forEach(() => {
+        html +=
+          `<col class="col-course" />` +
+          `<col class="col-inst" />` +
+          `<col class="col-room" />`;
+      });
+    }
+    html += `</colgroup><thead>`;
+    if (onePageLayout) {
       html +=
-        `<col class="col-course" />` +
-        `<col class="col-inst" />` +
-        `<col class="col-room" />`;
-    });
-    html +=
-      `</colgroup><thead>` +
-      `<tr>` +
-      `<th rowspan="2" class="day-header">اليوم</th>` +
-      `<th rowspan="2" class="time-header">الوقت</th>`;
-    BUCKETS.forEach((b) => {
+        `<tr>` +
+        `<th class="day-header">اليوم</th>` +
+        `<th class="time-header">الوقت</th>`;
+      BUCKETS.forEach((b, i) => {
+        html +=
+          `<th class="stage-block-header stage-block-header--unified stage-block-header--pack" data-stage-bucket="${escAttr(b.id)}">` +
+          esc('عمود ' + (i + 1)) +
+          `</th>`;
+      });
+      html += '</tr>';
+    } else {
       html +=
-        `<th colspan="3" class="stage-block-header stage-block-header--unified" data-stage-bucket="${escAttr(b.id)}">` +
-        esc(b.label || PACK_COLUMN_LABEL) +
-        `</th>`;
-    });
-    html += '</tr><tr>';
-    BUCKETS.forEach((b) => {
-      html +=
-        `<th class="sub-time-header sub-time-header--course" data-stage-bucket="${escAttr(b.id)}">المقرر</th>` +
-        `<th class="sub-time-header sub-time-header--inst" data-stage-bucket="${escAttr(b.id)}">الأستاذ</th>` +
-        `<th class="sub-time-header sub-time-header--room" data-stage-bucket="${escAttr(b.id)}">القاعة</th>`;
-    });
-    html += '</tr></thead><tbody>';
+        `<tr>` +
+        `<th rowspan="2" class="day-header">اليوم</th>` +
+        `<th rowspan="2" class="time-header">الوقت</th>`;
+      BUCKETS.forEach((b) => {
+        html +=
+          `<th colspan="3" class="stage-block-header stage-block-header--unified" data-stage-bucket="${escAttr(b.id)}">` +
+          esc(b.label || PACK_COLUMN_LABEL) +
+          `</th>`;
+      });
+      html += '</tr><tr>';
+      BUCKETS.forEach((b) => {
+        html +=
+          `<th class="sub-time-header sub-time-header--course" data-stage-bucket="${escAttr(b.id)}">المقرر</th>` +
+          `<th class="sub-time-header sub-time-header--inst" data-stage-bucket="${escAttr(b.id)}">الأستاذ</th>` +
+          `<th class="sub-time-header sub-time-header--room" data-stage-bucket="${escAttr(b.id)}">القاعة</th>`;
+      });
+      html += '</tr>';
+    }
+    html += '</thead><tbody>';
 
     function appendStageTimeRow(day, time, idx, timesLen) {
       const isStart = idx === 0;
@@ -810,11 +902,15 @@
         (isStart ? ' is-day-start' : '') +
         (isEnd ? ' is-day-end' : '');
       html += `<tr class="${rowClass}">`;
-      html += dayHeaderCellHtml(day, stageOpts, isStart ? 'start' : 'cont');
+      html += dayCellForRow(day, stageOpts, idx, timesLen);
       html += timeCellHtml(day, time, stageOpts);
       const packed = assignPackDisplayColumns(slotsMap[`${day}|${time}`] || [], stickyMap, day);
       BUCKETS.forEach((b) => {
-        html += renderBucketThreeTds(packed[b.id] || [], day, time, b.id, stageOpts);
+        if (onePageLayout) {
+          html += renderBucketOneTd(packed[b.id] || [], day, time, b.id, stageOpts);
+        } else {
+          html += renderBucketThreeTds(packed[b.id] || [], day, time, b.id, stageOpts);
+        }
       });
       html += '</tr>';
     }

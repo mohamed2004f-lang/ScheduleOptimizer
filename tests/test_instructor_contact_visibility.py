@@ -107,12 +107,19 @@ class TestNormalizeContact:
         ok, _ = validate_group_link_url("https://t.me/mycourse", "telegram")
         assert ok
 
-    def test_parse_requires_value_when_visible(self):
+    def test_parse_clears_visibility_when_value_missing(self):
         fields, err = parse_contact_settings_payload(
             {"whatsapp_phone_visible": 1, "whatsapp_phone": ""}
         )
-        assert fields is None
-        assert err
+        assert err is None
+        assert fields is not None
+        assert fields["whatsapp_phone_visible"] == 0
+        fields2, err2 = parse_contact_settings_payload(
+            {"whatsapp_username_visible": 1, "whatsapp_username": ""}
+        )
+        assert err2 is None
+        assert fields2 is not None
+        assert fields2["whatsapp_username_visible"] == 0
 
 
 class TestContactApi:

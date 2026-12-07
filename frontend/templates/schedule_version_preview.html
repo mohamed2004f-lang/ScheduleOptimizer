@@ -18,19 +18,19 @@
 <body>
 {% include "base_nav.html" %}
 
-<main class="container-main container-1100">
-  <div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+<main class="container-main container-1100 theme-formal">
+  <div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2">
     <div>
       <h1 class="page-title">معاينة نسخة الجدول الدراسي</h1>
-      <p class="page-subtitle">
-        الفصل: {{ item.semester or '—' }} — النسخة: #{{ item.version_no or 0 }} — التاريخ: {{ item.generated_at or '—' }}
+      <p class="page-subtitle mb-0">
+        {{ item.semester or '—' }} · نسخة #{{ item.version_no or 0 }} · <span dir="ltr">{{ item.generated_at or '—' }}</span>
       </p>
     </div>
     <div class="d-flex gap-2 flex-wrap no-print">
-      <button class="btn btn-outline-dark btn-sm" onclick="window.print()">طباعة</button>
-      <a class="btn btn-outline-danger btn-sm" href="/schedule/versions/{{ item.id }}/pdf" target="_blank">تصدير PDF</a>
-      <a class="btn btn-outline-success btn-sm" href="/schedule/versions/{{ item.id }}?download=1" target="_blank">تنزيل JSON</a>
-      <a class="btn btn-outline-secondary btn-sm" href="/schedule_versions_page">العودة للأرشيف</a>
+      <button class="btn btn-outline-dark btn-sm" type="button" onclick="window.print()">طباعة</button>
+      <a class="btn btn-outline-danger btn-sm" href="/schedule/versions/{{ item.id }}/pdf" target="_blank">PDF</a>
+      <a class="btn btn-outline-success btn-sm" href="/schedule/versions/{{ item.id }}?download=1" target="_blank">JSON</a>
+      <a class="btn btn-outline-secondary btn-sm" href="/schedule_versions_page">← الأرشيف</a>
     </div>
   </div>
 

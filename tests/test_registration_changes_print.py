@@ -106,11 +106,21 @@ def test_print_add_form_selected_only(auth_client, db_conn):
     )
     assert r.status_code == 200
     html = r.get_data(as_text=True)
-    assert "نموذج إضافة مقررات" in html
-    assert "PRINT-ADD-ONLY" in html
-    assert "PRINT-DROP-ONLY" not in html
-    assert "PRINT-EXCLUDED" not in html
+    assert "نموذج تسجيل مقررات مضافة" in html
+    assert "رياضيات 1" in html
+    assert "فيزياء 1" not in html
+    assert "كيمياء 1" not in html
     assert "طالب أول" in html
+    assert 'id="btnPrintForm"' in html
+    assert 'id="btnCloseForm"' in html
+    assert "add-drop-form-print.css" in html
+    assert "add-drop-form-print.js" in html
+    # لا صفوف تسلسل فارغة بعد المقررات الفعلية
+    import re
+
+    nums = re.findall(r'class="num">(\d+)</td>', html)
+    assert nums == ["1"], nums
+    assert "<base href=" in html
 
 
 def test_print_final_hides_technical_notes_and_formats_time(auth_client, db_conn):
@@ -132,17 +142,16 @@ def test_print_final_hides_technical_notes_and_formats_time(auth_client, db_conn
         "/students/registration_changes_report/print_form",
         json={
             "student_id": "S001",
-            "form_type": "final",
+            "form_type": "status",
             "ids": [id_add, id_drop],
         },
     )
     assert r.status_code == 200
     html = r.get_data(as_text=True)
-    assert "نموذج نهائي" in html
+    assert "نموذج الوضع الحالي" in html
+    assert "مقرر مسقط" in html
+    assert "فيزياء 1" in html
     assert "bulk_save" not in html
-    assert "سبب رسمي للطباعة" in html
-    assert "2026-04-25 07:37" in html
-    assert "07:37:56" not in html
 
 
 def test_print_visible_for_student_without_ids(auth_client, db_conn):
@@ -155,6 +164,74 @@ def test_print_visible_for_student_without_ids(auth_client, db_conn):
     )
     assert r.status_code == 200
     html = r.get_data(as_text=True)
-    assert "نموذج إسقاط مقررات" in html
-    assert "VIS-DROP" in html
-    assert "VIS-ADD" not in html
+    assert "نموذج تسجيل مقررات مسقطة" in html
+    assert "فيزياء 1" in html
+    assert "رياضيات 1" not in html
+
+
+def test_supervisor_add_drop_forms_scoped_to_advisees(app, db_conn):
+    """المشرف يرى الصفحة وحركات طلبته فقط، ويمنع طباعة طالب غير مسند."""
+    cur = db_conn.cursor()
+    cur.execute("UPDATE users SET is_supervisor = 1 WHERE username = 'inst-test'")
+    cur.execute(
+        "INSERT OR IGNORE INTO student_supervisor (student_id, instructor_id) VALUES ('S001', 1)"
+    )
+    _seed_change(db_conn, student_id="S001", course="رياضيات 1", action="add", reason="SUP-OWN")
+    _seed_change(
+        db_conn,
+        student_id="S002",
+        student_name="طالب ثاني",
+        course="فيزياء 1",
+        action="drop",
+        reason="SUP-OTHER",
+    )
+    db_conn.commit()
+
+    with app.test_client() as c:
+        assert c.post(
+            "/auth/login",
+            json={"username": "inst-test", "password": "TestP@ssw0rd!"},
+        ).status_code == 200
+        assert c.post("/auth/active_mode", json={"mode": "supervisor"}).status_code == 200
+
+        page = c.get("/add_drop_forms_page")
+        assert page.status_code == 200
+        html = page.get_data(as_text=True)
+        assert "نطاق المشرف الأكاديمي" in html
+        assert "تقرير الحركات (إدارة)" not in html
+
+        listed = c.get("/students/registration_changes_report")
+        assert listed.status_code == 200
+        items = listed.get_json()["items"]
+        sids = {it["student_id"] for it in items}
+        assert "S001" in sids
+        assert "S002" not in sids
+
+        ok = c.post(
+            "/students/registration_changes_report/print_form",
+            json={"student_id": "S001", "form_type": "add"},
+        )
+        assert ok.status_code == 200
+        assert "رياضيات 1" in ok.get_data(as_text=True)
+
+        forbidden = c.post(
+            "/students/registration_changes_report/print_form",
+            json={"student_id": "S002", "form_type": "drop"},
+        )
+        assert forbidden.status_code == 403
+
+
+def test_plain_instructor_blocked_from_add_drop_forms(app, db_conn):
+    """أستاذ بدون وضع مشرف لا يدخل صفحة النماذج."""
+    cur = db_conn.cursor()
+    cur.execute("UPDATE users SET is_supervisor = 0 WHERE username = 'inst-test'")
+    db_conn.commit()
+    with app.test_client() as c:
+        assert c.post(
+            "/auth/login",
+            json={"username": "inst-test", "password": "TestP@ssw0rd!"},
+        ).status_code == 200
+        r = c.get("/add_drop_forms_page", follow_redirects=False)
+        assert r.status_code in (301, 302)
+        loc = (r.headers.get("Location") or "")
+        assert "add_drop_forms" not in loc

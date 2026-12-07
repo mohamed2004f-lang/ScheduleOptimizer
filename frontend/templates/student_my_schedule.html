@@ -1,31 +1,76 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>جدولي</title>
   <link href="/static/vendor/bootstrap/bootstrap.rtl.min.css" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
+  <style>
+    .sch-meta { font-size: .78rem; color: var(--bs-secondary-color); }
+    @media print {
+      .no-print, .navbar, nav { display: none !important; }
+      body { background: #fff !important; }
+      main { max-width: none !important; padding: 0 !important; }
+      .card { border: 0 !important; box-shadow: none !important; }
+    }
+  </style>
 </head>
 <body>
   {% include "base_nav.html" %}
   <main class="container-main container-1100 theme-formal schedule-wide">
-    <div class="page-header d-flex justify-content-between"><div><h1 class="page-title">جدولي</h1><p class="page-subtitle" id="termLine">الفصل الحالي</p></div><a href="/my_portal" class="btn btn-outline-secondary btn-sm">بوابتي</a></div>
+    <div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2 no-print">
+      <div>
+        <h1 class="page-title">جدولي</h1>
+        <p class="page-subtitle mb-0" id="termLine">الفصل الحالي</p>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-primary btn-sm" id="btnPrintMySchedule">طباعة</button>
+        <a href="/my_portal" class="btn btn-outline-secondary btn-sm">بوابتي</a>
+      </div>
+    </div>
+    <p class="sch-meta no-print mb-3">جدولك الأسبوعي المعتمد — للطباعة استخدم الزر أعلاه.</p>
     <div id="loadState" class="text-muted py-3">جاري التحميل…</div>
-    <div id="unpublishedNote" class="alert alert-warning small d-none"></div>
-    <div class="card d-none" id="timetableCard"><div class="card-header fw-semibold">الجدول الأسبوعي المعتمد</div><div class="card-body"><div id="timetableWrap" class="timetable-wrapper"></div></div></div>
+    <div id="unpublishedNote" class="alert alert-warning small d-none no-print"></div>
+    <div class="card shadow-sm d-none" id="timetableCard">
+      <div class="card-header py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <strong>الجدول الأسبوعي المعتمد</strong>
+        <span class="badge bg-light text-dark border no-print" id="myScheduleCount">0</span>
+      </div>
+      <div class="card-body">
+        <div id="timetableWrap" class="timetable-wrapper"></div>
+      </div>
+    </div>
   </main>
   <script>
-    (async function(){
-      const ls=document.getElementById('loadState');
-      try{
-        const r=await fetch('/schedule/student_timetable',{credentials:'include'});
-        const j=await r.json().catch(()=>({}));
+    document.getElementById('btnPrintMySchedule')?.addEventListener('click', () => window.print());
+    (async function () {
+      const ls = document.getElementById('loadState');
+      try {
+        const r = await fetch('/schedule/student_timetable', { credentials: 'include' });
+        const j = await r.json().catch(() => ({}));
         ls.classList.add('d-none');
-        if(!j.published){document.getElementById('unpublishedNote').textContent='الجدول غير معتمد بعد.';document.getElementById('unpublishedNote').classList.remove('d-none');return;}
-        const rows=j.rows||[];
+        if (!j.published) {
+          document.getElementById('unpublishedNote').textContent = 'الجدول غير معتمد بعد.';
+          document.getElementById('unpublishedNote').classList.remove('d-none');
+          return;
+        }
+        const rows = j.rows || [];
+        const countEl = document.getElementById('myScheduleCount');
+        if (countEl) countEl.textContent = String(rows.length);
+        if (j.term_label) document.getElementById('termLine').textContent = 'الفصل: ' + j.term_label;
         document.getElementById('timetableCard').classList.remove('d-none');
-        document.getElementById('timetableWrap').innerHTML=typeof buildPersonalWeeklyTimetableHtml==='function'?buildPersonalWeeklyTimetableHtml(rows,{}):(typeof buildPublishedTimetableHtml==='function'?buildPublishedTimetableHtml(rows,{}):'<p class="text-muted">لا حصص.</p>');
-      }catch(e){ls.textContent='تعذر التحميل.';}
+        const wrap = document.getElementById('timetableWrap');
+        if (typeof buildPersonalWeeklyTimetableHtml === 'function') {
+          wrap.innerHTML = buildPersonalWeeklyTimetableHtml(rows, { compact: true });
+        } else if (typeof buildPublishedTimetableHtml === 'function') {
+          wrap.innerHTML = buildPublishedTimetableHtml(rows, {});
+        } else {
+          wrap.innerHTML = '<p class="text-muted mb-0">لا حصص.</p>';
+        }
+      } catch (e) {
+        ls.textContent = 'تعذر التحميل.';
+      }
     })();
   </script>
 </body>

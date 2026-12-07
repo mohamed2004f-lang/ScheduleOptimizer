@@ -1450,7 +1450,7 @@ def list_exam_rows(exam_type):
 @exams_bp.route('/<exam_type>/print_preview')
 @login_required
 def exam_print_preview(exam_type):
-    """معاينة طباعة رسمية بسيطة للجدول الامتحاني (صفحة واحدة أو عدة صفحات)."""
+    """معاينة طباعة للجدول الامتحاني بأنماط: رسمي / صفحة واحدة / قائمة زمنية."""
     if exam_type not in VALID_TYPES:
         return "نوع امتحان غير صالح", 400
     if not _user_can_view_exam_rows(exam_type):
@@ -1465,8 +1465,18 @@ def exam_print_preview(exam_type):
         parallel = 1
     if parallel not in (1, 2, 3):
         parallel = 1
-    print_mode = (request.args.get("mode") or "multi").strip().lower()
-    if print_mode not in ("single", "multi"):
+    raw_style = (request.args.get("style") or "").strip().lower()
+    # توافق مع روابط قديمة: personal → list ، compact/bw → official
+    if raw_style in ("personal", "timeline"):
+        raw_style = "list"
+    if raw_style in ("compact", "bw", "blackwhite"):
+        raw_style = "official"
+    allowed_styles = {"official", "onepage", "list"}
+    print_style = raw_style if raw_style in allowed_styles else "official"
+    print_mode = (request.args.get("mode") or "").strip().lower()
+    if print_style == "onepage":
+        print_mode = "single"
+    elif print_mode not in ("single", "multi"):
         print_mode = "multi"
 
     university = "جامعة درنة"
@@ -1510,6 +1520,7 @@ def exam_print_preview(exam_type):
         exam_time=exam_time,
         parallel_columns=parallel,
         print_mode=print_mode,
+        print_style=print_style,
         rows=rows,
     )
 

@@ -416,18 +416,41 @@ def register_college_archive_routes(bp) -> None:
             for it in college_items:
                 it["source"] = "college"
                 it["shared_with_me"] = True
+            dept_name_by_id: dict[int, str] = {}
+            try:
+                cur = conn.cursor()
+                rows = cur.execute(
+                    "SELECT id, name_ar, code FROM departments WHERE COALESCE(is_active, 1) = 1"
+                ).fetchall() or []
+                for r in rows:
+                    if hasattr(r, "keys"):
+                        dept_name_by_id[int(r["id"])] = (r["name_ar"] or r["code"] or f"#{r['id']}")
+                    else:
+                        dept_name_by_id[int(r[0])] = (r[1] or r[2] or f"#{r[0]}")
+            except Exception:
+                dept_name_by_id = {}
             dept_items = []
             for iid in dept_ids:
                 it = get_archive_item(conn, iid)
                 if it:
                     it["source"] = "department"
                     it["shared_with_me"] = True
+                    did = int(it.get("department_id") or 0)
+                    it["department_name_ar"] = dept_name_by_id.get(did) or (f"قسم #{did}" if did else "—")
                     dept_items.append(it)
         return render_template(
             "archive_shared_with_me.html",
             college_items=college_items,
             dept_items=dept_items,
             can_open_college=can_access_college_archive_portal(role, is_college_quality_lead=cq),
+            can_open_dept=role in (
+                "admin",
+                "admin_main",
+                "system_admin",
+                "college_dean",
+                "academic_vice_dean",
+                "head_of_department",
+            ),
         )
 
     @bp.route("/api/archive/items/<int:item_id>/shares", methods=["GET", "PUT"])

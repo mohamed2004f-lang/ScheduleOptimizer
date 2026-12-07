@@ -6,65 +6,81 @@
   <title>أرشيف نسخ الجدول الدراسي</title>
   <link href="/static/vendor/bootstrap/bootstrap.rtl.min.css" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
+  <style>
+    .sv-actions .btn { white-space: nowrap; }
+    .sv-meta { font-size: .78rem; color: var(--bs-secondary-color); }
+  </style>
 </head>
 <body>
 {% include "base_nav.html" %}
 
-<main class="container-main container-1100">
+<main class="container-main container-1100 theme-formal">
+  <div id="pageAlert" class="alert d-none mb-3" role="alert"></div>
   <div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2">
     <div>
       <h1 class="page-title">أرشيف نسخ الجدول الدراسي</h1>
-      <p class="page-subtitle">تتبع النسخ التاريخية للجدول مع الحدث والتاريخ والفاعل</p>
+      <p class="page-subtitle mb-0">نسخ تاريخية عند النشر/التصدير — معاينة واستعادة كمسودة دون نشر تلقائي</p>
     </div>
     <div class="d-flex gap-2 flex-wrap">
-      <button id="btnPurgeUnusable" type="button" class="btn btn-outline-danger btn-sm">حذف النسخ غير الصالحة</button>
+      <a class="btn btn-outline-secondary btn-sm" href="/exam_schedule_versions_page">أرشيف جداول الامتحانات</a>
+      <button id="btnPurgeUnusable" type="button" class="btn btn-outline-danger btn-sm">حذف غير الصالحة</button>
     </div>
   </div>
 
-  <div class="card mb-3 filter-section">
-    <div class="card-body row g-2 align-items-end">
-      <div class="col-md-5">
-        <label class="form-label mb-1 small">الفصل</label>
-        {% set typ_id = 'svTermPicker' %}
-        {% set typ_season_id = 'svSeason' %}
-        {% set typ_year_id = 'svYear' %}
-        {% include "partials/term_year_picker.html" %}
-        <input type="hidden" id="semesterInput" value="">
-        <div class="form-text">فارغ = الكل</div>
-      </div>
-      <div class="col-md-3">
-        <label class="form-label mb-1 small">نوع الحدث</label>
-        <select id="eventType" class="form-select form-select-sm">
-          <option value="">الكل</option>
-          <option value="publish">نشر</option>
-          <option value="export_pdf">تصدير PDF</option>
-          <option value="export_pdf_official">تصدير PDF رسمي</option>
-          <option value="export_excel">تصدير Excel</option>
-        </select>
-      </div>
-      <div class="col-md-5 d-flex gap-2 justify-content-md-end">
-        <button id="btnSearch" class="btn btn-primary btn-sm">بحث</button>
-        <button id="btnReset" class="btn btn-outline-secondary btn-sm">إعادة ضبط</button>
+  <div class="card shadow-sm mb-3">
+    <div class="card-body py-2">
+      <div class="row g-2 align-items-end">
+        <div class="col-md-4">
+          <label class="form-label mb-1 small">الفصل</label>
+          {% set typ_id = 'svTermPicker' %}
+          {% set typ_season_id = 'svSeason' %}
+          {% set typ_year_id = 'svYear' %}
+          {% include "partials/term_year_picker.html" %}
+          <input type="hidden" id="semesterInput" value="">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label mb-1 small">نوع الحدث</label>
+          <select id="eventType" class="form-select form-select-sm">
+            <option value="">الكل</option>
+            <option value="publish">نشر</option>
+            <option value="export_pdf">تصدير PDF</option>
+            <option value="export_pdf_official">تصدير PDF رسمي</option>
+            <option value="export_excel">تصدير Excel</option>
+            <option value="restore_draft">استعادة مسودة</option>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label mb-1 small">الصلاحية</label>
+          <select id="usableFilter" class="form-select form-select-sm">
+            <option value="">الكل</option>
+            <option value="ok">صالحة فقط</option>
+            <option value="bad">غير صالحة / تالفة</option>
+          </select>
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+          <button id="btnSearch" class="btn btn-primary btn-sm flex-grow-1">بحث</button>
+          <button id="btnReset" class="btn btn-outline-secondary btn-sm">إعادة</button>
+        </div>
       </div>
     </div>
   </div>
 
-  <div class="card">
-    <div class="card-body">
-      <div id="msg" class="mb-2"></div>
+  <div class="card shadow-sm">
+    <div class="card-header py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <strong>النسخ</strong>
+      <span class="badge bg-light text-dark border" id="svCount">0</span>
+    </div>
+    <div class="card-body p-0">
+      <div id="msg" class="px-3 pt-2"></div>
       <div class="table-responsive">
-        <table class="table table-sm table-bordered align-middle mb-0">
+        <table class="table table-sm table-hover align-middle mb-0">
           <thead class="table-light">
             <tr>
               <th>#</th>
-              <th>الفصل</th>
-              <th>النسخة</th>
-              <th>نوع الحدث</th>
-              <th>وقت الإنشاء</th>
-              <th>المنشئ</th>
-              <th>ملاحظة</th>
-              <th>حالة النشر</th>
-              <th>صلاحية اللقطة</th>
+              <th>الفصل / النسخة</th>
+              <th>الحدث</th>
+              <th>الوقت</th>
+              <th>الحالة</th>
               <th>إجراءات</th>
             </tr>
           </thead>
@@ -78,14 +94,32 @@
 <script src="/static/js/term-year-picker.js"></script>
 <script>
 async function fetchJSON(url, opts){
-  const r = await fetch(url, { credentials: 'include', ...(opts || {}) });
+  const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+  const method = (opts && opts.method) ? String(opts.method).toUpperCase() : 'GET';
+  const headers = { ...(opts && opts.headers ? opts.headers : {}) };
+  if (csrfToken && method !== 'GET' && method !== 'HEAD') {
+    headers['X-CSRFToken'] = csrfToken;
+    headers['X-CSRF-Token'] = csrfToken;
+  }
+  const r = await fetch(url, { credentials: 'include', ...(opts || {}), headers });
   const j = await r.json().catch(()=>null);
   return { ok: r.ok, status: r.status, json: j };
+}
+function pageMsg(kind, text){
+  const el = document.getElementById('pageAlert');
+  if (!text) { el.classList.add('d-none'); return; }
+  el.className = 'alert mb-3 alert-' + kind;
+  el.textContent = text;
+  el.classList.remove('d-none');
+  el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 function setMsg(kind, text){
   const box = document.getElementById('msg');
   if (!box) return;
-  box.innerHTML = text ? `<div class="alert alert-${kind} py-1 px-2 mb-0">${text}</div>` : '';
+  box.innerHTML = text ? `<div class="alert alert-${kind} py-1 px-2 mb-2">${text}</div>` : '';
+}
+function esc(s){
+  return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 function eventLabel(v){
   const m = {
@@ -94,6 +128,9 @@ function eventLabel(v){
     export_pdf_official: 'تصدير PDF رسمي',
     export_excel: 'تصدير Excel',
     restore_draft: 'استعادة مسودة',
+    clear_other_terms: 'تفريغ فصول سابقة',
+    clear_current_term: 'تفريغ الفصل الحالي',
+    clear_all: 'تفريغ الكل',
     manual: 'يدوي',
   };
   return m[v] || v || '—';
@@ -103,29 +140,36 @@ function usableBadge(it){
   if (it.usable === false) return '<span class="badge bg-warning text-dark">بدون أوقات</span>';
   return '<span class="badge bg-success">صالحة</span>';
 }
+function isBad(it){ return !!(it.corrupted || it.usable === false); }
+
 async function loadVersions(){
   const sem = (document.getElementById('semesterInput')?.value || '').trim();
   const ev = (document.getElementById('eventType')?.value || '').trim();
+  const usableF = (document.getElementById('usableFilter')?.value || '').trim();
   const p = new URLSearchParams();
   if (sem) p.set('semester', sem);
   if (ev) p.set('event_type', ev);
   const url = '/schedule/versions' + (p.toString() ? ('?' + p.toString()) : '');
 
   const tb = document.getElementById('versionsBody');
-  tb.innerHTML = '<tr><td colspan="10" class="text-center text-muted">جارٍ التحميل...</td></tr>';
+  tb.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">جارٍ التحميل...</td></tr>';
   const r = await fetchJSON(url);
   if (!r.ok || !r.json){
-    tb.innerHTML = '<tr><td colspan="10" class="text-center text-danger">فشل تحميل الأرشيف.</td></tr>';
-    setMsg('danger', r.json?.message || `خطأ في تحميل الأرشيف (${r.status})`);
+    tb.innerHTML = '<tr><td colspan="6" class="text-center text-danger py-3">فشل تحميل الأرشيف.</td></tr>';
+    document.getElementById('svCount').textContent = '0';
+    pageMsg('danger', r.json?.message || `خطأ في تحميل الأرشيف (${r.status})`);
     return;
   }
-  const items = Array.isArray(r.json.items) ? r.json.items : [];
+  let items = Array.isArray(r.json.items) ? r.json.items : [];
+  if (usableF === 'ok') items = items.filter(it => !isBad(it));
+  if (usableF === 'bad') items = items.filter(it => isBad(it));
+  document.getElementById('svCount').textContent = String(items.length);
   if (!items.length){
-    tb.innerHTML = '<tr><td colspan="10" class="text-center text-muted">لا توجد نسخ مطابقة.</td></tr>';
+    tb.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">لا توجد نسخ مطابقة.</td></tr>';
     setMsg('info', 'لا توجد نتائج ضمن المعايير المحددة.');
     return;
   }
-  const bad = items.filter(it => it.usable === false || it.corrupted).length;
+  const bad = items.filter(isBad).length;
   setMsg(bad ? 'warning' : 'success', `تم تحميل ${items.length} نسخة` + (bad ? ` — منها ${bad} غير صالحة` : '.'));
   tb.innerHTML = '';
   items.forEach((it, idx) => {
@@ -136,16 +180,15 @@ async function loadVersions(){
     const pdfUrl = viewUrl + '/pdf';
     tr.innerHTML = `
       <td>${idx + 1}</td>
-      <td>${it.semester || '—'}</td>
-      <td>#${it.version_no || 0}</td>
-      <td>${eventLabel(it.event_type)}</td>
-      <td>${(it.generated_at || '').replace('T',' ').slice(0,19) || '—'}</td>
-      <td>${it.generated_by || '—'}</td>
-      <td>${it.note || '—'}</td>
-      <td>${pub}</td>
-      <td>${usableBadge(it)}</td>
-      <td class="text-nowrap">
-        <a class="btn btn-outline-primary btn-sm" target="_blank" href="${viewUrl}">عرض</a>
+      <td>
+        <div class="fw-semibold small">${esc(it.semester || '—')} · #${it.version_no || 0}</div>
+        <div class="sv-meta">${esc(it.generated_by || '—')}${it.note ? ' · ' + esc(it.note) : ''}</div>
+      </td>
+      <td class="small">${esc(eventLabel(it.event_type))}</td>
+      <td class="small" dir="ltr">${esc((it.generated_at || '').replace('T',' ').slice(0,19) || '—')}</td>
+      <td>${pub} ${usableBadge(it)}</td>
+      <td class="sv-actions text-nowrap">
+        <a class="btn btn-outline-primary btn-sm" target="_blank" href="${viewUrl}">معاينة</a>
         <a class="btn btn-outline-danger btn-sm" target="_blank" href="${pdfUrl}">PDF</a>
         <a class="btn btn-outline-success btn-sm" target="_blank" href="${downloadUrl}">JSON</a>
         <button type="button" class="btn btn-outline-warning btn-sm btn-restore" data-id="${it.id}" data-ver="${it.version_no || 0}">استعادة</button>
@@ -163,12 +206,12 @@ async function loadVersions(){
       if (!confirm(`تأكيد استعادة النسخة #${ver} كمسودة؟\nلن يتم نشر الجدول تلقائياً.`)) return;
       ev.currentTarget.disabled = true;
       try {
-        const r = await fetchJSON('/schedule/versions/' + encodeURIComponent(id) + '/restore_draft', { method: 'POST' });
-        if (!r.ok) {
-          alert(r.json?.message || `فشل الاستعادة (${r.status})`);
+        const r2 = await fetchJSON('/schedule/versions/' + encodeURIComponent(id) + '/restore_draft', { method: 'POST' });
+        if (!r2.ok) {
+          pageMsg('danger', r2.json?.message || `فشل الاستعادة (${r2.status})`);
           return;
         }
-        alert(r.json?.message || 'تمت الاستعادة كمسودة.');
+        pageMsg('success', r2.json?.message || 'تمت الاستعادة كمسودة.');
         await loadVersions();
       } finally {
         ev.currentTarget.disabled = false;
@@ -184,11 +227,12 @@ async function loadVersions(){
       if (!confirm(`حذف النسخة #${ver} نهائياً؟\nلا يمكن التراجع.`)) return;
       ev.currentTarget.disabled = true;
       try {
-        const r = await fetchJSON('/schedule/versions/' + encodeURIComponent(id), { method: 'DELETE' });
-        if (!r.ok) {
-          alert(r.json?.message || `فشل الحذف (${r.status})`);
+        const r2 = await fetchJSON('/schedule/versions/' + encodeURIComponent(id), { method: 'DELETE' });
+        if (!r2.ok) {
+          pageMsg('danger', r2.json?.message || `فشل الحذف (${r2.status})`);
           return;
         }
+        pageMsg('success', 'تم حذف النسخة.');
         await loadVersions();
       } finally {
         ev.currentTarget.disabled = false;
@@ -198,6 +242,7 @@ async function loadVersions(){
 }
 
 document.getElementById('btnSearch').addEventListener('click', loadVersions);
+document.getElementById('usableFilter').addEventListener('change', loadVersions);
 document.getElementById('btnReset').addEventListener('click', () => {
   if (window.__svTermPicker) window.__svTermPicker.setValue('', '');
   else {
@@ -206,6 +251,8 @@ document.getElementById('btnReset').addEventListener('click', () => {
   }
   const ev = document.getElementById('eventType');
   if (ev) ev.value = '';
+  const uf = document.getElementById('usableFilter');
+  if (uf) uf.value = '';
   loadVersions();
 });
 (async function initSvTerm(){
@@ -230,10 +277,10 @@ document.getElementById('btnPurgeUnusable').addEventListener('click', async () =
     body,
   });
   if (!r.ok) {
-    setMsg('danger', r.json?.message || `فشل التنظيف (${r.status})`);
+    pageMsg('danger', r.json?.message || `فشل التنظيف (${r.status})`);
     return;
   }
-  setMsg('success', r.json?.message || 'تم التنظيف.');
+  pageMsg('success', r.json?.message || 'تم التنظيف.');
   await loadVersions();
 });
 </script>

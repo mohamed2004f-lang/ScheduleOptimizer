@@ -6,6 +6,39 @@
   <title>مقرر مسجّل</title>
   <link href="/static/vendor/bootstrap/bootstrap.rtl.min.css" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
+  <style>
+    .st-mat-meta { font-size: .78rem; color: var(--bs-secondary-color); }
+    .st-mat-week {
+      font-size: .8rem;
+      font-weight: 600;
+      color: var(--bs-secondary-color);
+      background: var(--bs-tertiary-bg, #f8f9fa);
+      padding: .45rem .85rem;
+      border-bottom: 1px solid var(--bs-border-color);
+    }
+    .st-live-card {
+      border: 1px solid rgba(25, 135, 84, .35);
+      background: rgba(25, 135, 84, .06);
+      border-radius: .5rem;
+      padding: .75rem .9rem;
+    }
+    .st-mat-actions .btn { white-space: nowrap; }
+    #matList .list-group-item { padding: .7rem .85rem; }
+    .st-contact-grid { display: grid; gap: .65rem; }
+    .st-contact-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: .5rem;
+      padding: .55rem .7rem;
+      border: 1px solid var(--bs-border-color);
+      border-radius: .5rem;
+      background: var(--bs-body-bg);
+    }
+    .st-contact-row .st-contact-label { font-size: .8rem; color: var(--bs-secondary-color); }
+    .st-contact-actions .btn { white-space: nowrap; }
+  </style>
 </head>
 <body>
 {% include "base_nav.html" %}
@@ -13,42 +46,70 @@
   <div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2">
     <div>
       <h1 class="page-title" id="courseTitle">المقرر</h1>
-      <p class="page-subtitle">نظرة المقرر · التقييم · المواد · الإعلانات</p>
+      <p class="page-subtitle mb-0">نظرة المقرر · التقييم · المواد · الإعلانات</p>
     </div>
     <a class="btn btn-outline-secondary btn-sm" href="/my_course_pages">مقرراتي الدراسية</a>
   </div>
   <div id="loadMsg" class="text-muted small">جاري التحميل…</div>
   <div id="mainPanel" class="d-none">
-    <div id="contactBar" class="card mb-3">
+    <div id="contactBar" class="card shadow-sm mb-3">
+      <div class="card-header py-2 d-flex justify-content-between align-items-center flex-wrap gap-1">
+        <span class="fw-semibold">تواصل المقرر</span>
+        <span id="contactInstructor" class="small text-muted"></span>
+      </div>
       <div class="card-body py-2">
-        <div class="fw-semibold mb-1">تواصل المقرر</div>
         <div id="contactBody" class="small text-muted">لم يُنشَر تواصل لهذه المجموعة بعد.</div>
       </div>
     </div>
     <ul class="nav nav-tabs mb-3" id="stTabs">
       <li class="nav-item"><button class="nav-link active" data-tab="overview" type="button">نظرة عامة</button></li>
       <li class="nav-item"><button class="nav-link" data-tab="assess" type="button">التقويم والمراجع</button></li>
-      <li class="nav-item"><button class="nav-link" data-tab="materials" type="button">المواد والمحاضرات</button></li>
+      <li class="nav-item"><button class="nav-link" data-tab="materials" type="button">المواد والمحاضرات <span id="matTabBadge" class="badge text-bg-secondary d-none">0</span></button></li>
       <li class="nav-item"><button class="nav-link" data-tab="anns" type="button">الإعلانات</button></li>
     </ul>
     <div id="tab-overview">
       <div class="row g-3">
-        <div class="col-md-4"><div class="card h-100"><div class="card-header fw-semibold">الأهداف</div><div class="card-body small" id="objBox"></div></div></div>
-        <div class="col-md-4"><div class="card h-100"><div class="card-header fw-semibold">المخرجات</div><div class="card-body small" id="outBox"></div></div></div>
-        <div class="col-md-4"><div class="card h-100"><div class="card-header fw-semibold">المفردات</div><div class="card-body small" id="topBox"></div></div></div>
+        <div class="col-md-4"><div class="card shadow-sm h-100"><div class="card-header fw-semibold">الأهداف</div><div class="card-body small" id="objBox"></div></div></div>
+        <div class="col-md-4"><div class="card shadow-sm h-100"><div class="card-header fw-semibold">المخرجات</div><div class="card-body small" id="outBox"></div></div></div>
+        <div class="col-md-4"><div class="card shadow-sm h-100"><div class="card-header fw-semibold">المفردات</div><div class="card-body small" id="topBox"></div></div></div>
       </div>
     </div>
     <div id="tab-assess" class="d-none">
       <div class="row g-3">
-        <div class="col-md-6"><div class="card"><div class="card-header fw-semibold">طرق التقييم</div><div class="card-body" id="assessBox"></div></div></div>
-        <div class="col-md-6"><div class="card"><div class="card-header fw-semibold">المراجع</div><div class="card-body so-pre-wrap" id="refsBox"></div></div></div>
+        <div class="col-md-6"><div class="card shadow-sm"><div class="card-header fw-semibold">طرق التقييم</div><div class="card-body" id="assessBox"></div></div></div>
+        <div class="col-md-6"><div class="card shadow-sm"><div class="card-header fw-semibold">المراجع</div><div class="card-body so-pre-wrap" id="refsBox"></div></div></div>
       </div>
     </div>
     <div id="tab-materials" class="d-none">
-      <div id="matBox" class="list-group"></div>
+      <div id="liveBox" class="mb-3 d-none"></div>
+      <div class="card shadow-sm">
+        <div class="card-header py-2">
+          <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between">
+            <div class="d-flex flex-wrap gap-2 align-items-center flex-grow-1">
+              <input id="matSearch" class="form-control form-control-sm so-max-220" placeholder="بحث في العنوان…">
+              <select id="matTypeFilter" class="form-select form-select-sm so-max-180">
+                <option value="">كل الأنواع</option>
+                <option value="lecture_live">محاضرة مباشرة</option>
+                <option value="lecture_recorded">محاضرة مسجّلة</option>
+                <option value="notes">ملاحظة</option>
+                <option value="past_exam">امتحان سابق</option>
+                <option value="reference">مرجع</option>
+                <option value="other">أخرى</option>
+              </select>
+              <select id="matWeekFilter" class="form-select form-select-sm so-max-180">
+                <option value="">كل الأسابيع</option>
+              </select>
+              <span id="matCount" class="small text-muted"></span>
+            </div>
+          </div>
+        </div>
+        <div id="matList" class="list-group list-group-flush"></div>
+      </div>
     </div>
     <div id="tab-anns" class="d-none">
-      <div id="annBox" class="list-group"></div>
+      <div class="card shadow-sm">
+        <div id="annBox" class="list-group list-group-flush"></div>
+      </div>
     </div>
   </div>
 </main>
@@ -57,7 +118,23 @@
   const params = new URLSearchParams(location.search);
   const courseName = params.get('course_name') || '';
   const tgid = params.get('teaching_group_id') || '';
+  const TYPE_LABEL = {
+    lecture_recorded: 'محاضرة مسجّلة',
+    lecture_live: 'محاضرة مباشرة',
+    notes: 'ملاحظة',
+    past_exam: 'امتحان سابق',
+    reference: 'مرجع',
+    other: 'أخرى'
+  };
+  const PLATFORM_LABEL = { zoom: 'Zoom', teams: 'Teams', meet: 'Meet', other: 'أخرى' };
+  let materialsCache = [];
+  let searchTimer = null;
+
   function esc(s){ return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  function fmtDate(iso){
+    if (!iso) return '';
+    return String(iso).replace('T', ' ').slice(0, 16);
+  }
   function listHtml(items, field){
     if (!items || !items.length) return '<span class="text-muted">لا بيانات</span>';
     return '<ol class="mb-0 pe-3">' + items.map(it => {
@@ -66,6 +143,143 @@
       return '<li>'+esc(it.title||it.objective||'')+'</li>';
     }).join('') + '</ol>';
   }
+  function bindCopy(root){
+    (root || document).querySelectorAll('[data-copy]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const val = btn.getAttribute('data-copy') || '';
+        const prev = btn.textContent;
+        try {
+          await navigator.clipboard.writeText(val);
+          btn.textContent = 'تم النسخ';
+          setTimeout(() => { btn.textContent = prev; }, 1600);
+        } catch (_) {
+          btn.textContent = val;
+        }
+      });
+    });
+  }
+  function materialActions(m){
+    let act = '';
+    if (m.material_type === 'lecture_live' && m.external_url) {
+      act += '<a class="btn btn-sm btn-success" href="'+esc(m.external_url)+'" target="_blank" rel="noopener">انضمام</a>';
+      if (m.meeting_passcode) {
+        act += '<button type="button" class="btn btn-sm btn-outline-secondary" data-copy="'+esc(m.meeting_passcode)+'">نسخ الرمز</button>';
+      }
+    } else {
+      if (m.file_url) act += '<a class="btn btn-sm btn-primary" href="'+esc(m.file_url)+'">تحميل</a>';
+      if (m.external_url) act += '<a class="btn btn-sm btn-outline-primary" href="'+esc(m.external_url)+'" target="_blank" rel="noopener">فتح الرابط</a>';
+    }
+    return act || '<span class="small text-muted">لا مرفق</span>';
+  }
+  function materialMeta(m){
+    const bits = [
+      TYPE_LABEL[m.material_type] || m.material_type,
+      m.week_no ? ('أسبوع ' + m.week_no) : '',
+      m.platform ? (PLATFORM_LABEL[m.platform] || m.platform) : '',
+      m.live_starts_at ? ('بداية: ' + fmtDate(m.live_starts_at)) : '',
+      m.live_ends_at ? ('نهاية: ' + fmtDate(m.live_ends_at)) : '',
+      fmtDate(m.published_at || m.created_at)
+    ].filter(Boolean);
+    return bits.join(' · ');
+  }
+  function materialRow(m){
+    return '<div class="list-group-item">' +
+      '<div class="d-flex justify-content-between align-items-start flex-wrap gap-2">' +
+        '<div class="min-w-0 flex-grow-1">' +
+          '<div><strong>'+esc(m.display_title || 'بدون عنوان')+'</strong></div>' +
+          '<div class="st-mat-meta" dir="ltr">'+esc(materialMeta(m))+'</div>' +
+          (m.meeting_passcode && m.material_type === 'lecture_live'
+            ? '<div class="st-mat-meta mt-1">رمز الاجتماع: <code dir="ltr">'+esc(m.meeting_passcode)+'</code></div>'
+            : '') +
+        '</div>' +
+        '<div class="d-flex gap-1 flex-wrap st-mat-actions">'+materialActions(m)+'</div>' +
+      '</div></div>';
+  }
+  function renderLive(items){
+    const box = document.getElementById('liveBox');
+    const lives = items.filter(m => m.material_type === 'lecture_live');
+    if (!lives.length) {
+      box.classList.add('d-none');
+      box.innerHTML = '';
+      return;
+    }
+    box.classList.remove('d-none');
+    box.innerHTML = '<div class="fw-semibold small mb-2">محاضرات مباشرة</div>' +
+      lives.map(m => {
+        return '<div class="st-live-card mb-2">' +
+          '<div class="d-flex justify-content-between align-items-start flex-wrap gap-2">' +
+            '<div>' +
+              '<div><strong>'+esc(m.display_title || 'محاضرة مباشرة')+'</strong></div>' +
+              '<div class="st-mat-meta" dir="ltr">'+esc(materialMeta(m))+'</div>' +
+              (m.meeting_passcode ? '<div class="st-mat-meta mt-1">رمز: <code dir="ltr">'+esc(m.meeting_passcode)+'</code></div>' : '') +
+            '</div>' +
+            '<div class="d-flex gap-1 flex-wrap st-mat-actions">'+materialActions(m)+'</div>' +
+          '</div></div>';
+      }).join('');
+    bindCopy(box);
+  }
+  function renderMaterials(){
+    const q = (document.getElementById('matSearch').value || '').trim().toLowerCase();
+    const typeF = document.getElementById('matTypeFilter').value;
+    const weekF = document.getElementById('matWeekFilter').value;
+    let items = materialsCache.slice();
+    if (typeF) items = items.filter(m => m.material_type === typeF);
+    if (weekF === 'none') items = items.filter(m => !m.week_no);
+    else if (weekF) items = items.filter(m => String(m.week_no) === weekF);
+    if (q) items = items.filter(m => String(m.display_title || '').toLowerCase().includes(q));
+
+    document.getElementById('matCount').textContent = items.length ? (items.length + ' عنصر') : '';
+    renderLive(typeF && typeF !== 'lecture_live' ? [] : materialsCache.filter(m => {
+      if (weekF === 'none' && m.week_no) return false;
+      if (weekF && weekF !== 'none' && String(m.week_no) !== weekF) return false;
+      if (q && !String(m.display_title || '').toLowerCase().includes(q)) return false;
+      return m.material_type === 'lecture_live';
+    }));
+
+    const box = document.getElementById('matList');
+    const rest = items.filter(m => m.material_type !== 'lecture_live');
+    if (!items.length) {
+      box.innerHTML = '<div class="text-muted small p-3">لا مواد مطابقة حالياً.</div>';
+      return;
+    }
+    if (!rest.length && items.some(m => m.material_type === 'lecture_live')) {
+      box.innerHTML = '<div class="text-muted small p-3">المباشرات ظاهرة أعلاه. لا ملفات أخرى مطابقة.</div>';
+      return;
+    }
+
+    const groups = new Map();
+    rest.forEach(m => {
+      const key = m.week_no ? ('w:' + m.week_no) : 'none';
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(m);
+    });
+    const keys = Array.from(groups.keys()).sort((a, b) => {
+      if (a === 'none') return 1;
+      if (b === 'none') return -1;
+      return Number(a.slice(2)) - Number(b.slice(2));
+    });
+    let html = '';
+    keys.forEach(key => {
+      const label = key === 'none' ? 'بدون أسبوع محدد' : ('الأسبوع ' + key.slice(2));
+      html += '<div class="st-mat-week">'+esc(label)+'</div>';
+      html += groups.get(key).map(materialRow).join('');
+    });
+    box.innerHTML = html;
+    bindCopy(box);
+  }
+  function syncWeekFilter(items){
+    const sel = document.getElementById('matWeekFilter');
+    const cur = sel.value;
+    const weeks = Array.from(new Set(items.map(m => m.week_no).filter(Boolean)))
+      .map(Number)
+      .sort((a, b) => a - b);
+    const hasNone = items.some(m => !m.week_no);
+    sel.innerHTML = '<option value="">كل الأسابيع</option>' +
+      weeks.map(w => '<option value="'+w+'">الأسبوع '+w+'</option>').join('') +
+      (hasNone ? '<option value="none">بدون أسبوع</option>' : '');
+    if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
+  }
+
   async function load(){
     if (!courseName) {
       document.getElementById('loadMsg').textContent = 'حدّد المقرر';
@@ -83,44 +297,66 @@
     document.getElementById('mainPanel').classList.remove('d-none');
     document.getElementById('courseTitle').textContent = courseName;
     const contact = j.contact || {};
+    const contactBar = document.getElementById('contactBar');
     const contactBody = document.getElementById('contactBody');
-    const parts = [];
-    if (contact.instructor_name) {
-      parts.push('<div class="mb-1">الأستاذ: <strong>'+esc(contact.instructor_name)+'</strong></div>');
-    }
-    const actions = [];
+    const contactInstructor = document.getElementById('contactInstructor');
+    contactInstructor.textContent = contact.instructor_name
+      ? ('الأستاذ: ' + contact.instructor_name)
+      : '';
+    const rows = [];
     if (contact.email) {
-      actions.push('<a class="btn btn-sm btn-outline-primary" href="mailto:'+esc(contact.email)+'">بريد</a>');
-      actions.push('<button type="button" class="btn btn-sm btn-outline-secondary" data-copy="'+esc(contact.email)+'">نسخ البريد</button>');
+      rows.push(
+        '<div class="st-contact-row">' +
+          '<div><div class="st-contact-label">البريد الإلكتروني</div><div dir="ltr">'+esc(contact.email)+'</div></div>' +
+          '<div class="d-flex gap-1 flex-wrap st-contact-actions">' +
+            '<a class="btn btn-sm btn-outline-primary" href="mailto:'+esc(contact.email)+'">إرسال</a>' +
+            '<button type="button" class="btn btn-sm btn-outline-secondary" data-copy="'+esc(contact.email)+'">نسخ</button>' +
+          '</div></div>'
+      );
     }
     if (contact.whatsapp_phone_link) {
-      actions.push('<a class="btn btn-sm btn-outline-success" href="'+esc(contact.whatsapp_phone_link)+'" target="_blank" rel="noopener">واتساب</a>');
+      rows.push(
+        '<div class="st-contact-row">' +
+          '<div><div class="st-contact-label">واتساب (رقم)</div><div>يفتح محادثة مباشرة</div></div>' +
+          '<div class="d-flex gap-1 flex-wrap st-contact-actions">' +
+            '<a class="btn btn-sm btn-success" href="'+esc(contact.whatsapp_phone_link)+'" target="_blank" rel="noopener">فتح واتساب</a>' +
+          '</div></div>'
+      );
     }
     if (contact.whatsapp_username) {
-      let tip = 'ابحث داخل واتساب عن: '+contact.whatsapp_username;
-      if (contact.whatsapp_username_key) tip += ' (المفتاح: '+contact.whatsapp_username_key+')';
-      actions.push('<button type="button" class="btn btn-sm btn-outline-success" data-copy="'+esc(contact.whatsapp_username)+'" title="'+esc(tip)+'">نسخ '+esc(contact.whatsapp_username)+'</button>');
-      if (contact.whatsapp_username_key) {
-        actions.push('<button type="button" class="btn btn-sm btn-outline-secondary" data-copy="'+esc(contact.whatsapp_username_key)+'">نسخ المفتاح</button>');
-      }
+      const tip = 'انسخ ثم ابحث داخل واتساب عن: ' + contact.whatsapp_username +
+        (contact.whatsapp_username_key ? (' — المفتاح: ' + contact.whatsapp_username_key) : '');
+      rows.push(
+        '<div class="st-contact-row">' +
+          '<div><div class="st-contact-label">واتساب (اسم المستخدم)</div>' +
+            '<div dir="ltr"><strong>'+esc(contact.whatsapp_username)+'</strong>' +
+            (contact.whatsapp_username_key ? ' · مفتاح: <code>'+esc(contact.whatsapp_username_key)+'</code>' : '') +
+            '</div><div class="st-contact-label mt-1">'+esc(tip)+'</div></div>' +
+          '<div class="d-flex gap-1 flex-wrap st-contact-actions">' +
+            '<button type="button" class="btn btn-sm btn-outline-success" data-copy="'+esc(contact.whatsapp_username)+'">نسخ الاسم</button>' +
+            (contact.whatsapp_username_key
+              ? '<button type="button" class="btn btn-sm btn-outline-secondary" data-copy="'+esc(contact.whatsapp_username_key)+'">نسخ المفتاح</button>'
+              : '') +
+          '</div></div>'
+      );
     }
+    const platformLabel = { whatsapp: 'واتساب', telegram: 'تيليغرام', other: 'رابط' };
     (contact.group_links || []).forEach(gl => {
-      actions.push('<a class="btn btn-sm btn-outline-dark" href="'+esc(gl.url)+'" target="_blank" rel="noopener">'+esc(gl.label_ar || gl.platform)+'</a>');
+      rows.push(
+        '<div class="st-contact-row">' +
+          '<div><div class="st-contact-label">مجموعة المقرر · '+(platformLabel[gl.platform] || gl.platform || 'رابط')+'</div>' +
+            '<div>'+esc(gl.label_ar || 'مجموعة')+'</div></div>' +
+          '<div class="d-flex gap-1 flex-wrap st-contact-actions">' +
+            '<a class="btn btn-sm btn-outline-dark" href="'+esc(gl.url)+'" target="_blank" rel="noopener">انضمام</a>' +
+          '</div></div>'
+      );
     });
-    if (actions.length) {
-      parts.push('<div class="d-flex flex-wrap gap-1">'+actions.join('')+'</div>');
-      if (contact.whatsapp_username) {
-        parts.push('<div class="text-muted mt-1">اسم مستخدم واتساب للنسخ والبحث داخل التطبيق (لا رابط مباشر حالياً).</div>');
-      }
-      contactBody.innerHTML = parts.join('');
-      contactBody.querySelectorAll('button[data-copy]').forEach(btn => {
-        btn.addEventListener('click', async () => {
-          try {
-            await navigator.clipboard.writeText(btn.getAttribute('data-copy') || '');
-            btn.textContent = 'تم النسخ';
-          } catch (e) {}
-        });
-      });
+    if (rows.length || contact.has_any) {
+      contactBar.classList.remove('d-none');
+      contactBody.innerHTML = rows.length
+        ? ('<div class="st-contact-grid">'+rows.join('')+'</div>')
+        : '<span class="text-muted">لم يُنشَر تواصل لهذه المجموعة بعد.</span>';
+      bindCopy(contactBody);
     } else {
       contactBody.innerHTML = '<span class="text-muted">لم يُنشَر تواصل لهذه المجموعة بعد.</span>';
     }
@@ -145,31 +381,51 @@
       document.getElementById('assessBox').textContent = sec.assessment_text || cat.assessment_template || '—';
     }
     document.getElementById('refsBox').textContent = sec.references_text || cat.references_template || '—';
-    const typeLabel = {
-      lecture_recorded:'محاضرة مسجّلة', lecture_live:'محاضرة مباشرة',
-      notes:'ملاحظة', past_exam:'امتحان سابق', reference:'مرجع', other:'أخرى'
+
+    materialsCache = j.materials || [];
+    const badge = document.getElementById('matTabBadge');
+    if (materialsCache.length) {
+      badge.textContent = String(materialsCache.length);
+      badge.classList.remove('d-none');
+    } else {
+      badge.classList.add('d-none');
+    }
+    syncWeekFilter(materialsCache);
+    renderMaterials();
+
+    const ANN_TYPE_LABEL = {
+      general: 'عام', postponement: 'تأجيل', makeup: 'محاضرة تعويضية', extra_lecture: 'محاضرة إضافية'
     };
-    const mats = j.materials || [];
-    document.getElementById('matBox').innerHTML = mats.length ? mats.map(m => {
-      let act = '';
-      if (m.material_type === 'lecture_live' && m.external_url) {
-        act = '<a class="btn btn-sm btn-success" href="'+esc(m.external_url)+'" target="_blank" rel="noopener">انضمام</a>';
-        if (m.meeting_passcode) act += ' <span class="small text-muted">رمز: '+esc(m.meeting_passcode)+'</span>';
-      } else {
-        if (m.external_url) act += '<a class="btn btn-sm btn-outline-primary" href="'+esc(m.external_url)+'" target="_blank" rel="noopener">فتح</a> ';
-        if (m.file_url) act += '<a class="btn btn-sm btn-outline-secondary" href="'+esc(m.file_url)+'">تحميل</a>';
-      }
-      return '<div class="list-group-item d-flex justify-content-between align-items-start flex-wrap gap-2">' +
-        '<div><strong>'+esc(m.display_title)+'</strong> <span class="badge bg-light text-dark">'+(typeLabel[m.material_type]||'')+'</span>' +
-        (m.week_no ? ' <span class="badge bg-info text-dark">أسبوع '+m.week_no+'</span>' : '') +
-        (m.live_starts_at ? '<div class="small text-muted">'+esc(m.live_starts_at)+'</div>' : '') +
-        '</div><div>'+act+'</div></div>';
-    }).join('') : '<div class="text-muted small">لا مواد منشورة.</div>';
+    const ANN_TYPE_BADGE = {
+      general: 'bg-secondary', postponement: 'bg-warning text-dark', makeup: 'bg-info text-dark', extra_lecture: 'bg-primary'
+    };
     const anns = j.announcements || [];
-    document.getElementById('annBox').innerHTML = anns.length ? anns.map(a =>
-      '<div class="list-group-item"><strong>'+esc(a.title||'إعلان')+'</strong><div class="small so-pre-wrap">'+esc(a.body)+'</div><div class="small text-muted">'+esc(a.created_at||'')+'</div></div>'
-    ).join('') : '<div class="text-muted small">لا إعلانات.</div>';
+    document.getElementById('annBox').innerHTML = anns.length ? anns.map(a => {
+      const typ = a.announcement_type || 'general';
+      const title = (a.title || '').trim() || 'إعلان';
+      const meta = [fmtDate(a.created_at), a.lecture_date ? ('محاضرة: ' + a.lecture_date) : '']
+        .filter(Boolean).join(' · ');
+      return '<div class="list-group-item">' +
+        '<div class="d-flex justify-content-between align-items-start flex-wrap gap-2">' +
+          '<div class="min-w-0 flex-grow-1">' +
+            '<div class="d-flex flex-wrap gap-1 align-items-center">' +
+              '<span class="badge '+(ANN_TYPE_BADGE[typ]||'bg-secondary')+'">'+(esc(ANN_TYPE_LABEL[typ]||typ))+'</span>' +
+              '<strong>'+esc(title)+'</strong>' +
+            '</div>' +
+            '<div class="small so-pre-wrap mt-1">'+esc(a.body||'')+'</div>' +
+            '<div class="st-mat-meta mt-1" dir="ltr">'+esc(meta)+'</div>' +
+          '</div>' +
+        '</div></div>';
+    }).join('') : '<div class="text-muted small p-3">لا إعلانات منشورة لهذه المجموعة.</div>';
   }
+
+  document.getElementById('matSearch').addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(renderMaterials, 220);
+  });
+  document.getElementById('matTypeFilter').addEventListener('change', renderMaterials);
+  document.getElementById('matWeekFilter').addEventListener('change', renderMaterials);
+
   document.querySelectorAll('#stTabs [data-tab]').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('#stTabs .nav-link').forEach(b => b.classList.remove('active'));
@@ -184,3 +440,4 @@
 </script>
 </body>
 </html>
+

@@ -7,148 +7,435 @@
   <link href="/static/vendor/bootstrap/bootstrap.rtl.min.css" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
   <style>
-    .row-uncompleted { background: #fff4e6; }
-    .sem-card { margin-bottom: 1rem; }
+    .stx-meta { font-size: .78rem; color: var(--bs-secondary-color); }
+    .stx-stat .stx-val { font-size: 1.55rem; font-weight: 700; line-height: 1.1; }
+    .stx-stat .stx-lbl { font-size: .78rem; color: var(--bs-secondary-color); }
+    .row-uncompleted { background: rgba(255, 193, 7, .12); }
+    .sem-card { margin-bottom: .85rem; }
+    .stx-actions .btn { white-space: nowrap; }
   </style>
 </head>
 <body>
-  {% include "base_nav.html" %}
-  <main class="container-main container-1100 theme-formal">
-    <div class="page-header d-flex justify-content-between flex-wrap gap-2">
-      <div>
-        <h1 class="page-title">كشف درجاتي</h1>
-        <p class="page-subtitle">السجل الأكاديمي — عرض وتصدير</p>
+{% include "base_nav.html" %}
+<main class="container-main container-1100 theme-formal">
+  <div id="pageAlert" class="alert d-none mb-3" role="alert"></div>
+  <div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2">
+    <div>
+      <h1 class="page-title">كشف درجاتي</h1>
+      <p class="page-subtitle mb-0">درجات الفصل المنشور والسجل الأكاديمي — عرض وتصدير</p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap stx-actions">
+      <a href="/my_portal" class="btn btn-outline-secondary btn-sm">بوابتي</a>
+      <a href="/my_registrations" class="btn btn-outline-secondary btn-sm">تسجيلاتي</a>
+      <div class="dropdown">
+        <button class="btn btn-primary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">تصدير</button>
+        <ul class="dropdown-menu dropdown-menu-end">
+          <li><button type="button" class="dropdown-item" id="btnPreviewPrint">معاينة / طباعة</button></li>
+          <li><button type="button" class="dropdown-item" id="btnExportPdf">تنزيل PDF</button></li>
+          <li><hr class="dropdown-divider"></li>
+          <li><button type="button" class="dropdown-item" id="btnExportExcel">Excel</button></li>
+        </ul>
       </div>
-      <div class="d-flex gap-2">
-        <a href="/my_portal" class="btn btn-outline-secondary btn-sm">بوابتي</a>
-        <div class="dropdown">
-          <button class="btn btn-primary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown">تصدير</button>
-          <ul class="dropdown-menu dropdown-menu-end">
-            <li><button type="button" class="dropdown-item" id="btnPreviewPrint">معاينة / طباعة</button></li>
-            <li><button type="button" class="dropdown-item" id="btnExportPdf">تنزيل PDF</button></li>
-            <li><hr class="dropdown-divider"></li>
-            <li><button type="button" class="dropdown-item" id="btnExportExcel">Excel</button></li>
-          </ul>
+    </div>
+  </div>
+
+  <div class="card shadow-sm mb-3">
+    <div class="card-body py-3">
+      <div class="row g-3">
+        <div class="col-6 col-md-3 stx-stat">
+          <div class="stx-lbl">المعدل التراكمي</div>
+          <div class="stx-val text-primary" id="cumulativeGPA">—</div>
+        </div>
+        <div class="col-6 col-md-3 stx-stat">
+          <div class="stx-lbl">الوحدات المنجزة</div>
+          <div class="stx-val" id="completedUnits">—</div>
+        </div>
+        <div class="col-6 col-md-3 stx-stat">
+          <div class="stx-lbl">فصول في الكشف</div>
+          <div class="stx-val" id="semesterCount">—</div>
+        </div>
+        <div class="col-6 col-md-3 stx-stat d-none" id="electivesWrap">
+          <div class="stx-lbl">الاختيارية</div>
+          <div class="stx-val fs-5" id="electivesStatus">—</div>
+        </div>
+      </div>
+      <div id="academicStatusNote" class="stx-meta mt-2"></div>
+    </div>
+  </div>
+
+  <div class="card shadow-sm mb-3" id="termGradesCard">
+    <div class="card-header py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <strong>درجات الفصل الحالي (منشورة)</strong>
+      <span class="badge bg-light text-dark border" id="termGradesCount">0</span>
+    </div>
+    <div class="card-body py-2 border-bottom">
+      <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between">
+        <span class="stx-meta" id="termSemesterLabel">الفصل: —</span>
+        <input type="search" id="termFilter" class="form-control form-control-sm so-max-18rem" placeholder="بحث في مقررات الفصل…" autocomplete="off">
+      </div>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>المقرر</th>
+              <th class="text-center">أعمال</th>
+              <th class="text-center">جزئي</th>
+              <th class="text-center">مجموع الجزئي</th>
+              <th class="text-center">نهائي</th>
+              <th class="text-center">الإجمالي</th>
+              <th>الحالة</th>
+            </tr>
+          </thead>
+          <tbody id="termGradesBody"></tbody>
+        </table>
+      </div>
+      <div id="termGradesEmpty" class="p-3 text-muted small">لا درجات منشورة لهذا الفصل بعد.</div>
+      <div id="termGradesLoad" class="p-3 text-muted small">جاري تحميل درجات الفصل…</div>
+    </div>
+  </div>
+
+  <div class="card shadow-sm mb-3">
+    <div class="card-header py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <strong>السجل حسب الفصول</strong>
+      <span class="badge bg-light text-dark border" id="recordCount">0</span>
+    </div>
+    <div class="card-body py-2 border-bottom">
+      <div class="row g-2 align-items-end">
+        <div class="col-md-5">
+          <input type="search" id="recordFilter" class="form-control form-control-sm" placeholder="بحث بالمقرر أو الرمز…" autocomplete="off">
+        </div>
+        <div class="col-md-4">
+          <select id="semesterFilter" class="form-select form-select-sm">
+            <option value="">كل الفصول</option>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <select id="statusFilter" class="form-select form-select-sm">
+            <option value="">كل الحالات</option>
+            <option value="graded">بدرجة نهائية</option>
+            <option value="pending">بانتظار النهائي</option>
+            <option value="fail">غير مكتمل / راسب</option>
+          </select>
         </div>
       </div>
     </div>
-
-    <div class="card mb-3">
-      <div class="card-body d-flex flex-wrap gap-4 align-items-baseline">
-        <div><h6 class="text-muted small mb-1">المعدل التراكمي</h6><div id="cumulativeGPA" class="display-6 text-primary fw-bold">—</div></div>
-        <div><h6 class="text-muted small mb-1">الوحدات المنجزة</h6><div id="completedUnits" class="display-6 fw-bold">—</div></div>
-        <div id="electivesWrap" class="d-none"><h6 class="text-muted small mb-1">الاختيارية</h6><div id="electivesStatus" class="fw-bold">—</div></div>
-      </div>
+    <div class="card-body pt-2">
+      <div id="loadState" class="text-muted py-2">جاري التحميل…</div>
+      <div id="semestersList"></div>
     </div>
+  </div>
+</main>
+<script>
+  const STUDENT_ID = {{ (student_id or '')|tojson }};
+  const INITIAL = {{ (initial_transcript or None)|tojson }};
 
-    <div id="loadState" class="text-muted py-3">جاري التحميل…</div>
-    <div id="semestersList"></div>
-    <div id="academicStatusNote" class="small text-muted mt-2"></div>
-  </main>
-  <script>
-    const STUDENT_ID = {{ (student_id or '')|tojson }};
-    const INITIAL = {{ (initial_transcript or None)|tojson }};
+  let termCourses = [];
+  let transcriptData = null;
 
-    function esc(s){ return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+  function esc(s) {
+    if (typeof window.escapeHtml === 'function') return window.escapeHtml(s);
+    return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+  function pageMsg(kind, text) {
+    const el = document.getElementById('pageAlert');
+    if (!el) return;
+    if (!text) { el.className = 'alert d-none mb-3'; el.textContent = ''; return; }
+    el.className = 'alert alert-' + (kind || 'info') + ' mb-3 py-2 small';
+    el.textContent = text;
+  }
+  function fmtNum(v) {
+    if (v === null || v === undefined || v === '' || Number.isNaN(Number(v))) return '—';
+    return String(Math.round(Number(v) * 100) / 100);
+  }
 
-    function renderTranscript(data){
-      document.getElementById('loadState').classList.add('d-none');
-      const gpa = data.cumulative_gpa ?? data.cumulative_average;
-      document.getElementById('cumulativeGPA').textContent = gpa != null ? Number(gpa).toFixed(2) : '—';
-      document.getElementById('completedUnits').textContent = data.completed_units != null ? data.completed_units : '—';
-      if (data.electives_status) {
-        document.getElementById('electivesWrap').classList.remove('d-none');
-        document.getElementById('electivesStatus').textContent = data.electives_status;
-      }
-      const transcript = data.transcript || {};
-      const semesterGPAs = data.semester_gpas || {};
-      const semesterCompletedUnits = data.semester_completed_units || {};
-      const unitsBreakdown = Array.isArray(data.completed_units_breakdown) ? data.completed_units_breakdown : [];
-      const bestByCourse = {};
-      unitsBreakdown.forEach(b => { if (b && b.course_name) bestByCourse[b.course_name] = b; });
-      let semesterNames = (Array.isArray(data.ordered_semesters) && data.ordered_semesters.length)
-        ? data.ordered_semesters.filter(s => transcript[s])
-        : Object.keys(transcript);
-      const wrap = document.getElementById('semestersList');
-      wrap.innerHTML = '';
-      if (!semesterNames.length) {
-        wrap.innerHTML = '<p class="text-muted">لا توجد درجات مسجّلة بعد.</p>';
-        return;
-      }
-      semesterNames.forEach(sem => {
-        const courses = transcript[sem] || [];
-        let semUnits = 0, semPoints = 0;
-        const details = Array.isArray(data.term_grade_details) ? data.term_grade_details : [];
-        const detailByCourse = {};
-        details.forEach(d => { if (d && d.course_name) detailByCourse[d.course_name] = d; });
-        let rows = courses.map((c, i) => {
-          const units = Number(c.units) || 0;
-          const grade = (c.grade == null) ? null : Number(c.grade);
-          const det = detailByCourse[c.course_name];
-          const partial = det && det.partial;
-          const pending = c.grade_pending_final && grade == null;
-          semUnits += units;
-          if (grade != null) semPoints += grade * units;
-          const bb = bestByCourse[c.course_name];
-          const uncompleted = bb && bb.passed === false;
-          let gradeCell = grade != null ? String(grade) : '—';
-          if (pending && partial && partial.partial_total != null) {
-            gradeCell = '<span class="text-muted" title="جزئي منشور">ج: ' + partial.partial_total + '</span>';
-          } else if (pending) {
-            gradeCell = '<span class="text-muted small">بانتظار النهائي</span>';
-          }
-          return `<tr class="${uncompleted ? 'row-uncompleted' : ''}"><td>${i+1}</td><td>${esc(c.course_name)}</td><td><code>${esc(c.course_code||'—')}</code></td><td class="text-center">${units}</td><td class="text-center fw-semibold">${gradeCell}</td></tr>`;
-        }).join('');
-        const gpaSem = semesterGPAs[sem] ?? (semUnits ? Math.round((semPoints/semUnits)*100)/100 : '—');
-        const card = document.createElement('div');
-        card.className = 'card sem-card';
-        card.innerHTML = `<div class="card-header d-flex justify-content-between flex-wrap gap-2"><span class="fw-semibold">${esc(sem)}</span><span class="small">معدل: <span class="badge bg-info text-dark">${gpaSem}</span> | وحدات: ${semUnits} | منجزة: ${semesterCompletedUnits[sem] ?? '—'}</span></div><div class="card-body p-0"><table class="table table-sm mb-0"><thead><tr><th>#</th><th>المقرر</th><th>الرمز</th><th class="text-center">و</th><th class="text-center">الدرجة</th></tr></thead><tbody>${rows}</tbody></table></div>`;
-        wrap.appendChild(card);
-      });
+  function applyStatus(payload) {
+    const noteEl = document.getElementById('academicStatusNote');
+    if (!noteEl) return;
+    const s = (payload && payload.academic_status) ? payload.academic_status : null;
+    if (!s) { noteEl.textContent = ''; return; }
+    let text = s.status_label || s.label || '';
+    if (s.extra_chance) {
+      const note = s.extra_chance_note || s.extra_note || '';
+      text += (text ? ' — ' : '') + 'فرصة استثنائية سارية' + (note ? ` (${note})` : '');
     }
+    noteEl.textContent = text ? ('ملاحظات أكاديمية: ' + text) : '';
+  }
 
-    async function loadTranscript(){
-      function applyStatus(payload){
-        const noteEl = document.getElementById('academicStatusNote');
-        if (!noteEl) return;
-        const s = (payload && payload.academic_status) ? payload.academic_status : null;
-        if (!s) return;
-        let text = s.status_label || s.label || '';
-        if (s.extra_chance) {
-          const note = s.extra_chance_note || s.extra_note || '';
-          text += (text ? ' — ' : '') + 'فرصة استثنائية سارية' + (note ? ` (${note})` : '');
+  function renderTermGrades() {
+    const tbody = document.getElementById('termGradesBody');
+    const empty = document.getElementById('termGradesEmpty');
+    const load = document.getElementById('termGradesLoad');
+    const countEl = document.getElementById('termGradesCount');
+    if (load) load.classList.add('d-none');
+    const q = (document.getElementById('termFilter')?.value || '').trim().toLowerCase();
+    let list = termCourses.slice();
+    if (q) list = list.filter(c => String(c.course_name || '').toLowerCase().includes(q));
+    if (countEl) countEl.textContent = String(list.length);
+    if (!list.length) {
+      tbody.innerHTML = '';
+      empty.classList.remove('d-none');
+      empty.textContent = termCourses.length ? 'لا نتائج مطابقة.' : 'لا درجات منشورة لهذا الفصل بعد.';
+      return;
+    }
+    empty.classList.add('d-none');
+    tbody.innerHTML = list.map(c => {
+      const fin = c.final;
+      const par = c.partial;
+      const cw = fin ? fin.coursework : (par ? par.coursework : null);
+      const md = fin ? fin.midterm : (par ? par.midterm : null);
+      const pt = fin ? fin.partial_total : (par ? par.partial_total : null);
+      const fe = fin ? fin.final_exam : null;
+      const tot = fin ? fin.total : null;
+      let status = '<span class="badge bg-secondary">غير منشور</span>';
+      if (fin) status = '<span class="badge bg-success">نهائي منشور</span>';
+      else if (par) status = '<span class="badge bg-warning text-dark">جزئي منشور</span>';
+      return `<tr>
+        <td class="fw-semibold small">${esc(c.course_name)}</td>
+        <td class="text-center mono" dir="ltr">${esc(fmtNum(cw))}</td>
+        <td class="text-center mono" dir="ltr">${esc(fmtNum(md))}</td>
+        <td class="text-center mono fw-semibold" dir="ltr">${esc(fmtNum(pt))}</td>
+        <td class="text-center mono" dir="ltr">${esc(fmtNum(fe))}</td>
+        <td class="text-center mono fw-semibold" dir="ltr">${esc(fmtNum(tot))}</td>
+        <td>${status}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  async function loadTermGrades() {
+    const load = document.getElementById('termGradesLoad');
+    const empty = document.getElementById('termGradesEmpty');
+    if (load) load.classList.remove('d-none');
+    if (empty) empty.classList.add('d-none');
+    try {
+      const r = await fetch('/grades/student/term_grades', { credentials: 'include' });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        if (load) load.classList.add('d-none');
+        if (empty) {
+          empty.classList.remove('d-none');
+          empty.textContent = j.message || 'تعذر تحميل درجات الفصل.';
         }
-        if (text) noteEl.textContent = 'ملاحظات أكاديمية: ' + text;
-      }
-      if (INITIAL) {
-        renderTranscript(INITIAL);
-        applyStatus(INITIAL);
         return;
       }
-      if (!STUDENT_ID) {
-        document.getElementById('loadState').textContent = 'تعذر تحديد الطالب.';
-        return;
+      document.getElementById('termSemesterLabel').textContent = 'الفصل: ' + (j.semester || '—');
+      termCourses = Array.isArray(j.courses) ? j.courses : [];
+      renderTermGrades();
+    } catch (e) {
+      if (load) load.classList.add('d-none');
+      if (empty) {
+        empty.classList.remove('d-none');
+        empty.textContent = 'خطأ في الاتصال.';
       }
-      const r = await fetch('/grades/transcript/' + encodeURIComponent(STUDENT_ID), { credentials: 'include' });
-      const j = await r.json().catch(() => null);
-      if (!r.ok || !j) {
-        document.getElementById('loadState').textContent = (j && j.message) || 'تعذر تحميل الكشف.';
-        return;
+    }
+  }
+
+  function buildCourseRows(courses, detailByCourse, bestByCourse, filters) {
+    const q = filters.q;
+    const st = filters.status;
+    let visible = 0;
+    const rows = [];
+    courses.forEach((c, i) => {
+      const units = Number(c.units) || 0;
+      const grade = (c.grade == null) ? null : Number(c.grade);
+      const det = detailByCourse[c.course_name];
+      const partial = det && det.partial;
+      const pending = !!c.grade_pending_final && grade == null;
+      const bb = bestByCourse[c.course_name];
+      const uncompleted = bb && bb.passed === false;
+      const blob = ((c.course_name || '') + ' ' + (c.course_code || '')).toLowerCase();
+      if (q && !blob.includes(q)) return;
+      if (st === 'graded' && (grade == null)) return;
+      if (st === 'pending' && !pending) return;
+      if (st === 'fail' && !uncompleted) return;
+
+      let gradeCell = grade != null ? ('<span dir="ltr">' + esc(String(grade)) + '</span>') : '—';
+      let statusCell = grade != null
+        ? '<span class="badge bg-success">مكتمل</span>'
+        : '<span class="badge bg-secondary">—</span>';
+      if (pending && partial && partial.partial_total != null) {
+        gradeCell = '<span class="text-muted" dir="ltr" title="جزئي منشور">ج: ' + esc(fmtNum(partial.partial_total)) + '</span>';
+        statusCell = '<span class="badge bg-warning text-dark">بانتظار النهائي</span>';
+      } else if (pending) {
+        gradeCell = '<span class="stx-meta">—</span>';
+        statusCell = '<span class="badge bg-warning text-dark">بانتظار النهائي</span>';
       }
-      renderTranscript(j);
-      applyStatus(j);
+      if (uncompleted) statusCell = '<span class="badge bg-danger">غير مكتمل</span>';
+
+      visible += 1;
+      rows.push(`<tr class="${uncompleted ? 'row-uncompleted' : ''}" data-search-text="${esc(blob)}">
+        <td>${visible}</td>
+        <td>
+          <div class="fw-semibold small">${esc(c.course_name)}</div>
+          <div class="stx-meta" dir="ltr">${esc(c.course_code || '—')}</div>
+        </td>
+        <td class="text-center">${units}</td>
+        <td class="text-center fw-semibold">${gradeCell}</td>
+        <td>${statusCell}</td>
+      </tr>`);
+    });
+    return { html: rows.join(''), count: visible, unitsSum: courses.reduce((a, c) => a + (Number(c.units) || 0), 0) };
+  }
+
+  function renderTranscript(data) {
+    transcriptData = data;
+    document.getElementById('loadState').classList.add('d-none');
+    const gpa = data.cumulative_gpa ?? data.cumulative_average;
+    document.getElementById('cumulativeGPA').textContent = gpa != null ? Number(gpa).toFixed(2) : '—';
+    document.getElementById('completedUnits').textContent = data.completed_units != null ? data.completed_units : '—';
+    if (data.electives_status) {
+      document.getElementById('electivesWrap').classList.remove('d-none');
+      const ev = data.electives_status;
+      let electivesLabel = '—';
+      if (typeof ev === 'string' || typeof ev === 'number') {
+        electivesLabel = String(ev);
+      } else if (ev && typeof ev === 'object') {
+        const done = ev.electives_completed ?? ev.completed ?? null;
+        const need = ev.required_electives ?? ev.required ?? null;
+        if (done != null && need != null) electivesLabel = done + ' / ' + need;
+        else if (ev.ok === true) electivesLabel = 'مكتمل';
+        else if (ev.waived === true) electivesLabel = 'معفى';
+        else if (ev.active === false) electivesLabel = 'غير مفعّل';
+      }
+      document.getElementById('electivesStatus').textContent = electivesLabel;
     }
 
-    document.getElementById('btnPreviewPrint')?.addEventListener('click', () => {
-      if (STUDENT_ID) window.open('/grades/export/' + encodeURIComponent(STUDENT_ID) + '/preview', '_blank');
+    const transcript = data.transcript || {};
+    const semesterGPAs = data.semester_gpas || {};
+    const semesterCompletedUnits = data.semester_completed_units || {};
+    const unitsBreakdown = Array.isArray(data.completed_units_breakdown) ? data.completed_units_breakdown : [];
+    const bestByCourse = {};
+    unitsBreakdown.forEach(b => { if (b && b.course_name) bestByCourse[b.course_name] = b; });
+
+    let semesterNames = (Array.isArray(data.ordered_semesters) && data.ordered_semesters.length)
+      ? data.ordered_semesters.filter(s => transcript[s])
+      : Object.keys(transcript);
+
+    const semSel = document.getElementById('semesterFilter');
+    const prevSem = semSel.value;
+    semSel.innerHTML = '<option value="">كل الفصول</option>' +
+      semesterNames.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+    if (prevSem && semesterNames.includes(prevSem)) semSel.value = prevSem;
+
+    document.getElementById('semesterCount').textContent = String(semesterNames.length);
+    paintSemesters();
+  }
+
+  function paintSemesters() {
+    const data = transcriptData;
+    const wrap = document.getElementById('semestersList');
+    const countEl = document.getElementById('recordCount');
+    if (!data) return;
+    const transcript = data.transcript || {};
+    const semesterGPAs = data.semester_gpas || {};
+    const semesterCompletedUnits = data.semester_completed_units || {};
+    const unitsBreakdown = Array.isArray(data.completed_units_breakdown) ? data.completed_units_breakdown : [];
+    const bestByCourse = {};
+    unitsBreakdown.forEach(b => { if (b && b.course_name) bestByCourse[b.course_name] = b; });
+    const details = Array.isArray(data.term_grade_details) ? data.term_grade_details : [];
+    const detailByCourse = {};
+    details.forEach(d => { if (d && d.course_name) detailByCourse[d.course_name] = d; });
+
+    let semesterNames = (Array.isArray(data.ordered_semesters) && data.ordered_semesters.length)
+      ? data.ordered_semesters.filter(s => transcript[s])
+      : Object.keys(transcript);
+    const semF = (document.getElementById('semesterFilter')?.value || '').trim();
+    if (semF) semesterNames = semesterNames.filter(s => s === semF);
+
+    const filters = {
+      q: (document.getElementById('recordFilter')?.value || '').trim().toLowerCase(),
+      status: (document.getElementById('statusFilter')?.value || '').trim()
+    };
+
+    wrap.innerHTML = '';
+    let totalVisible = 0;
+    if (!semesterNames.length) {
+      wrap.innerHTML = '<p class="text-muted small mb-0">لا توجد درجات مسجّلة بعد.</p>';
+      if (countEl) countEl.textContent = '0';
+      return;
+    }
+
+    semesterNames.forEach(sem => {
+      const courses = transcript[sem] || [];
+      const built = buildCourseRows(courses, detailByCourse, bestByCourse, filters);
+      if (!built.count && (filters.q || filters.status)) return;
+      totalVisible += built.count;
+      const gpaSem = semesterGPAs[sem];
+      const gpaLabel = gpaSem != null ? gpaSem : '—';
+      const card = document.createElement('div');
+      card.className = 'card shadow-sm sem-card';
+      card.innerHTML = `
+        <div class="card-header py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <span class="fw-semibold">${esc(sem)}</span>
+          <span class="stx-meta">معدل: <span class="badge bg-light text-dark border" dir="ltr">${esc(gpaLabel)}</span>
+          · وحدات: ${built.unitsSum}
+          · منجزة: ${semesterCompletedUnits[sem] ?? '—'}</span>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>#</th>
+                  <th>المقرر</th>
+                  <th class="text-center">وحدات</th>
+                  <th class="text-center">الدرجة</th>
+                  <th>الحالة</th>
+                </tr>
+              </thead>
+              <tbody>${built.html || '<tr><td colspan="5" class="text-muted text-center py-3">لا مقررات مطابقة.</td></tr>'}</tbody>
+            </table>
+          </div>
+        </div>`;
+      wrap.appendChild(card);
     });
-    document.getElementById('btnExportExcel')?.addEventListener('click', () => {
-      if (STUDENT_ID) window.open('/grades/export/' + encodeURIComponent(STUDENT_ID) + '?format=excel', '_blank');
-    });
-    document.getElementById('btnExportPdf')?.addEventListener('click', () => {
-      if (STUDENT_ID) window.open('/grades/export/' + encodeURIComponent(STUDENT_ID) + '?format=pdf', '_blank');
-    });
-    loadTranscript();
-  </script>
+    if (!wrap.children.length) {
+      wrap.innerHTML = '<p class="text-muted small mb-0">لا نتائج ضمن المعايير المحددة.</p>';
+    }
+    if (countEl) countEl.textContent = String(totalVisible);
+  }
+
+  async function loadTranscript() {
+    pageMsg('', '');
+    if (INITIAL) {
+      renderTranscript(INITIAL);
+      applyStatus(INITIAL);
+      return;
+    }
+    if (!STUDENT_ID) {
+      document.getElementById('loadState').textContent = 'تعذر تحديد الطالب.';
+      pageMsg('danger', 'تعذر تحديد حساب الطالب.');
+      return;
+    }
+    const r = await fetch('/grades/transcript/' + encodeURIComponent(STUDENT_ID), { credentials: 'include' });
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j) {
+      document.getElementById('loadState').textContent = (j && j.message) || 'تعذر تحميل الكشف.';
+      pageMsg('danger', (j && j.message) || 'تعذر تحميل الكشف.');
+      return;
+    }
+    renderTranscript(j);
+    applyStatus(j);
+  }
+
+  document.getElementById('termFilter')?.addEventListener('input', renderTermGrades);
+  document.getElementById('recordFilter')?.addEventListener('input', paintSemesters);
+  document.getElementById('semesterFilter')?.addEventListener('change', paintSemesters);
+  document.getElementById('statusFilter')?.addEventListener('change', paintSemesters);
+
+  document.getElementById('btnPreviewPrint')?.addEventListener('click', () => {
+    if (STUDENT_ID) window.open('/grades/export/' + encodeURIComponent(STUDENT_ID) + '/preview', '_blank');
+  });
+  document.getElementById('btnExportExcel')?.addEventListener('click', () => {
+    if (STUDENT_ID) window.open('/grades/export/' + encodeURIComponent(STUDENT_ID) + '?format=excel', '_blank');
+  });
+  document.getElementById('btnExportPdf')?.addEventListener('click', () => {
+    if (STUDENT_ID) window.open('/grades/export/' + encodeURIComponent(STUDENT_ID) + '?format=pdf', '_blank');
+  });
+
+  loadTranscript();
+  loadTermGrades();
+</script>
 </body>
 </html>

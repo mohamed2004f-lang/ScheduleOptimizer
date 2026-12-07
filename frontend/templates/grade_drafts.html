@@ -6,6 +6,13 @@
   <title>مسودات الدرجات</title>
   <link href="/static/vendor/bootstrap/bootstrap.rtl.min.css" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
+  <style>
+    .gd-meta { font-size: .78rem; color: var(--bs-secondary-color); }
+    .gd-actions .btn { white-space: nowrap; }
+    #instructorCoursesWrap .list-group-item { padding: .65rem .85rem; }
+    .gd-toolbar .form-control,
+    .gd-toolbar .form-select { min-width: 0; }
+  </style>
 </head>
 <body>
   {% include "base_nav.html" %}
@@ -15,6 +22,7 @@
         .then(function (r) { return r.json(); })
         .then(function (d) {
           var role = (d && d.role) || '';
+          var mode = (d && d.active_mode) || '';
           var caps = d && d.capabilities;
           var eff = caps && caps.v >= 1
             ? !!caps.is_supervisor_effective
@@ -24,35 +32,51 @@
           if (role === 'instructor' && !eff) {
             el.setAttribute('href', '/my_courses');
             el.textContent = 'مقرراتي';
+          } else if (role === 'head_of_department' && mode === 'instructor') {
+            el.setAttribute('href', '/my_courses');
+            el.textContent = 'مقرراتي';
           }
         })
         .catch(function () {});
     })();
   </script>
   <main class="container-main container-1100 theme-formal schedule-wide">
-    <div class="page-header">
+    <div id="pageAlert" class="alert d-none mb-3" role="alert"></div>
+    <div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2">
       <div>
         <h1 class="page-title">مسودات الدرجات</h1>
-        <p class="page-subtitle" id="pageSubtitle">إدخال الدرجات عبر مسودة ثم إرسالها للاعتماد</p>
+        <p class="page-subtitle mb-0" id="pageSubtitle">إدخال الدرجات عبر مسودة ثم إرسالها للاعتماد</p>
       </div>
-      <div>
+      <div class="d-flex gap-2 flex-wrap">
         <a id="gradeDraftsHeaderNavLink" href="/transcript_page" class="btn btn-outline-secondary btn-sm">كشف الدرجات</a>
+        <a id="gradeDraftsHodLink" href="/course_delivery_hod_page" class="btn btn-outline-primary btn-sm d-none">لوحة الاعتماد</a>
+        <a id="gradeDraftsHodBatchLink" href="/grades_hod_final_batch" class="btn btn-outline-success btn-sm d-none">حزمة النهائي</a>
+        <a id="gradeDraftsDeanBatchLink" href="/grades_dean_final_batches" class="btn btn-outline-success btn-sm d-none">حزم الأقسام</a>
       </div>
     </div>
 
     <span data-hint="دورة حياة المسودة: مسودة (تحرير) ← مرسلة (بانتظار الاعتماد) ← معتمدة (منشورة في السجل). يمكنك التعديل ما دامت الحالة 'مسودة' فقط." data-hint-id="grade_lifecycle" data-hint-icon="📊" data-for-role="instructor"></span>
     <!-- وضع الأستاذ -->
     <div id="panelInstructor" class="d-none">
-      <div class="alert alert-info small">
-        <span class="badge bg-secondary me-1">تحديث 2026-04-16</span>
-        <strong>كيف تُدخل الدرجات:</strong> من القسم <strong>«المقررات والمسودات»</strong> أدخل <strong>مسودة الجزئي</strong> (أعمال + اختبار جزئي) ثم بعد الاعتماد <strong>مسودة النهائي</strong> (النهائي فقط — الأعمال والجزئي يُرحَّلان تلقائياً).
-        <span class="d-block mt-1 text-muted">بعد اعتماد النهائي تُنشر الدرجات في السجل الرسمي. لا يمكن فتح أكثر من مسودة نشطة (مسودة أو مرسلة) لنفس الفصل دفعة واحدة.</span>
+      <div class="mb-2">
+        <button type="button" class="btn btn-link btn-sm px-0" data-bs-toggle="collapse" data-bs-target="#gdHowTo" aria-expanded="false">كيف تُدخل الدرجات؟</button>
+        <div class="collapse" id="gdHowTo">
+          <div class="alert alert-light border small mb-2">
+            أدخل <strong>مسودة الجزئي</strong> (أعمال + جزئي) ثم بعد الاعتماد <strong>مسودة النهائي</strong> (النهائي فقط — الأعمال والجزئي يُرحَّلان). لا يمكن فتح أكثر من مسودة نشطة لنفس الفصل دفعة واحدة.
+          </div>
+        </div>
       </div>
       <div id="instructorLockBanner" class="alert alert-danger small mb-3 d-none" role="alert"></div>
 
-      <div class="card mb-3 border-primary">
-        <div class="card-header fw-semibold bg-primary-subtle">المقررات والمسودات — إدخال الدرجات</div>
-        <div class="card-body">
+      <div class="card shadow-sm mb-3">
+        <div class="card-header py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <strong>المقررات والمسودات</strong>
+          <span class="badge bg-light text-dark border" id="instructorCoursesCount">0</span>
+        </div>
+        <div class="card-body py-2 border-bottom gd-toolbar">
+          <input type="search" id="instructorCourseFilter" class="form-control form-control-sm" placeholder="بحث بالمقرر أو المجموعة…" autocomplete="off">
+        </div>
+        <div class="card-body py-2">
           <div id="instructorCoursesWrap" class="text-muted small">جاري التحميل…</div>
         </div>
       </div>
@@ -98,9 +122,9 @@
         </div>
       </div>
 
-      <div id="outcomeAssessmentCard" class="card mt-3 d-none border-success">
-        <div class="card-header fw-semibold bg-success-subtle d-flex justify-content-between flex-wrap gap-2">
-          <span>تقييم المخرجات (CLO) — بنود ودرجات</span>
+      <div id="outcomeAssessmentCard" class="card shadow-sm mt-3 d-none">
+        <div class="card-header py-2 fw-semibold d-flex justify-content-between flex-wrap gap-2">
+          <span>تقييم المخرجات (CLO)</span>
           <button type="button" class="btn btn-sm btn-outline-success" id="btnSaveOutcomeAssessment">حفظ بنود المخرجات</button>
         </div>
         <div class="card-body">
@@ -117,123 +141,114 @@
         </div>
       </div>
 
-      <div class="card mb-3">
-        <div class="card-header fw-semibold">جدولي الأسبوعي (المعتمد — للاطلاع)</div>
-        <div class="card-body">
-          <p class="small text-muted mb-2">يظهر هذا الجدول فقط بعد <strong>اعتماد الجدول الدراسي</strong> من الإدارة. إن بدا فارغاً رغم وجود مقرراتك أعلاه، قد يكون اليوم مخزناً بصيغة مختلفة — راجع يوم الحصة في «الجدول الدراسي».</p>
-          <div id="instructorWeeklyWrap" class="timetable-wrapper text-muted small">جاري التحميل…</div>
+      <div class="mb-3">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="collapse" data-bs-target="#gdWeeklyCard" aria-expanded="false">جدولي الأسبوعي (اطلاع)</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="collapse" data-bs-target="#gdSpecialInstructor" aria-expanded="false">حالات خاصة</button>
+      </div>
+      <div class="collapse mb-3" id="gdWeeklyCard">
+        <div class="card shadow-sm">
+          <div class="card-header py-2 fw-semibold">جدولي الأسبوعي (المعتمد)</div>
+          <div class="card-body">
+            <p class="small text-muted mb-2">يظهر بعد اعتماد الجدول الدراسي من الإدارة.</p>
+            <div id="instructorWeeklyWrap" class="timetable-wrapper text-muted small">جاري التحميل…</div>
+          </div>
         </div>
       </div>
 
-      <div class="card mt-3">
-        <div class="card-header fw-semibold">الحالات الخاصة للتقييم</div>
-        <div class="card-body">
-          <p class="small text-muted mb-2">تأجيل / حرمان / غش مع سبب موثق على مستوى مجموعة التدريس.</p>
-          <div class="row g-2 align-items-end">
-            <div class="col-md-3">
-              <label class="form-label small mb-1">مجموعة التدريس</label>
-              <select id="spSection" class="form-select form-select-sm"></select>
+      <div class="collapse mb-3" id="gdSpecialInstructor">
+        <div class="card shadow-sm">
+          <div class="card-header py-2 fw-semibold">الحالات الخاصة للتقييم</div>
+          <div class="card-body">
+            <p class="small text-muted mb-2">تأجيل / حرمان / غش مع سبب موثق على مستوى مجموعة التدريس.</p>
+            <div class="row g-2 align-items-end">
+              <div class="col-md-3">
+                <label class="form-label small mb-1">مجموعة التدريس</label>
+                <select id="spSection" class="form-select form-select-sm"></select>
+              </div>
+              <div class="col-md-2">
+                <label class="form-label small mb-1">نوع الحالة</label>
+                <select id="spCaseType" class="form-select form-select-sm">
+                  <option value="postponed">تأجيل</option>
+                  <option value="deprivation">حرمان</option>
+                  <option value="cheating">غش</option>
+                </select>
+              </div>
+              <div class="col-md-2">
+                <label class="form-label small mb-1">رقم الطالب</label>
+                <input id="spStudentId" class="form-control form-control-sm" placeholder="S001">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small mb-1">السبب</label>
+                <input id="spReason" class="form-control form-control-sm" placeholder="سبب موثق">
+              </div>
+              <div class="col-md-1">
+                <button type="button" id="btnSpCreate" class="btn btn-sm btn-outline-danger w-100">إرسال</button>
+              </div>
             </div>
-            <div class="col-md-2">
-              <label class="form-label small mb-1">نوع الحالة</label>
-              <select id="spCaseType" class="form-select form-select-sm">
-                <option value="postponed">تأجيل</option>
-                <option value="deprivation">حرمان</option>
-                <option value="cheating">غش</option>
-              </select>
+            <hr>
+            <div class="table-responsive">
+              <table class="table table-sm align-middle mb-0">
+                <thead>
+                  <tr>
+                    <th>الطالب</th>
+                    <th>المقرر / مجموعة التدريس</th>
+                    <th>النوع</th>
+                    <th>السبب</th>
+                    <th>الحالة</th>
+                  </tr>
+                </thead>
+                <tbody id="spInstructorBody"></tbody>
+              </table>
             </div>
-            <div class="col-md-2">
-              <label class="form-label small mb-1">رقم الطالب</label>
-              <input id="spStudentId" class="form-control form-control-sm" placeholder="S001">
-            </div>
-            <div class="col-md-4">
-              <label class="form-label small mb-1">السبب</label>
-              <input id="spReason" class="form-control form-control-sm" placeholder="سبب موثق">
-            </div>
-            <div class="col-md-1">
-              <button type="button" id="btnSpCreate" class="btn btn-sm btn-outline-danger w-100">إرسال</button>
-            </div>
+            <div id="spInstructorEmpty" class="text-muted small mt-2 d-none">لا توجد حالات خاصة حتى الآن.</div>
           </div>
-          <hr>
-          <div class="table-responsive">
-            <table class="table table-sm align-middle mb-0">
-              <thead>
-                <tr>
-                  <th>الطالب</th>
-                  <th>المقرر / مجموعة التدريس</th>
-                  <th>النوع</th>
-                  <th>السبب</th>
-                  <th>الحالة</th>
-                </tr>
-              </thead>
-              <tbody id="spInstructorBody"></tbody>
-            </table>
-          </div>
-          <div id="spInstructorEmpty" class="text-muted small mt-2 d-none">لا توجد حالات خاصة حتى الآن.</div>
         </div>
       </div>
     </div>
 
     <!-- وضع الاعتماد -->
     <div id="panelApprover" class="d-none">
-      <div class="alert alert-info small">
-        <strong>لوحة اعتماد رئيس القسم:</strong> مفردات المقررات وتقارير التنفيذ ومسودات الدرجات في مكان واحد.
-        <a href="/course_delivery_hod_page" class="alert-link">فتح لوحة الاعتماد الموحّدة</a>
-      </div>
-      <div class="card mb-3">
-        <div class="card-header fw-semibold d-flex justify-content-between align-items-center flex-wrap gap-2">
-          <span>قوائم مفردات بانتظار الاعتماد</span>
-          <a href="/course_delivery_hod_page" class="btn btn-sm btn-outline-primary">فتح لوحة الاعتماد الكاملة</a>
+      <div class="card shadow-sm mb-3">
+        <div class="card-header py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <strong>بانتظار الاعتماد</strong>
+          <span class="badge bg-light text-dark border" id="pendingCount">0</span>
         </div>
-        <div class="card-body p-0">
-          <div class="table-responsive">
-            <table class="table table-sm mb-0">
-              <thead>
-                <tr>
-                  <th>المقرر</th>
-                  <th>الأستاذ</th>
-                  <th>الإصدار</th>
-                  <th>عدد المفردات</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody id="syllabusPendingBody"></tbody>
-            </table>
-          </div>
-          <div id="syllabusPendingEmpty" class="p-3 text-muted small d-none">لا توجد قوائم مفردات بانتظار الاعتماد.</div>
-        </div>
-      </div>
-      <div class="alert alert-warning small">
-        المسودات المرسلة من الأساتذة تظهر هنا. الاعتماد ينشر الدرجات في السجل الرسمي لهذا الفصل.
-      </div>
-      <div class="card">
-        <div class="card-header fw-semibold">بانتظار الاعتماد</div>
-        <div class="card-body p-0">
-          <div class="p-2 border-bottom bg-light">
-            <div class="d-flex gap-2 flex-wrap align-items-center">
-              <span class="small text-muted">إجراء سريع:</span>
-              <select id="quickPendingSelect" class="form-select form-select-sm so-max-420">
-                <option value="">اختر مسودة مرسلة...</option>
-              </select>
-              <button type="button" class="btn btn-sm btn-danger" id="btnQuickRejectPending">رفض وإرجاع</button>
-              <select id="pendingInstructorFilter" class="form-select form-select-sm so-max-220" title="تصفية حسب الأستاذ">
+        <div class="card-body py-2 border-bottom">
+          <div class="row g-2 align-items-end gd-toolbar">
+            <div class="col-md-4">
+              <label class="form-label small mb-1">أستاذ</label>
+              <select id="pendingInstructorFilter" class="form-select form-select-sm" title="تصفية حسب الأستاذ">
                 <option value="">كل الأساتذة</option>
               </select>
-              <div class="form-check mb-0">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small mb-1">إجراء سريع</label>
+              <select id="quickPendingSelect" class="form-select form-select-sm">
+                <option value="">اختر مسودة مرسلة…</option>
+              </select>
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+              <button type="button" class="btn btn-sm btn-outline-danger w-100" id="btnQuickRejectPending">رفض وإرجاع</button>
+            </div>
+            <div class="col-md-3 d-flex align-items-end">
+              <div class="form-check mb-1">
                 <input class="form-check-input" type="checkbox" id="pendingGroupByInstructor">
                 <label class="form-check-label small" for="pendingGroupByInstructor">تجميع حسب الأستاذ</label>
               </div>
             </div>
-            <p class="form-text small mb-0 mt-1">«عرض المقرر» يجمع درجات كل المجموعات للقراءة فقط — الاعتماد لكل مسودة على حدة.</p>
           </div>
+          <p class="form-text small mb-0 mt-1">الاعتماد لكل مسودة على حدة — «عرض المقرر» يجمع المجموعات للقراءة فقط.</p>
+        </div>
+        <div class="card-body p-0">
           <div class="table-responsive">
-            <table class="table table-sm mb-0">
-              <thead>
+            <table class="table table-sm table-hover align-middle mb-0">
+              <thead class="table-light">
                 <tr>
                   <th>المقرر</th>
+                  <th>المرحلة</th>
                   <th>الأستاذ</th>
                   <th>تاريخ الإرسال</th>
-                  <th></th>
+                  <th>إجراءات</th>
                 </tr>
               </thead>
               <tbody id="pendingBody"></tbody>
@@ -243,58 +258,94 @@
         </div>
       </div>
 
-      <div class="card mt-3">
-        <div class="card-header fw-semibold">مراجعة الحالات الخاصة</div>
-        <div class="card-body p-0">
-          <div class="table-responsive">
-            <table class="table table-sm mb-0">
-              <thead>
-                <tr>
-                  <th>الطالب</th>
-                  <th>المقرر / مجموعة التدريس</th>
-                  <th>النوع</th>
-                  <th>السبب</th>
-                  <th>الحالة</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody id="spApproverBody"></tbody>
-            </table>
+      <div class="mb-3 d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="collapse" data-bs-target="#gdSyllabusPending" aria-expanded="false">قوائم المفردات</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="collapse" data-bs-target="#gdSpecialApprover" aria-expanded="false">حالات خاصة</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="collapse" data-bs-target="#gdCorrectionReq" aria-expanded="false">طلبات تصحيح</button>
+      </div>
+
+      <div class="collapse mb-3" id="gdSyllabusPending">
+        <div class="card shadow-sm">
+          <div class="card-header py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <strong>قوائم مفردات بانتظار الاعتماد</strong>
+            <a href="/course_delivery_hod_page" class="btn btn-sm btn-outline-primary">لوحة الاعتماد الكاملة</a>
           </div>
-          <div id="spApproverEmpty" class="p-3 text-muted small d-none">لا توجد حالات خاصة بانتظار المراجعة.</div>
+          <div class="card-body p-0">
+            <div class="table-responsive">
+              <table class="table table-sm mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th>المقرر</th>
+                    <th>الأستاذ</th>
+                    <th>الإصدار</th>
+                    <th>عدد المفردات</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="syllabusPendingBody"></tbody>
+              </table>
+            </div>
+            <div id="syllabusPendingEmpty" class="p-3 text-muted small d-none">لا توجد قوائم مفردات بانتظار الاعتماد.</div>
+          </div>
         </div>
       </div>
 
-      <div class="card mt-3">
-        <div class="card-header fw-semibold">طلبات تصحيح بعد الاعتماد</div>
-        <div class="card-body p-0">
-          <div class="table-responsive">
-            <table class="table table-sm mb-0">
-              <thead>
-                <tr>
-                  <th>المقرر</th>
-                  <th>الأستاذ</th>
-                  <th>السبب</th>
-                  <th>الحالة</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody id="correctionReqBody"></tbody>
-            </table>
+      <div class="collapse mb-3" id="gdSpecialApprover">
+        <div class="card shadow-sm">
+          <div class="card-header py-2 fw-semibold">مراجعة الحالات الخاصة</div>
+          <div class="card-body p-0">
+            <div class="table-responsive">
+              <table class="table table-sm mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th>الطالب</th>
+                    <th>المقرر / مجموعة التدريس</th>
+                    <th>النوع</th>
+                    <th>السبب</th>
+                    <th>الحالة</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="spApproverBody"></tbody>
+              </table>
+            </div>
+            <div id="spApproverEmpty" class="p-3 text-muted small d-none">لا توجد حالات خاصة بانتظار المراجعة.</div>
           </div>
-          <div id="correctionReqEmpty" class="p-3 text-muted small d-none">لا توجد طلبات تصحيح حالياً.</div>
         </div>
       </div>
 
-      <div class="card mt-3 d-none" id="adminDeleteCard">
-        <div class="card-header fw-semibold">مسودات تجريبية قابلة للحذف (للأدمن)</div>
+      <div class="collapse mb-3" id="gdCorrectionReq">
+        <div class="card shadow-sm">
+          <div class="card-header py-2 fw-semibold">طلبات تصحيح بعد الاعتماد</div>
+          <div class="card-body p-0">
+            <div class="table-responsive">
+              <table class="table table-sm mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th>المقرر</th>
+                    <th>الأستاذ</th>
+                    <th>السبب</th>
+                    <th>الحالة</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="correctionReqBody"></tbody>
+              </table>
+            </div>
+            <div id="correctionReqEmpty" class="p-3 text-muted small d-none">لا توجد طلبات تصحيح حالياً.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card shadow-sm mt-3 d-none" id="adminDeleteCard">
+        <div class="card-header py-2 fw-semibold">مسودات تجريبية قابلة للحذف (للأدمن)</div>
         <div class="card-body p-0">
           <div class="p-2 border-bottom">
-            <input type="text" id="adminDeleteSearch" class="form-control form-control-sm" placeholder="بحث بالمقرر أو الأستاذ أو الحالة...">
+            <input type="text" id="adminDeleteSearch" class="form-control form-control-sm" placeholder="بحث بالمقرر أو الأستاذ أو الحالة…">
           </div>
           <div class="table-responsive">
             <table class="table table-sm mb-0">
-              <thead>
+              <thead class="table-light">
                 <tr>
                   <th>المقرر</th>
                   <th>الأستاذ</th>
@@ -624,23 +675,69 @@
       }
     }
 
+    function pageMsg(kind, text) {
+      const el = document.getElementById('pageAlert');
+      if (!el) return;
+      if (!text) { el.className = 'alert d-none mb-3'; el.textContent = ''; return; }
+      el.className = 'alert alert-' + (kind || 'info') + ' mb-3 py-2 small';
+      el.textContent = text;
+    }
+
+    function statusBadgeHtml(st) {
+      const s = String(st || '').trim();
+      const label = (typeof draftStatusLabelAr === 'function') ? draftStatusLabelAr(s) : s;
+      let cls = 'bg-secondary';
+      if (s === 'Submitted') cls = 'bg-warning text-dark';
+      else if (s === 'Approved') cls = 'bg-success';
+      else if (s === 'Rejected') cls = 'bg-danger';
+      else if (s === 'Draft') cls = 'bg-primary';
+      return '<span class="badge ' + cls + '">' + esc(label) + '</span>';
+    }
+
+    function caseTypeLabelAr(v) {
+      const m = { postponed: 'تأجيل', deprivation: 'حرمان', cheating: 'غش' };
+      return m[String(v || '').trim()] || (v || '—');
+    }
+
     (function init() {
       const mode = String(window.PAGE_MODE || '').trim();
+      const hodLink = document.getElementById('gradeDraftsHodLink');
+      const hodBatch = document.getElementById('gradeDraftsHodBatchLink');
+      const deanBatch = document.getElementById('gradeDraftsDeanBatchLink');
       if (mode === 'instructor') {
         document.getElementById('panelInstructor').classList.remove('d-none');
         initInstructor();
       } else if (mode === 'approver') {
         document.getElementById('pageSubtitle').textContent = 'اعتماد مسودات الأساتذة ونشرها في السجل';
         document.getElementById('panelApprover').classList.remove('d-none');
+        if (hodLink) hodLink.classList.remove('d-none');
         initApprover();
       } else if (mode === 'both') {
         document.getElementById('pageSubtitle').textContent =
           'إدخال مسوداتك كعضو هيئة تدريس، واعتماد مسودات الزملاء من نفس الصفحة';
         document.getElementById('panelInstructor').classList.remove('d-none');
         document.getElementById('panelApprover').classList.remove('d-none');
+        if (hodLink) hodLink.classList.remove('d-none');
         initInstructor();
         initApprover();
       }
+      // روابط الحزم حسب الدور الفعلي
+      fetch('/auth/check', { credentials: 'include' })
+        .then(r => r.json())
+        .then(d => {
+          const role = (d && d.role) || '';
+          const am = (d && d.active_mode) || '';
+          const college = ['admin', 'admin_main', 'system_admin', 'college_dean', 'academic_vice_dean'].indexOf(role) >= 0;
+          const hod = role === 'head_of_department' && am !== 'instructor';
+          if (hodBatch && (hod || mode === 'approver' || mode === 'both') && !college) {
+            hodBatch.classList.remove('d-none');
+          }
+          if (deanBatch && college) {
+            deanBatch.classList.remove('d-none');
+            if (hodLink) hodLink.classList.add('d-none');
+          }
+        })
+        .catch(() => {});
     })();
 
     let state = {
@@ -740,9 +837,9 @@
         tr.innerHTML =
           '<td>' + esc(it.student_id || '') + '</td>' +
           '<td>' + formatCourseGroupCell(it.course_name, findSectionByScope(it.section_id, it.teaching_group_id) || { section_id: it.section_id, group_display_label: it.group_display_label }) + '</td>' +
-          '<td>' + esc(it.case_type || '') + '</td>' +
+          '<td>' + esc(caseTypeLabelAr(it.case_type)) + '</td>' +
           '<td>' + esc(it.reason || '') + '</td>' +
-          '<td><span class="badge bg-secondary">' + esc(it.status || '') + '</span></td>';
+          '<td>' + statusBadgeHtml(it.status) + '</td>';
         tbody.appendChild(tr);
       });
     }
@@ -831,10 +928,10 @@
         tr.innerHTML =
           '<td>' + esc(it.student_id || '') + '</td>' +
           '<td>' + formatCourseGroupCell(it.course_name, findSectionByScope(it.section_id, it.teaching_group_id) || { section_id: it.section_id, group_display_label: it.group_display_label }) + '</td>' +
-          '<td>' + esc(it.case_type || '') + '</td>' +
+          '<td>' + esc(caseTypeLabelAr(it.case_type)) + '</td>' +
           '<td>' + esc(it.reason || '') + '</td>' +
-          '<td><span class="badge bg-warning text-dark">' + esc(it.status || '') + '</span></td>' +
-          '<td>' +
+          '<td>' + statusBadgeHtml(it.status) + '</td>' +
+          '<td class="gd-actions text-nowrap">' +
             '<button class="btn btn-sm btn-success me-1" data-sp-approve="' + esc(it.id) + '">اعتماد</button>' +
             '<button class="btn btn-sm btn-outline-danger" data-sp-reject="' + esc(it.id) + '">رفض</button>' +
           '</td>';
@@ -947,15 +1044,18 @@
         });
 
         const blocking = drafts.find(d => d.status === 'Draft' || d.status === 'Submitted');
-        let html = '<p class="small text-muted mb-2">الفصل: <strong>' + esc(sem || '—') + '</strong></p>';
+        const courseRows = (sections.length ? sections : courses.map((c) => ({ course_name: c, section_id: '', teaching_group_id: null })));
+        const countEl = document.getElementById('instructorCoursesCount');
+        if (countEl) countEl.textContent = String(courseRows.length);
+        let html = '<p class="gd-meta mb-2">الفصل: <strong>' + esc(sem || '—') + '</strong></p>';
         if (blocking) {
-          html += '<div class="alert alert-warning py-2 small">مسودة نشطة: <strong>' + esc(blocking.course_name) + '</strong> (' + esc(blocking.status) + '). أكملها أو سلّمها قبل بدء مقرر آخر.</div>';
+          html += '<div class="alert alert-warning py-2 small mb-2">مسودة نشطة: <strong>' + esc(blocking.course_name) + '</strong> (' + draftStatusLabelAr(blocking.status) + '). أكملها أو سلّمها قبل بدء مقرر آخر.</div>';
         }
         if (courses.length && !sections.length) {
-          html += '<div class="alert alert-warning py-2 small">تنبيه: المقررات تظهر بدون <strong>مجموعة تدريس</strong> مرتبطة. روستر الطلاب يتطلب ربط التسجيلات بمجموعة التدريس أو صفاً في الجدول للفصل الحالي.</div>';
+          html += '<div class="alert alert-warning py-2 small mb-2">تنبيه: المقررات تظهر بدون <strong>مجموعة تدريس</strong> مرتبطة. روستر الطلاب يتطلب ربط التسجيلات بمجموعة التدريس أو صفاً في الجدول للفصل الحالي.</div>';
         }
-        html += '<div class="list-group">';
-        (sections.length ? sections : courses.map((c) => ({ course_name: c, section_id: '', teaching_group_id: null }))).forEach(sec => {
+        html += '<div class="list-group list-group-flush" id="instructorCoursesList">';
+        courseRows.forEach(sec => {
           const cn = sec.course_name || '';
           const sid = sec.section_id;
           const tgid = Number(sec.teaching_group_id || 0) || '';
@@ -965,20 +1065,22 @@
           const dFinal = bySection[key + '::final'];
           const d = dPartial || dFinal || bySection[key] || (!sid && !tgid ? bySection[String(cn) + '::'] : null);
           const escCn = escAttr(cn);
+          const searchBlob = (cn + ' ' + sub).toLowerCase();
           const surveyLink = tgid
             ? (' <a class="btn btn-sm btn-outline-secondary" href="/course_delivery_page?teaching_group_id=' + escAttr(tgid) + '">تقرير المقرر</a>')
             : '';
           if (tgid || dPartial || dFinal) {
-            html += '<div class="list-group-item flex-wrap gap-2" data-course-name="' + escCn + '">';
-            html += '<div class="d-flex w-100 justify-content-between align-items-center flex-wrap gap-2">';
-            html += '<span>' + esc(cn) + (sub ? (' <span class="text-muted small">(' + esc(sub) + ')</span>') : '') + '</span>' + surveyLink + '</div>';
-            html += '<div class="d-flex gap-2 flex-wrap mt-1">';
+            html += '<div class="list-group-item" data-course-name="' + escCn + '" data-search-text="' + escAttr(searchBlob) + '">';
+            html += '<div class="d-flex w-100 justify-content-between align-items-start flex-wrap gap-2">';
+            html += '<div><div class="fw-semibold small">' + esc(cn) + '</div>' +
+              (sub ? ('<div class="gd-meta">' + esc(sub) + '</div>') : '') + '</div>' + surveyLink + '</div>';
+            html += '<div class="d-flex gap-2 flex-wrap mt-2 gd-actions">';
             ['partial', 'final'].forEach(ph => {
               const dd = ph === 'partial' ? dPartial : dFinal;
               const label = ph === 'partial' ? 'مسودة الجزئي' : 'مسودة النهائي';
               if (dd) {
-                html += '<span class="badge bg-secondary">' + label + ': ' + esc(dd.status) + '</span>';
-                html += '<button type="button" class="btn btn-sm btn-primary" data-open-draft="' + escAttr(dd.id) + '">' + label + ' — متابعة</button>';
+                html += statusBadgeHtml(dd.status) + ' <span class="gd-meta align-self-center">' + label + '</span>';
+                html += '<button type="button" class="btn btn-sm btn-primary" data-open-draft="' + escAttr(dd.id) + '">متابعة</button>';
               } else if (!blocking) {
                 html += '<button type="button" class="btn btn-sm btn-outline-primary js-new-draft" data-draft-phase="' + ph +
                   '" data-new-course="' + encodeURIComponent(cn) + '" data-section-id="' + escAttr(sid || '') +
@@ -991,24 +1093,40 @@
             const rejectNoteHtml = (d.status === 'Rejected' && rejectNote)
               ? ('<div class="small text-danger mt-1">سبب الإرجاع: ' + esc(rejectNote) + '</div>')
               : '';
-            html += '<div class="list-group-item d-flex justify-content-between align-items-center flex-wrap gap-2" data-course-name="' + escCn + '">';
-            html += '<span>' + esc(cn) + (sub ? (' <span class="text-muted small">(' + esc(sub) + ')</span>') : '') + '</span><span>';
-            html += '<span class="badge bg-secondary me-1">' + esc(d.status) + '</span>';
-            html += '<button type="button" class="btn btn-sm btn-primary" data-open-draft="' + escAttr(d.id) + '">متابعة</button>';
-            html += '</span>' + rejectNoteHtml + surveyLink + '</div>';
+            html += '<div class="list-group-item" data-course-name="' + escCn + '" data-search-text="' + escAttr(searchBlob) + '">';
+            html += '<div class="d-flex justify-content-between align-items-start flex-wrap gap-2">';
+            html += '<div><div class="fw-semibold small">' + esc(cn) + '</div>' +
+              (sub ? ('<div class="gd-meta">' + esc(sub) + '</div>') : '') + rejectNoteHtml + '</div>';
+            html += '<div class="d-flex gap-2 flex-wrap gd-actions">' + statusBadgeHtml(d.status) +
+              '<button type="button" class="btn btn-sm btn-primary" data-open-draft="' + escAttr(d.id) + '">متابعة</button>' +
+              surveyLink + '</div></div></div>';
           } else {
             const disabled = blocking ? ' disabled' : '';
-            html += '<div class="list-group-item d-flex justify-content-between align-items-center flex-wrap gap-2" data-course-name="' + escCn + '">';
-            html += '<span>' + esc(cn) + (sub ? (' <span class="text-muted small">(' + esc(sub) + ')</span>') : '') + '</span><span>';
-            html += surveyLink;
-            html += '<button type="button" class="btn btn-sm btn-outline-primary js-new-draft"' + disabled +
+            html += '<div class="list-group-item" data-course-name="' + escCn + '" data-search-text="' + escAttr(searchBlob) + '">';
+            html += '<div class="d-flex justify-content-between align-items-start flex-wrap gap-2">';
+            html += '<div><div class="fw-semibold small">' + esc(cn) + '</div>' +
+              (sub ? ('<div class="gd-meta">' + esc(sub) + '</div>') : '') + '</div>';
+            html += '<div class="d-flex gap-2 flex-wrap gd-actions">' + surveyLink +
+              '<button type="button" class="btn btn-sm btn-outline-primary js-new-draft"' + disabled +
               ' data-draft-phase="partial" data-new-course="' + encodeURIComponent(cn) + '" data-section-id="' + escAttr(sid || '') +
-              '" data-teaching-group-id="' + escAttr(tgid) + '">بدء مسودة</button>';
-            html += '</span></div>';
+              '" data-teaching-group-id="' + escAttr(tgid) + '">بدء مسودة</button></div></div></div>';
           }
         });
         html += '</div>';
         wrap.innerHTML = html;
+        const courseFilter = document.getElementById('instructorCourseFilter');
+        if (courseFilter) {
+          courseFilter.oninput = () => {
+            const q = (courseFilter.value || '').trim().toLowerCase();
+            let visible = 0;
+            wrap.querySelectorAll('[data-search-text]').forEach(el => {
+              const show = !q || (el.getAttribute('data-search-text') || '').includes(q);
+              el.classList.toggle('d-none', !show);
+              if (show) visible += 1;
+            });
+            if (countEl) countEl.textContent = String(visible);
+          };
+        }
 
         try {
           const pre = new URLSearchParams(window.location.search).get('course_name');
@@ -1251,7 +1369,16 @@
         const phaseLabel = draftPhase === 'partial' ? ' — مسودة الجزئي' : (draftPhase === 'final' ? ' — مسودة النهائي' : '');
         document.getElementById('editorTitle').textContent = 'مسودة: ' + courseName + (groupSub ? (' (' + groupSub + ')') : '') + phaseLabel + ' — ' + roster.length + ' طالب';
         const st = (dj.draft.status || '').trim();
-        document.getElementById('editorStatus').textContent = st;
+        const editorStatusEl = document.getElementById('editorStatus');
+        if (editorStatusEl) {
+          editorStatusEl.textContent = draftStatusLabelAr(st);
+          editorStatusEl.className = 'badge ' + (
+            st === 'Submitted' ? 'bg-warning text-dark' :
+            st === 'Approved' ? 'bg-success' :
+            st === 'Rejected' ? 'bg-danger' :
+            st === 'Draft' ? 'bg-primary' : 'bg-secondary'
+          );
+        }
         const canEdit = (st === 'Draft' || st === 'Rejected');
         const isReadOnly = !canEdit;
         document.getElementById('btnSaveDraft').disabled = isReadOnly;
@@ -1670,6 +1797,7 @@
     function renderApproverPendingDrafts() {
       const tbody = document.getElementById('pendingBody');
       const empty = document.getElementById('pendingEmpty');
+      const countEl = document.getElementById('pendingCount');
       if (!tbody || !empty) return;
       const all = window.__approverPendingDrafts || [];
       const filterId = (document.getElementById('pendingInstructorFilter') || {}).value || '';
@@ -1683,6 +1811,7 @@
           return (a.course_name || '').localeCompare(b.course_name || '', 'ar');
         });
       }
+      if (countEl) countEl.textContent = String(list.length);
       if (!list.length) {
         tbody.innerHTML = '';
         empty.classList.remove('d-none');
@@ -1698,18 +1827,23 @@
             lastInst = key;
             const hr = document.createElement('tr');
             hr.className = 'table-light';
-            hr.innerHTML = '<td colspan="4" class="fw-semibold small py-2">' + esc(p.instructor_name || 'بدون أستاذ') + '</td>';
+            hr.innerHTML = '<td colspan="5" class="fw-semibold small py-2">' + esc(p.instructor_name || 'بدون أستاذ') + '</td>';
             tbody.appendChild(hr);
           }
         }
+        const submitted = (p.submitted_at || '').replace('T', ' ').slice(0, 19) || '—';
         const tr = document.createElement('tr');
-        tr.innerHTML = '<td>' + formatCourseGroupCell(p.course_name, p) + '</td><td>' + esc(p.instructor_name || '') + '</td><td>' + esc(p.submitted_at || '—') + '</td><td>' +
-          '<div class="d-grid gap-1 min-w-130">' +
-          '<button type="button" class="btn btn-sm btn-danger" data-return="' + esc(p.id) + '">رفض وإرجاع</button>' +
-          '<button type="button" class="btn btn-sm btn-success" data-approve="' + esc(p.id) + '">اعتماد</button>' +
-          '<button type="button" class="btn btn-sm btn-outline-secondary" data-preview="' + esc(p.id) + '">معاينة</button>' +
-          '<button type="button" class="btn btn-sm btn-outline-primary" data-overview-course="' + esc(p.course_name) + '">عرض المقرر</button>' +
-          '</div></td>';
+        tr.innerHTML =
+          '<td>' + formatCourseGroupCell(p.course_name, p) + '</td>' +
+          '<td><span class="badge bg-light text-dark border">' + draftPhaseLabelAr(p.draft_phase) + '</span></td>' +
+          '<td>' + esc(p.instructor_name || '') + '</td>' +
+          '<td class="small" dir="ltr">' + esc(submitted) + '</td>' +
+          '<td class="gd-actions text-nowrap">' +
+          '<button type="button" class="btn btn-sm btn-outline-secondary" data-preview="' + esc(p.id) + '">معاينة</button> ' +
+          '<button type="button" class="btn btn-sm btn-success" data-approve="' + esc(p.id) + '">اعتماد</button> ' +
+          '<button type="button" class="btn btn-sm btn-outline-danger" data-return="' + esc(p.id) + '">إرجاع</button> ' +
+          '<button type="button" class="btn btn-sm btn-outline-primary" data-overview-course="' + escAttr(p.course_name) + '">عرض المقرر</button>' +
+          '</td>';
         tbody.appendChild(tr);
       });
       tbody.querySelectorAll('[data-preview]').forEach(btn => {
@@ -1888,13 +2022,14 @@
         empty.classList.add('d-none');
         return;
       }
-      card.classList.remove('d-none');
       const list = Array.isArray(j.drafts) ? j.drafts : [];
       if (!list.length) {
+        card.classList.add('d-none');
         tbody.innerHTML = '';
         empty.classList.remove('d-none');
         return;
       }
+      card.classList.remove('d-none');
       empty.classList.add('d-none');
       tbody.innerHTML = '';
       list.forEach(d => {
@@ -1962,7 +2097,8 @@
       const d = j.draft;
       const phase = String(d.draft_phase || 'combined').trim().toLowerCase();
       const phaseLabel = phase === 'partial' ? ' (جزئي)' : (phase === 'final' ? ' (نهائي)' : '');
-      document.getElementById('previewMeta').textContent = d.course_name + ' — ' + (d.semester || '') + ' — ' + (d.status || '') + phaseLabel;
+      document.getElementById('previewMeta').textContent =
+        d.course_name + ' — ' + (d.semester || '') + ' — ' + draftStatusLabelAr(d.status) + phaseLabel;
       const pb = document.getElementById('previewBody');
       const statsEl = document.getElementById('previewStats');
       const headRow = document.getElementById('previewHeadRow');
@@ -2068,7 +2204,9 @@
       if (!state.draftId) return;
       if (!confirm('نشر درجات الجزئي (أعمال + نصفي) للطلبة؟')) return;
       const r = await fetch('/grades/drafts/' + state.draftId + '/publish_partial', {
-        method: 'POST', credentials: 'include'
+        method: 'POST', credentials: 'include',
+        headers: soPostHeaders({ 'Content-Type': 'application/json' }),
+        body: '{}'
       });
       const j = await r.json().catch(() => ({}));
       if (r.ok) {

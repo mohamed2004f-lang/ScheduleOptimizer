@@ -389,3 +389,39 @@ body.so-modal-lock { overflow: hidden; }
 .so-scroll-420 { max-height: 420px; overflow: auto; }
 .so-w-3_5rem { width: 3.5rem; }
 .so-w-6rem { width: 6rem; }
+
+/* لافتات الشريط العلوي: تباين عالٍ فوق خلفية topbar الداكنة */
+.app-topbar #mfaSoftNagBanner,
+.app-topbar #scheduleChangeBanner {
+  background: #fff8e6 !important;
+  border: 1px solid #e0b400 !important;
+  color: #1a1a1a !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+.app-topbar #mfaSoftNagBanner .fw-semibold,
+.app-topbar #mfaSoftNagBanner .small,
+.app-topbar #scheduleChangeBanner strong,
+.app-topbar #scheduleChangeBanner .small {
+  color: #1a1a1a !important;
+  opacity: 1 !important;
+}
+.app-topbar #mfaSoftNagBanner .alert-link,
+.app-topbar #scheduleChangeBanner .alert-link {
+  color: #0b5ed7 !important;
+  text-decoration: underline;
+  font-weight: 700;
+}
+.app-topbar #scheduleChangeBanner .text-muted,
+.app-topbar #scheduleChangeBanner .so-banner-meta {
+  color: #4a4a4a !important;
+}
+.app-topbar #scheduleChangeBanner .btn-outline-dark {
+  color: #1a1a1a;
+  border-color: #1a1a1a;
+  background: #fff;
+}
+.app-topbar #scheduleChangeBanner .btn-outline-dark:hover {
+  color: #fff;
+  background: #1a1a1a;
+  border-color: #1a1a1a;
+}

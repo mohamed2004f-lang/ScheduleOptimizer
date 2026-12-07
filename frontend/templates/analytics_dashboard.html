@@ -1,650 +1,682 @@
-{% extends "base.html" %}
-
-{% block title %}لوحة التحكم التحليلية{% endblock %}
-
-{% block page_title %}لوحة التحكم التحليلية{% endblock %}
-
-{% block page_subtitle %}مؤشرات الأداء الرئيسية والإحصائيات الشاملة{% endblock %}
-
-{% block extra_styles %}
-<link rel="stylesheet" href="/static/vendor/chartjs/chart.min.css">
-<link rel="stylesheet" href="/static/vendor/fontawesome/all.min.css">
-<style>
-    .kpi-card {
-        background: linear-gradient(135deg, #003366 0%, #004d99 100%);
-        color: white;
-        border-radius: 12px;
-        padding: 1.1rem;  /* أصغر ليتناسب مع صفحة رسمية */
-        text-align: center;
-        box-shadow: 0 4px 15px rgba(0, 51, 102, 0.2);
-        transition: all 0.3s ease;
-        position: relative;
-        overflow: hidden;
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>لوحة التحكم التحليلية — منظومة الإدارة الأكاديمية</title>
+  <link href="/static/vendor/bootstrap/bootstrap.rtl.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css?v=20260604">
+  <script src="/static/vendor/chartjs/chart.umd.min.js"></script>
+  <style>
+    .analytics-toolbar {
+      background: #fff;
+      border: 1px solid #dee2e6;
+      border-radius: 0.5rem;
+      padding: 0.85rem 1rem;
+      margin-bottom: 1rem;
     }
-
-    .kpi-card::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        right: 0;
-        width: 100px;
-        height: 100px;
-        background: rgba(212, 175, 55, 0.1);
-        border-radius: 50%;
-        transform: translate(30%, -30%);
+    /* بطاقات فاتحة لتجنّب تعارض .kpi-value العام (لون داكن على خلفية داكنة) */
+    .analytics-kpi {
+      background: #fff;
+      color: #072f5f;
+      border: 1px solid #dee2e6;
+      border-radius: 0.5rem;
+      padding: 1rem;
+      height: 100%;
+      box-shadow: 0 1px 2px rgba(7, 47, 95, 0.06);
     }
-
-    .kpi-card:hover {
-        transform: translateY(-5px);
-        box-shadow: 0 8px 25px rgba(0, 51, 102, 0.3);
+    .analytics-kpi .analytics-kpi-value {
+      color: #072f5f !important;
+      font-size: 1.75rem;
+      font-weight: 800;
+      line-height: 1.2;
+      letter-spacing: 0.02em;
     }
-
-    .kpi-value {
-        font-size: 1.6rem;   /* كان كبيراً جداً، هذا أنسب لتقرير رسمي */
-        font-weight: 700;
-        margin: 0.5rem 0;
-        position: relative;
-        z-index: 1;
+    .analytics-kpi .analytics-kpi-label {
+      color: #495057;
+      font-size: 0.85rem;
+      margin-top: 0.4rem;
     }
-
-    .kpi-label {
-        font-size: 0.95rem;
-        opacity: 0.9;
-        text-transform: uppercase;
-        letter-spacing: 1px;
-        position: relative;
-        z-index: 1;
+    .analytics-panel {
+      background: #fff;
+      border: 1px solid #dee2e6;
+      border-radius: 0.5rem;
+      padding: 1rem;
+      margin-bottom: 1rem;
+      height: 100%;
     }
-
-    .kpi-change {
-        font-size: 0.85rem;
-        margin-top: 0.5rem;
-        padding: 0.5rem 1rem;
-        background: rgba(255, 255, 255, 0.2);
-        border-radius: 20px;
-        display: inline-block;
-        position: relative;
-        z-index: 1;
+    .analytics-panel h2 {
+      font-size: 1.05rem;
+      color: #072f5f;
+      font-weight: 700;
+      margin: 0 0 0.35rem;
     }
-
-    .kpi-change.positive {
-        background: rgba(40, 167, 69, 0.3);
-        color: #28a745;
+    .analytics-panel .panel-hint {
+      font-size: 0.8rem;
+      color: #6c757d;
+      margin-bottom: 0.75rem;
     }
-
-    .kpi-change.negative {
-        background: rgba(220, 53, 69, 0.3);
-        color: #dc3545;
+    .analytics-panel canvas { max-height: 240px; }
+    .honor-table thead {
+      background: #072f5f;
+      color: #fff;
     }
-
-    .chart-container {
-        background: white;
-        border-radius: 12px;
-        padding: 1.1rem;     /* تقليل هوامش الرسوم */
-        box-shadow: 0 4px 15px rgba(0, 51, 102, 0.1);
-        margin-bottom: 1.25rem;
+    .honor-table th,
+    .honor-table td {
+      vertical-align: middle;
+      font-size: 0.9rem;
     }
-
-    .chart-title {
-        color: #003366;
-        font-weight: 700;
-        margin-bottom: 1.5rem;
-        font-size: 1.2rem;
-        border-bottom: 3px solid #D4AF37;
-        padding-bottom: 1rem;
+    .rank-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 1.75rem;
+      height: 1.75rem;
+      border-radius: 0.35rem;
+      background: #e9ecef;
+      font-weight: 700;
+      font-size: 0.85rem;
     }
-
-    .stats-table {
-        background: white;
-        border-radius: 12px;
-        overflow: hidden;
-        box-shadow: 0 4px 15px rgba(0, 51, 102, 0.1);
+    .rank-badge.gold { background: #d4af37; color: #072f5f; }
+    .rank-badge.silver { background: #c0c0c0; color: #212529; }
+    .rank-badge.bronze { background: #cd7f32; color: #fff; }
+    .meta-chip {
+      display: inline-block;
+      background: #eef3f8;
+      color: #072f5f;
+      border-radius: 0.35rem;
+      padding: 0.2rem 0.55rem;
+      font-size: 0.8rem;
+      margin-inline-start: 0.35rem;
     }
+  </style>
+</head>
+<body>
+  {% include "base_nav.html" %}
+  <main class="container-main theme-formal">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">لوحة التحكم التحليلية</h1>
+        <p class="page-subtitle">مؤشرات الأداء — أوائل الفصل والمميزون تراكميًا</p>
+      </div>
+      <button type="button" class="btn btn-outline-info btn-sm" onclick="PageGuide.open()">❓ دليل الاستخدام</button>
+    </div>
 
-    .stats-table thead {
-        background: linear-gradient(135deg, #003366 0%, #004d99 100%);
-        color: white;
-    }
-
-    .stats-table tbody tr {
-        border-bottom: 1px solid #e0e0e0;
-        transition: all 0.3s ease;
-    }
-
-    .stats-table tbody tr:hover {
-        background-color: #f8f9fa;
-    }
-
-    .stats-table td {
-        padding: 0.7rem;      /* تقليل المسافات داخل الجدول */
-        vertical-align: middle;
-        font-size: 0.9rem;
-    }
-
-    .badge-status {
-        padding: 0.5rem 1rem;
-        border-radius: 20px;
-        font-weight: 600;
-        font-size: 0.85rem;
-    }
-
-    .badge-active {
-        background-color: rgba(40, 167, 69, 0.2);
-        color: #28a745;
-    }
-
-    .badge-inactive {
-        background-color: rgba(220, 53, 69, 0.2);
-        color: #dc3545;
-    }
-
-    .badge-pending {
-        background-color: rgba(255, 193, 7, 0.2);
-        color: #ffc107;
-    }
-
-    .progress-bar-custom {
-        background: linear-gradient(90deg, #003366 0%, #D4AF37 100%);
-        border-radius: 10px;
-        height: 8px;
-    }
-
-    .export-btn {
-        background: linear-gradient(135deg, #003366 0%, #004d99 100%);
-        color: white;
-        border: none;
-        padding: 0.7rem 1.5rem;
-        border-radius: 6px;
-        cursor: pointer;
-        transition: all 0.3s ease;
-        font-weight: 600;
-    }
-
-    .export-btn:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 4px 15px rgba(0, 51, 102, 0.3);
-    }
-
-    .filter-section {
-        background: white;
-        border-radius: 12px;
-        padding: 1rem;
-        margin-bottom: 1.25rem;
-        box-shadow: 0 4px 15px rgba(0, 51, 102, 0.1);
-    }
-
-    .filter-group {
-        display: flex;
-        gap: 1rem;
-        flex-wrap: wrap;
-        align-items: flex-end;
-    }
-
-    .filter-group label {
-        color: #003366;
-        font-weight: 600;
-        margin-bottom: 0.5rem;
-        display: block;
-    }
-
-    .filter-group select,
-    .filter-group input {
-        border: 1px solid #e0e0e0;
-        border-radius: 6px;
-        padding: 0.6rem 1rem;
-        font-size: 0.95rem;
-    }
-
-    .filter-group select:focus,
-    .filter-group input:focus {
-        outline: none;
-        border-color: #003366;
-        box-shadow: 0 0 0 3px rgba(0, 51, 102, 0.1);
-    }
-
-    .alert-custom {
-        background: linear-gradient(135deg, rgba(0, 51, 102, 0.1) 0%, rgba(212, 175, 55, 0.1) 100%);
-        border-left: 4px solid #003366;
-        border-radius: 6px;
-        padding: 1rem;
-        margin-bottom: 1.25rem;
-    }
-
-    /* جعل الرسوم البيانية أقل ارتفاعاً لتبدو في صفحة رسمية مضغوطة */
-    .chart-container canvas {
-        max-height: 240px;
-    }
-
-    .alert-custom-title {
-        color: #003366;
-        font-weight: 700;
-        margin-bottom: 0.5rem;
-    }
-
-    .alert-custom-text {
-        color: #666;
-    }
-</style>
-{% endblock %}
-
-{% block content %}
-<!-- Filters Section (حاليًا شكل فقط، بدون ربط خلفي مباشر) -->
-<div class="filter-section">
-    <div class="filter-group">
-        <div>
-            <label for="analyticsSemesterFilter">الفصل الدراسي:</label>
-            <select id="analyticsSemesterFilter" class="form-control so-w-200">
-                <option value="">جميع الفصول</option>
-            </select>
+    <div class="analytics-toolbar">
+      <div class="row g-2 align-items-end">
+        <div class="col-md-3 col-sm-6">
+          <label for="analyticsSemesterFilter" class="form-label mb-1">الفصل الدراسي</label>
+          <select id="analyticsSemesterFilter" class="form-select form-select-sm">
+            <option value="">جميع الفصول (مؤشرات عامة)</option>
+          </select>
         </div>
-        <div>
-            <label for="departmentFilter">القسم:</label>
-            <select id="departmentFilter" class="form-control so-w-200">
-                <option value="">جميع الأقسام</option>
-                <option value="mechanical">الهندسة الميكانيكية</option>
-            </select>
+        <div class="col-md-3 col-sm-6">
+          <label for="departmentFilter" class="form-label mb-1">القسم</label>
+          <select id="departmentFilter" class="form-select form-select-sm">
+            <option value="">جميع الأقسام</option>
+          </select>
         </div>
-        <div>
-            <button class="export-btn" onclick="exportAnalytics('pdf')">
-                <i class="fas fa-file-pdf me-2"></i>تصدير PDF
+        <div class="col-md-3 col-sm-6">
+          <label class="form-label mb-1 d-block">تحديث</label>
+          <button type="button" class="btn btn-sm btn-outline-primary" id="analyticsRefreshBtn">
+            <i class="fas fa-sync-alt me-1"></i>إعادة تحميل
+          </button>
+        </div>
+        <div class="col-md-3 col-sm-6 text-md-start">
+          <label class="form-label mb-1 d-block">تصدير تقرير الأداء</label>
+          <div class="btn-group btn-group-sm" role="group">
+            <button type="button" class="btn btn-outline-secondary" onclick="exportAnalytics('pdf')">
+              <i class="fas fa-file-pdf me-1"></i>PDF
             </button>
-            <button class="export-btn me-2" onclick="exportAnalytics('excel')">
-                <i class="fas fa-file-excel me-2"></i>تصدير Excel
+            <button type="button" class="btn btn-outline-secondary" onclick="exportAnalytics('xlsx')">
+              <i class="fas fa-file-excel me-1"></i>Excel
             </button>
+          </div>
         </div>
+      </div>
+      <div class="mt-2 small text-muted">
+        آخر تحديث: <strong id="lastUpdate">—</strong>
+        <span class="meta-chip" id="currentTermChip">الفصل الحالي: —</span>
+        <span class="meta-chip" id="honorMinUnitsChip">حد أوائل الفصل: ≥ 12 وحدة</span>
+      </div>
     </div>
-</div>
 
-<!-- Alert Section -->
-<div class="alert-custom">
-    <div class="alert-custom-title">
-        <i class="fas fa-info-circle me-2"></i>ملاحظات مهمة
-    </div>
-    <div class="alert-custom-text">
-        تم تحديث البيانات في: <strong id="lastUpdate">—</strong>
-    </div>
-</div>
-
-<!-- KPI Cards Section -->
-<div class="row mb-4">
-    <div class="col-md-3 col-sm-6 mb-3">
-        <div class="kpi-card">
-            <i class="fas fa-users so-fs-2rem-muted"></i>
-            <div class="kpi-value" id="totalStudents">—</div>
-            <div class="kpi-label">إجمالي الطلاب</div>
-            <div class="kpi-change positive" id="studentsChange">
-                <i class="fas fa-arrow-up me-1"></i>بدون مقارنة
-            </div>
+    <div class="row g-3 mb-3">
+      <div class="col-6 col-lg-3">
+        <div class="analytics-kpi">
+          <div class="analytics-kpi-value" id="totalStudents" dir="ltr">—</div>
+          <div class="analytics-kpi-label">إجمالي الطلاب (النطاق الحالي)</div>
         </div>
-    </div>
-
-    <div class="col-md-3 col-sm-6 mb-3">
-        <div class="kpi-card">
-            <i class="fas fa-book so-fs-2rem-muted"></i>
-            <div class="kpi-value" id="totalCourses">—</div>
-            <div class="kpi-label">إجمالي المقررات</div>
-            <div class="kpi-change positive">
-                <i class="fas fa-arrow-up me-1"></i>إحصاء مباشر من قاعدة البيانات
-            </div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="analytics-kpi">
+          <div class="analytics-kpi-value" id="totalCourses" dir="ltr">—</div>
+          <div class="analytics-kpi-label">المقررات في النظام</div>
         </div>
-    </div>
-
-    <div class="col-md-3 col-sm-6 mb-3">
-        <div class="kpi-card">
-            <i class="fas fa-graduation-cap so-fs-2rem-muted"></i>
-            <div class="kpi-value" id="averageGPA">—</div>
-            <div class="kpi-label">متوسط المعدل (تراكمي)</div>
-            <div class="kpi-change positive" id="gpaChange">
-                <i class="fas fa-arrow-up me-1"></i>مقارنة تقريبية
-            </div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="analytics-kpi">
+          <div class="analytics-kpi-value" id="averageGPA" dir="ltr">—</div>
+          <div class="analytics-kpi-label">متوسط المعدل التراكمي</div>
         </div>
-    </div>
-
-    <div class="col-md-3 col-sm-6 mb-3">
-        <div class="kpi-card">
-            <i class="fas fa-chart-line so-fs-2rem-muted"></i>
-            <div class="kpi-value" id="successRate">—</div>
-            <div class="kpi-label">معدل النجاح (حسب التراكمي ≥ 50)</div>
-            <div class="kpi-change positive" id="successChange">
-                <i class="fas fa-arrow-up me-1"></i>يُحسب من كشف الأداء
-            </div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="analytics-kpi">
+          <div class="analytics-kpi-value" id="successRate" dir="ltr">—</div>
+          <div class="analytics-kpi-label">نسبة التراكمي ≥ 50</div>
         </div>
-    </div>
-</div>
-
-<!-- Charts Section -->
-<div class="row" id="analyticsChartsSection">
-    <!-- Student Distribution Chart -->
-    <div class="col-lg-6">
-        <div class="chart-container">
-            <div class="chart-title">
-                <i class="fas fa-chart-pie me-2"></i>توزيع الطلاب حسب التقدم (وحدات منجزة)
-            </div>
-            <canvas id="studentDistributionChart"></canvas>
-        </div>
+      </div>
     </div>
 
-    <!-- GPA Distribution Chart -->
-    <div class="col-lg-6">
-        <div class="chart-container">
-            <div class="chart-title">
-                <i class="fas fa-chart-bar me-2"></i>توزيع المعدلات التراكمية
-            </div>
-            <canvas id="gpaDistributionChart"></canvas>
-        </div>
-    </div>
-</div>
-
-<div class="row">
-    <!-- Performance Trend Chart (حاليًا بيانات تقريبية) -->
-    <div class="col-lg-12">
-        <div class="chart-container">
-            <div class="chart-title">
-                <i class="fas fa-chart-line me-2"></i>اتجاه الأداء الأكاديمي (تقريبي)
-            </div>
-            <canvas id="performanceTrendChart"></canvas>
-        </div>
-    </div>
-</div>
-
-<!-- Statistics Tables Section (أمثلة قابلة للتطوير) -->
-<div class="row">
-    <!-- Top Performing Students -->
-    <div class="col-lg-6">
-        <div class="chart-container">
-            <div class="chart-title">
-                <i class="fas fa-star me-2"></i>أفضل الطلاب أداءً (حسب البيانات المتاحة)
-            </div>
-            <table class="stats-table w-100">
-                <thead>
-                    <tr>
-                        <th>الترتيب</th>
-                        <th>اسم الطالب</th>
-                        <th>المعدل التراكمي</th>
-                    </tr>
-                </thead>
-                <tbody id="topStudentsBody">
-                    <!-- يُملأ من JavaScript -->
-                </tbody>
+    <div class="row g-3 mb-3">
+      <div class="col-lg-6">
+        <div class="analytics-panel">
+          <h2><i class="fas fa-trophy me-1 text-warning"></i>أوائل الفصل الحالي</h2>
+          <div class="panel-hint" id="semesterTopHint">
+            ترتيب حسب المعدل الفصلي — يُستبعد من لم يُنجز 12 وحدة فأكثر في الفصل.
+          </div>
+          <div class="table-responsive">
+            <table class="table table-sm table-hover honor-table mb-0">
+              <thead>
+                <tr>
+                  <th style="width:3rem">#</th>
+                  <th>الطالب</th>
+                  <th>القسم</th>
+                  <th class="text-center">المعدل الفصلي</th>
+                  <th class="text-center">وحدات الفصل</th>
+                </tr>
+              </thead>
+              <tbody id="semesterTopBody">
+                <tr><td colspan="5" class="text-center text-muted">جاري التحميل…</td></tr>
+              </tbody>
             </table>
+          </div>
         </div>
-    </div>
-
-    <!-- Placeholder for course statistics (يمكن ربطه لاحقاً بنتائج المقررات) -->
-    <div class="col-lg-6">
-        <div class="chart-container">
-            <div class="chart-title">
-                <i class="fas fa-book me-2"></i>إحصائيات المقررات (تقريبية حالياً)</div>
-            <table class="stats-table w-100">
-                <thead>
-                    <tr>
-                        <th>المؤشر</th>
-                        <th>القيمة</th>
-                    </tr>
-                </thead>
-                <tbody id="courseStatsBody">
-                    <tr>
-                        <td>إجمالي المقررات في النظام</td>
-                        <td id="courseCountCell">—</td>
-                    </tr>
-                    <tr>
-                        <td>متوسط عدد الطلبة لكل مقرر (تقريبي)</td>
-                        <td id="avgStudentsPerCourseCell">—</td>
-                    </tr>
-                </tbody>
+      </div>
+      <div class="col-lg-6">
+        <div class="analytics-panel">
+          <h2><i class="fas fa-star me-1" style="color:#d4af37"></i>الطلبة المميزون (تراكمي)</h2>
+          <div class="panel-hint">
+            القائمة الأصلية — ترتيب حسب المعدل التراكمي دون شرط وحدات الفصل.
+          </div>
+          <div class="table-responsive">
+            <table class="table table-sm table-hover honor-table mb-0">
+              <thead>
+                <tr>
+                  <th style="width:3rem">#</th>
+                  <th>الطالب</th>
+                  <th>القسم</th>
+                  <th class="text-center">المعدل التراكمي</th>
+                  <th class="text-center">الوحدات المنجزة</th>
+                </tr>
+              </thead>
+              <tbody id="topStudentsBody">
+                <tr><td colspan="5" class="text-center text-muted">جاري التحميل…</td></tr>
+              </tbody>
             </table>
+          </div>
         </div>
+      </div>
     </div>
-</div>
 
-{% endblock %}
+    <div class="row g-3" id="analyticsChartsSection">
+      <div class="col-lg-6">
+        <div class="analytics-panel">
+          <h2><i class="fas fa-chart-pie me-1"></i>توزيع التقدم (وحدات منجزة)</h2>
+          <canvas id="studentDistributionChart"></canvas>
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <div class="analytics-panel">
+          <h2><i class="fas fa-chart-bar me-1"></i>توزيع المعدلات التراكمية</h2>
+          <canvas id="gpaDistributionChart"></canvas>
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <div class="analytics-panel">
+          <h2><i class="fas fa-heartbeat me-1"></i>الحالات الأكاديمية</h2>
+          <canvas id="statusDistChart"></canvas>
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <div class="analytics-panel">
+          <h2><i class="fas fa-book me-1"></i>ملخص المقررات</h2>
+          <table class="table table-sm mb-0">
+            <tbody>
+              <tr>
+                <td>إجمالي المقررات</td>
+                <td class="text-start fw-semibold" id="courseCountCell" dir="ltr">—</td>
+              </tr>
+              <tr>
+                <td>متوسط الطلبة لكل مقرر (تقريبي)</td>
+                <td class="text-start fw-semibold" id="avgStudentsPerCourseCell" dir="ltr">—</td>
+              </tr>
+              <tr>
+                <td>مؤهلون لأوائل الفصل (≥ حد الوحدات)</td>
+                <td class="text-start fw-semibold" id="semesterEligibleCount" dir="ltr">—</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
 
-{% block extra_scripts %}
-<script src="/static/vendor/chartjs/chart.umd.min.js"></script>
-<script>
-  const primaryColor = '#003366';
+  <script>
+(function () {
+  const primaryColor = '#072f5f';
   const goldColor = '#D4AF37';
-  const successColor = '#28a745';
+  const chartColors = [primaryColor, '#0a4a8a', goldColor, '#6c757d', '#198754', '#dc3545'];
 
-  function exportAnalytics(format) {
-    const label = (format === 'pdf') ? 'PDF' : 'Excel';
-    if (typeof showToast === 'function') {
-      showToast('جاري تصدير البيانات بصيغة ' + label + ' (واجهة فقط حالياً).', 'info');
-    } else {
-      alert('جاري تصدير البيانات بصيغة ' + label);
-    }
+  let _allStudents = [];
+  let _meta = { current_term: '', semester_honor_min_units: 12 };
+  let _charts = {};
+  let _chartsReady = false;
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
   }
 
-  let _analyticsChartsDone = false;
-  let _analyticsStudentsCache = [];
+  function normTerm(v) {
+    return String(v || '').replace(/\s+/g, ' ').trim();
+  }
 
-  function setupChartsFromPerformance(students) {
-    if (_analyticsChartsDone) return;
-    _analyticsChartsDone = true;
-    const ctxDist = document.getElementById('studentDistributionChart').getContext('2d');
-    const ctxGpa = document.getElementById('gpaDistributionChart').getContext('2d');
-    const ctxTrend = document.getElementById('performanceTrendChart').getContext('2d');
+  function matchSemKey(mapObj, termLabel) {
+    const target = normTerm(termLabel);
+    if (!target || !mapObj) return null;
+    const keys = Object.keys(mapObj);
+    for (let i = 0; i < keys.length; i++) {
+      if (normTerm(keys[i]) === target) return keys[i];
+    }
+    return null;
+  }
 
-    const bucketsUnits = { 'أقل من 40 وحدة': 0, '40-79 وحدة': 0, '80-119 وحدة': 0, '120+ وحدة': 0 };
-    const bucketsGpa = { '85-100': 0, '75-84': 0, '65-74': 0, '50-64': 0, 'أقل من 50': 0 };
+  function rankBadge(rank) {
+    let cls = 'rank-badge';
+    if (rank === 1) cls += ' gold';
+    else if (rank === 2) cls += ' silver';
+    else if (rank === 3) cls += ' bronze';
+    return '<span class="' + cls + '">' + rank + '</span>';
+  }
+
+  function exportAnalytics(format) {
+    const fmt = format === 'pdf' ? 'pdf' : 'xlsx';
+    window.location.assign('/performance/export?format=' + encodeURIComponent(fmt));
+  }
+  window.exportAnalytics = exportAnalytics;
+
+  function filteredStudents() {
+    const dept = document.getElementById('departmentFilter').value;
+    const sem = document.getElementById('analyticsSemesterFilter').value;
+    return _allStudents.filter(s => {
+      if (dept && String(s.department_id || '') !== String(dept)) return false;
+      if (sem) {
+        const gpas = s.semester_gpas || {};
+        const units = s.semester_completed_units || {};
+        if (!matchSemKey(gpas, sem) && !matchSemKey(units, sem) &&
+            normTerm(s.last_semester) !== normTerm(sem) &&
+            normTerm(s.prev_semester) !== normTerm(sem) &&
+            normTerm(s.third_semester) !== normTerm(sem)) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }
+
+  function computeSemesterTop(students, termLabel, minUnits, limit) {
+    const ranked = [];
+    students.forEach(s => {
+      const en = String(s.enrollment_status || 'active').toLowerCase();
+      if (en && en !== 'active') return;
+      const gpas = s.semester_gpas || {};
+      const unitsMap = s.semester_completed_units || {};
+      let key = matchSemKey(gpas, termLabel) || matchSemKey(unitsMap, termLabel);
+      if (!key) return;
+      const units = Number(unitsMap[key] || 0);
+      if (units < minUnits) return;
+      const gpa = Number(gpas[key] || 0);
+      if (!(gpa > 0)) return;
+      ranked.push({
+        student_id: s.student_id,
+        student_name: s.student_name || s.student_id,
+        department_name: s.department_name || '',
+        semester_gpa: gpa,
+        semester_units: units,
+      });
+    });
+    ranked.sort((a, b) =>
+      (b.semester_gpa - a.semester_gpa) ||
+      (b.semester_units - a.semester_units) ||
+      String(a.student_name).localeCompare(String(b.student_name), 'ar')
+    );
+    return ranked.slice(0, limit).map((r, i) => Object.assign({ rank: i + 1 }, r));
+  }
+
+  function computeCumulativeTop(students, limit) {
+    const ranked = [];
+    students.forEach(s => {
+      const en = String(s.enrollment_status || 'active').toLowerCase();
+      if (en && en !== 'active') return;
+      const gpa = Number(s.cumulative_gpa || 0);
+      if (!(gpa > 0)) return;
+      const ordered = s.ordered_semesters || [];
+      if (!ordered.length && !s.last_semester) return;
+      ranked.push({
+        student_id: s.student_id,
+        student_name: s.student_name || s.student_id,
+        department_name: s.department_name || '',
+        cumulative_gpa: gpa,
+        completed_units: Number(s.completed_units || 0),
+      });
+    });
+    ranked.sort((a, b) =>
+      (b.cumulative_gpa - a.cumulative_gpa) ||
+      (b.completed_units - a.completed_units) ||
+      String(a.student_name).localeCompare(String(b.student_name), 'ar')
+    );
+    return ranked.slice(0, limit).map((r, i) => Object.assign({ rank: i + 1 }, r));
+  }
+
+  function renderSemesterTop(rows, termLabel, minUnits) {
+    const body = document.getElementById('semesterTopBody');
+    const hint = document.getElementById('semesterTopHint');
+    if (hint) {
+      hint.textContent = termLabel
+        ? ('ترتيب حسب المعدل الفصلي لـ «' + termLabel + '» — شرط الأهلية: ≥ ' + minUnits + ' وحدة منجزة في الفصل.')
+        : ('لا يوجد فصل حالي مضبوط في الإعدادات — تُعرض القائمة عند توفر تسمية الفصل.');
+    }
+    if (!body) return;
+    if (!termLabel) {
+      body.innerHTML = '<tr><td colspan="5" class="text-center text-muted">حدّد الفصل الحالي من إعدادات النظام</td></tr>';
+      return;
+    }
+    if (!rows.length) {
+      body.innerHTML = '<tr><td colspan="5" class="text-center text-muted">لا يوجد طلبة مؤهلون (معدل فصلي + ≥ ' + minUnits + ' وحدة)</td></tr>';
+      return;
+    }
+    body.innerHTML = rows.map(r =>
+      '<tr>' +
+      '<td>' + rankBadge(r.rank) + '</td>' +
+      '<td>' + esc(r.student_name) + '<div class="small text-muted" dir="ltr">' + esc(r.student_id) + '</div></td>' +
+      '<td>' + esc(r.department_name || '—') + '</td>' +
+      '<td class="text-center fw-semibold" dir="ltr">' + Number(r.semester_gpa).toFixed(2) + '</td>' +
+      '<td class="text-center" dir="ltr">' + Number(r.semester_units || 0) + '</td>' +
+      '</tr>'
+    ).join('');
+  }
+
+  function renderCumulativeTop(rows) {
+    const body = document.getElementById('topStudentsBody');
+    if (!body) return;
+    if (!rows.length) {
+      body.innerHTML = '<tr><td colspan="5" class="text-center text-muted">لا توجد بيانات كافية</td></tr>';
+      return;
+    }
+    body.innerHTML = rows.map(r =>
+      '<tr>' +
+      '<td>' + rankBadge(r.rank) + '</td>' +
+      '<td>' + esc(r.student_name) + '<div class="small text-muted" dir="ltr">' + esc(r.student_id) + '</div></td>' +
+      '<td>' + esc(r.department_name || '—') + '</td>' +
+      '<td class="text-center fw-semibold" dir="ltr">' + Number(r.cumulative_gpa).toFixed(2) + '</td>' +
+      '<td class="text-center" dir="ltr">' + Number(r.completed_units || 0) + '</td>' +
+      '</tr>'
+    ).join('');
+  }
+
+  function updateKpis(students) {
+    const total = students.length;
+    document.getElementById('totalStudents').textContent = String(total);
+    let sum = 0;
+    let ok = 0;
+    let withGpa = 0;
+    students.forEach(s => {
+      const g = Number(s.cumulative_gpa || 0);
+      if (g > 0 || (s.ordered_semesters && s.ordered_semesters.length)) {
+        sum += g;
+        withGpa += 1;
+        if (g >= 50) ok += 1;
+      }
+    });
+    document.getElementById('averageGPA').textContent = withGpa ? (sum / withGpa).toFixed(2) : '—';
+    document.getElementById('successRate').textContent = withGpa ? ((ok / withGpa) * 100).toFixed(1) + '%' : '—';
+
+    const term = _meta.current_term || '';
+    const minU = Number(_meta.semester_honor_min_units || 12);
+    let eligible = 0;
+    if (term) {
+      students.forEach(s => {
+        const unitsMap = s.semester_completed_units || {};
+        const gpas = s.semester_gpas || {};
+        const key = matchSemKey(gpas, term) || matchSemKey(unitsMap, term);
+        if (!key) return;
+        if (Number(unitsMap[key] || 0) >= minU && Number(gpas[key] || 0) > 0) eligible += 1;
+      });
+    }
+    const eligEl = document.getElementById('semesterEligibleCount');
+    if (eligEl) eligEl.textContent = term ? String(eligible) : '—';
+  }
+
+  function destroyCharts() {
+    Object.keys(_charts).forEach(k => {
+      try { _charts[k].destroy(); } catch (e) {}
+    });
+    _charts = {};
+    _chartsReady = false;
+  }
+
+  function setupCharts(students) {
+    destroyCharts();
+    const bucketsUnits = { 'أقل من 40': 0, '40–79': 0, '80–119': 0, '120+': 0 };
+    const bucketsGpa = { '85–100': 0, '75–84': 0, '65–74': 0, '50–64': 0, '< 50': 0 };
+    const statusBuckets = {};
 
     students.forEach(s => {
       const units = Number(s.completed_units || 0);
       const gpa = Number(s.cumulative_gpa || 0);
+      if (units < 40) bucketsUnits['أقل من 40']++;
+      else if (units < 80) bucketsUnits['40–79']++;
+      else if (units < 120) bucketsUnits['80–119']++;
+      else bucketsUnits['120+']++;
 
-      if (units < 40) bucketsUnits['أقل من 40 وحدة']++;
-      else if (units < 80) bucketsUnits['40-79 وحدة']++;
-      else if (units < 120) bucketsUnits['80-119 وحدة']++;
-      else bucketsUnits['120+ وحدة']++;
+      if (gpa >= 85) bucketsGpa['85–100']++;
+      else if (gpa >= 75) bucketsGpa['75–84']++;
+      else if (gpa >= 65) bucketsGpa['65–74']++;
+      else if (gpa >= 50) bucketsGpa['50–64']++;
+      else bucketsGpa['< 50']++;
 
-      if (gpa >= 85) bucketsGpa['85-100']++;
-      else if (gpa >= 75) bucketsGpa['75-84']++;
-      else if (gpa >= 65) bucketsGpa['65-74']++;
-      else if (gpa >= 50) bucketsGpa['50-64']++;
-      else bucketsGpa['أقل من 50']++;
+      const lab = s.status_label || s.status_code || 'غير محدد';
+      statusBuckets[lab] = (statusBuckets[lab] || 0) + 1;
     });
 
-    new Chart(ctxDist, {
+    const font = { family: "'Cairo', Tahoma, sans-serif", size: 11 };
+    const ctxDist = document.getElementById('studentDistributionChart');
+    const ctxGpa = document.getElementById('gpaDistributionChart');
+    const ctxStatus = document.getElementById('statusDistChart');
+    if (!ctxDist || !ctxGpa || !ctxStatus || typeof Chart === 'undefined') return;
+
+    _charts.units = new Chart(ctxDist.getContext('2d'), {
       type: 'doughnut',
       data: {
         labels: Object.keys(bucketsUnits),
         datasets: [{
           data: Object.values(bucketsUnits),
-          backgroundColor: [primaryColor, '#004d99', goldColor, '#E8C547'],
-          borderColor: '#fff',
-          borderWidth: 2
+          backgroundColor: chartColors.slice(0, 4),
+          borderWidth: 1,
+          borderColor: '#fff'
         }]
       },
       options: {
         responsive: true,
-        plugins: {
-          legend: {
-            position: 'bottom',
-            labels: { font: { family: "'Cairo', sans-serif", size: 12 }, padding: 15 }
-          }
-        }
+        plugins: { legend: { position: 'bottom', labels: { font } } }
       }
     });
 
-    new Chart(ctxGpa, {
+    _charts.gpa = new Chart(ctxGpa.getContext('2d'), {
       type: 'bar',
       data: {
         labels: Object.keys(bucketsGpa),
         datasets: [{
-          label: 'عدد الطلاب',
+          label: 'عدد الطلبة',
           data: Object.values(bucketsGpa),
           backgroundColor: primaryColor,
           borderColor: goldColor,
-          borderWidth: 2,
-          borderRadius: 6
+          borderWidth: 1
         }]
       },
       options: {
         responsive: true,
-        plugins: {
-          legend: {
-            labels: { font: { family: "'Cairo', sans-serif", size: 12 } }
-          }
-        },
+        plugins: { legend: { display: false } },
         scales: {
-          y: { beginAtZero: true, ticks: { font: { family: "'Cairo', sans-serif" } } },
-          x: { ticks: { font: { family: "'Cairo', sans-serif" } } }
+          y: { beginAtZero: true, ticks: { font } },
+          x: { ticks: { font } }
         }
       }
     });
 
-    // منحنى تقريبي باستخدام عدد الطلبة في كل فئة كمؤشر
-    new Chart(ctxTrend, {
-      type: 'line',
+    _charts.status = new Chart(ctxStatus.getContext('2d'), {
+      type: 'doughnut',
       data: {
-        labels: Object.keys(bucketsGpa),
+        labels: Object.keys(statusBuckets),
         datasets: [{
-          label: 'اتجاه عدد الطلبة حسب الفئة',
-          data: Object.values(bucketsGpa),
-          borderColor: primaryColor,
-          backgroundColor: 'rgba(0, 51, 102, 0.1)',
-          borderWidth: 3,
-          fill: true,
-          tension: 0.4,
-          pointRadius: 5,
-          pointBackgroundColor: goldColor,
-          pointBorderColor: primaryColor,
-          pointBorderWidth: 2
+          data: Object.values(statusBuckets),
+          backgroundColor: chartColors,
+          borderWidth: 1,
+          borderColor: '#fff'
         }]
       },
       options: {
         responsive: true,
-        plugins: {
-          legend: {
-            labels: { font: { family: "'Cairo', sans-serif", size: 12 }, padding: 15 }
-          }
-        },
-        scales: {
-          y: { beginAtZero: true, ticks: { font: { family: "'Cairo', sans-serif" } } },
-          x: { ticks: { font: { family: "'Cairo', sans-serif" } } }
-        }
+        plugins: { legend: { position: 'bottom', labels: { font } } }
       }
     });
+
+    _chartsReady = true;
+  }
+
+  function applyView() {
+    const students = filteredStudents();
+    const minU = Number(_meta.semester_honor_min_units || 12);
+    const term = _meta.current_term || '';
+    updateKpis(students);
+    renderSemesterTop(computeSemesterTop(students, term, minU, 10), term, minU);
+    renderCumulativeTop(computeCumulativeTop(students, 10));
+
+    const chartSection = document.getElementById('analyticsChartsSection');
+    const draw = () => setupCharts(students);
+    if (chartSection && typeof IntersectionObserver !== 'undefined' && !_chartsReady) {
+      const obs = new IntersectionObserver((entries) => {
+        if (entries[0] && entries[0].isIntersecting) {
+          draw();
+          obs.disconnect();
+        }
+      }, { rootMargin: '80px' });
+      obs.observe(chartSection);
+    } else {
+      draw();
+    }
+  }
+
+  function fillDepartmentOptions(departments) {
+    const sel = document.getElementById('departmentFilter');
+    const keep = sel.value;
+    sel.innerHTML = '<option value="">جميع الأقسام</option>';
+    (departments || []).forEach(d => {
+      const opt = document.createElement('option');
+      opt.value = d.id;
+      opt.textContent = d.name || ('قسم ' + d.id);
+      sel.appendChild(opt);
+    });
+    if (keep) sel.value = keep;
+  }
+
+  function fillSemesterOptions(students, currentTerm) {
+    const sel = document.getElementById('analyticsSemesterFilter');
+    const keep = sel.value;
+    const set = new Set();
+    if (currentTerm) set.add(normTerm(currentTerm));
+    students.forEach(s => {
+      Object.keys(s.semester_gpas || {}).forEach(k => set.add(normTerm(k)));
+      if (s.last_semester) set.add(normTerm(s.last_semester));
+      if (s.prev_semester) set.add(normTerm(s.prev_semester));
+      if (s.third_semester) set.add(normTerm(s.third_semester));
+    });
+    sel.innerHTML = '<option value="">جميع الفصول (مؤشرات عامة)</option>';
+    Array.from(set).filter(Boolean).sort().forEach(sem => {
+      const opt = document.createElement('option');
+      opt.value = sem;
+      opt.textContent = sem + (normTerm(sem) === normTerm(currentTerm) ? ' (الحالي)' : '');
+      sel.appendChild(opt);
+    });
+    if (keep) sel.value = keep;
   }
 
   async function loadAnalyticsDashboard() {
     try {
+      if (typeof showLoading === 'function') showLoading();
       const perf = await apiGet('/performance/report');
-      const students = Array.isArray(perf.students) ? perf.students : [];
+      _allStudents = Array.isArray(perf.students) ? perf.students : [];
+      _meta = perf.meta || { current_term: '', semester_honor_min_units: 12 };
 
-      const totalStudents = students.length;
-      const totalCoursesEl = document.getElementById('totalCourses');
-      const avgGpaEl = document.getElementById('averageGPA');
-      const successRateEl = document.getElementById('successRate');
-
-      document.getElementById('totalStudents').textContent = totalStudents || '0';
-
-      let sumGpa = 0;
-      let successCount = 0;
-      students.forEach(s => {
-        const g = Number(s.cumulative_gpa || 0);
-        sumGpa += g;
-        if (g >= 50) successCount++;
-      });
-      const avgGpa = totalStudents ? (sumGpa / totalStudents) : 0;
-      const successRate = totalStudents ? (successCount / totalStudents) * 100 : 0;
-
-      avgGpaEl.textContent = avgGpa ? avgGpa.toFixed(2) : '—';
-      successRateEl.textContent = successRate ? successRate.toFixed(1) + '%' : '—';
-
-      // تعبئة أفضل الطلاب
-      const sorted = students
-        .slice()
-        .sort((a, b) => (Number(b.cumulative_gpa || 0) - Number(a.cumulative_gpa || 0)))
-        .slice(0, 5);
-      const topBody = document.getElementById('topStudentsBody');
-      topBody.innerHTML = '';
-      if (sorted.length === 0) {
-        topBody.innerHTML = '<tr><td colspan="3" class="text-center text-muted">لا توجد بيانات كافية</td></tr>';
-      } else {
-        sorted.forEach((s, idx) => {
-          const tr = document.createElement('tr');
-          tr.innerHTML = `
-            <td>${idx + 1}</td>
-            <td>${s.student_name || s.student_id}</td>
-            <td><strong>${Number(s.cumulative_gpa || 0).toFixed(2)}</strong></td>
-          `;
-          topBody.appendChild(tr);
-        });
+      const termChip = document.getElementById('currentTermChip');
+      const unitsChip = document.getElementById('honorMinUnitsChip');
+      if (termChip) termChip.textContent = 'الفصل الحالي: ' + (_meta.current_term || 'غير مضبوط');
+      if (unitsChip) {
+        unitsChip.textContent = 'حد أوائل الفصل: ≥ ' + (_meta.semester_honor_min_units || 12) + ' وحدة';
       }
 
-      // إحصاءات المقررات من /admin/summary (إن توفرت)
+      fillDepartmentOptions(perf.departments || []);
+      fillSemesterOptions(_allStudents, _meta.current_term || '');
+
       try {
         const summary = await apiGet('/admin/summary');
         if (summary && summary.data) {
-          const d = summary.data;
-          const coursesCount = d.courses || 0;
-          const regs = d.registrations || 0;
+          const coursesCount = summary.data.courses || 0;
+          const regs = summary.data.registrations || 0;
           document.getElementById('courseCountCell').textContent = coursesCount;
           document.getElementById('avgStudentsPerCourseCell').textContent =
             coursesCount ? (regs / coursesCount).toFixed(1) : '—';
-          if (totalCoursesEl) totalCoursesEl.textContent = coursesCount || '0';
+          document.getElementById('totalCourses').textContent = String(coursesCount || 0);
         }
-      } catch (e) {
-        // تجاهل الخطأ بهدوء
-      }
+      } catch (e) { /* اختياري */ }
 
-      // تعبئة قائمة الفصول من بيانات الأداء (آخر، سابق، ثالث)
-      const semSet = new Set();
-      students.forEach(s => {
-        if (s.last_semester) semSet.add(s.last_semester);
-        if (s.prev_semester) semSet.add(s.prev_semester);
-        if (s.third_semester) semSet.add(s.third_semester);
-      });
-      const semSelect = document.getElementById('analyticsSemesterFilter');
-      semSet.forEach(sem => {
-        const opt = document.createElement('option');
-        opt.value = sem;
-        opt.textContent = sem;
-        semSelect.appendChild(opt);
-      });
-
-      // تاريخ آخر تحديث (من الوقت الحالي تقريباً)
       const lastUpdateEl = document.getElementById('lastUpdate');
-      const now = new Date();
-      lastUpdateEl.textContent = now.toLocaleString('ar-EG', {
-        year: 'numeric', month: 'short', day: 'numeric',
-        hour: '2-digit', minute: '2-digit'
-      });
-
-      _analyticsStudentsCache = students;
-
-      const chartSection = document.getElementById('analyticsChartsSection');
-      const renderCharts = () => setupChartsFromPerformance(_analyticsStudentsCache);
-
-      if (chartSection && typeof IntersectionObserver !== 'undefined') {
-        const obs = new IntersectionObserver((entries) => {
-          if (entries[0] && entries[0].isIntersecting) {
-            renderCharts();
-            obs.disconnect();
-          }
-        }, { rootMargin: '120px' });
-        obs.observe(chartSection);
-      } else if (typeof requestIdleCallback !== 'undefined') {
-        requestIdleCallback(renderCharts, { timeout: 1500 });
-      } else {
-        setTimeout(renderCharts, 100);
+      if (lastUpdateEl) {
+        lastUpdateEl.textContent = new Date().toLocaleString('ar-EG', {
+          year: 'numeric', month: 'short', day: 'numeric',
+          hour: '2-digit', minute: '2-digit'
+        });
       }
+
+      destroyCharts();
+      applyView();
     } catch (e) {
       console.error('Analytics load error', e);
       if (typeof showToast === 'function') {
         showToast('فشل تحميل بيانات لوحة التحكم التحليلية', 'error');
       }
+    } finally {
+      if (typeof hideLoading === 'function') hideLoading();
     }
   }
 
   document.addEventListener('DOMContentLoaded', () => {
-    // إخفاء طبقة التحميل فوراً لهذه الصفحة حتى لو حدثت مشكلة في التحميل
-    if (typeof hideLoading === 'function') {
-      hideLoading();
-    }
+    if (typeof hideLoading === 'function') hideLoading();
+    const dept = document.getElementById('departmentFilter');
+    const sem = document.getElementById('analyticsSemesterFilter');
+    const refresh = document.getElementById('analyticsRefreshBtn');
+    if (dept) dept.addEventListener('change', applyView);
+    if (sem) sem.addEventListener('change', applyView);
+    if (refresh) refresh.addEventListener('click', loadAnalyticsDashboard);
     loadAnalyticsDashboard();
+    if (typeof window.cleanupUiBlockers === 'function') window.cleanupUiBlockers();
+    if (typeof window.initNavDropdowns === 'function') window.initNavDropdowns();
   });
-</script>
-{% endblock %}
-
+})();
+  </script>
+</body>
+</html>
