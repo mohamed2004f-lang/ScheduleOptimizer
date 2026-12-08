@@ -130,19 +130,26 @@ def get_semester_closure(
     semester: str,
     department_id: int | None = None,
 ) -> dict[str, Any] | None:
+    from backend.services.term_engine import semester_label_aliases
+
     ensure_survey_snapshot_tables(conn)
     sk = scope_key(department_id)
     cur = conn.cursor()
-    row = cur.execute(
-        """
-        SELECT id, semester, scope_key, department_id, department_label,
-               closed_at, closed_by, snapshot_count, archive_filename, summary_json
-        FROM survey_semester_closures
-        WHERE semester = ? AND scope_key = ?
-        LIMIT 1
-        """,
-        (semester.strip(), sk),
-    ).fetchone()
+    aliases = semester_label_aliases(semester.strip()) or [semester.strip()]
+    row = None
+    for alias in aliases:
+        row = cur.execute(
+            """
+            SELECT id, semester, scope_key, department_id, department_label,
+                   closed_at, closed_by, snapshot_count, archive_filename, summary_json
+            FROM survey_semester_closures
+            WHERE semester = ? AND scope_key = ?
+            LIMIT 1
+            """,
+            (alias, sk),
+        ).fetchone()
+        if row:
+            break
     if not row:
         return None
     if hasattr(row, "keys"):
@@ -1229,7 +1236,9 @@ def build_external_trends_chart_data(conn, *, limit: int = 12) -> dict[str, Any]
 
 
 def list_available_semesters_for_trends(conn, department_id: int | None = None) -> list[str]:
-    """فصول لها إغلاق أو إجابات."""
+    """فصول لها إغلاق أو إجابات (مع إزالة التكرار بين ربيع 25-26 وربيع 2025/2026)."""
+    from backend.services.term_engine import dedupe_semester_labels
+
     ensure_survey_snapshot_tables(conn)
     cur = conn.cursor()
     sems: set[str] = set()
@@ -1245,4 +1254,8 @@ def list_available_semesters_for_trends(conn, department_id: int | None = None) 
     if table_exists(conn, "course_evaluations"):
         for row in cur.execute("SELECT DISTINCT semester FROM course_evaluations").fetchall():
             sems.add(str(_row_val(row, 0) or row[0]))
-    return sorted(sems, reverse=True)
+    # نفضّل الصيغة المخزّنة في الإجابات (غالباً القصيرة) عبر ترتيب مستقر ثم إزالة المكافئات
+    preferred = sorted(sems, key=lambda s: (len(s), s), reverse=False)
+    # الأحدث أولاً للواجهة: أعد الترتيب بعد إزالة التكرار حسب term_key
+    deduped = dedupe_semester_labels(preferred)
+    return sorted(deduped, reverse=True)

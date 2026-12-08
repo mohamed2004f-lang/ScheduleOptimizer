@@ -6,47 +6,68 @@
   <title>مقرراتي الدراسية</title>
   <link href="/static/vendor/bootstrap/bootstrap.rtl.min.css" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
+  <style>
+    .scp-chip {
+      display: inline-flex; align-items: center; gap: .2rem;
+      padding: .12rem .45rem; border-radius: .35rem;
+      background: #eef2f7; font-size: .72rem; color: #1a1a1a;
+    }
+    .scp-chip.is-on { background: #e7f6ec; color: #0f5132; }
+    .scp-chip.is-warn { background: #fff8e6; color: #664d03; }
+  </style>
 </head>
 <body>
 {% include "base_nav.html" %}
-<main class="container-main container-1100 theme-formal">
-  <div class="page-header">
-    <h1 class="page-title">مقرراتي الدراسية</h1>
-    <p class="page-subtitle">صفحات المقررات المسجّل بها — أهداف ومفردات ومواد</p>
+<main class="container-main container-1400 theme-formal mt-4">
+  <div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+    <div>
+      <h1 class="page-title h4 mb-1"><i class="fa-solid fa-book-open-reader text-primary"></i> مقرراتي الدراسية</h1>
+      <p class="page-subtitle mb-0">محاضرات الأستاذ المنشورة · التواصل المسموح · المفردات والإعلانات</p>
+    </div>
+    <a class="btn btn-outline-secondary btn-sm" href="/my_portal">بوابتي</a>
   </div>
-  <div id="list" class="list-group">
-    <div class="text-muted small p-2">جاري التحميل…</div>
+  <div id="list" class="list-group shadow-sm">
+    <div class="text-muted small p-3">جاري التحميل…</div>
   </div>
 </main>
-<script>
+<script nonce="{{ csp_nonce }}">
 (async function(){
   const r = await fetch('/course_pages/student/my_courses', {credentials:'include'});
-  const j = await r.json();
+  const j = await r.json().catch(() => ({}));
   const box = document.getElementById('list');
   if (!r.ok) {
-    box.innerHTML = '<div class="text-danger small">'+(j.message||'تعذر التحميل')+'</div>';
+    box.innerHTML = '<div class="text-danger small p-3">'+(j.message||'تعذر التحميل')+'</div>';
     return;
   }
   if (!j.items || !j.items.length) {
-    box.innerHTML = '<div class="text-muted small">لا مقررات مسجّلة.</div>';
+    box.innerHTML = '<div class="text-muted small p-3">لا مقررات مسجّلة لهذا الفصل.</div>';
     return;
   }
   function esc(s){ return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-  box.innerHTML = j.items.map(it =>
-    '<a class="list-group-item list-group-item-action" href="'+esc(it.page_url)+'">' +
-    '<div class="d-flex justify-content-between align-items-start flex-wrap gap-2">' +
-      '<div>' +
-        '<div><strong>'+esc(it.course_name)+'</strong></div>' +
-        '<div class="small text-muted mt-1">' +
-          [(it.has_topics?'مفردات':''),(it.has_objectives?'أهداف':''),(it.has_outcomes?'مخرجات':'')].filter(Boolean).join(' · ') +
+  box.innerHTML = j.items.map(it => {
+    const mats = Number(it.materials_count || 0);
+    const lecs = Number(it.lectures_count || 0);
+    const anns = Number(it.announcements_count || 0);
+    const chips = [];
+    if (it.semester) chips.push('<span class="scp-chip" dir="ltr">'+esc(it.semester)+'</span>');
+    if (it.instructor_name) chips.push('<span class="scp-chip">الأستاذ: '+esc(it.instructor_name)+'</span>');
+    chips.push('<span class="scp-chip '+(lecs?'is-on':'')+'">محاضرات: '+lecs+'</span>');
+    chips.push('<span class="scp-chip '+(mats?'is-on':'is-warn')+'">مواد: '+mats+'</span>');
+    chips.push('<span class="scp-chip '+(anns?'is-on':'')+'">إعلانات: '+anns+'</span>');
+    if (it.has_topics) chips.push('<span class="scp-chip is-on">مفردات</span>');
+    if (it.has_objectives) chips.push('<span class="scp-chip is-on">أهداف</span>');
+    if (it.contact_available) chips.push('<span class="scp-chip is-on">تواصل متاح</span>');
+    else chips.push('<span class="scp-chip is-warn">بلا تواصل ظاهر</span>');
+    const href = esc(it.page_url) + (mats ? '&tab=materials' : (it.contact_available ? '&tab=contact' : ''));
+    return '<a class="list-group-item list-group-item-action" href="'+href+'">' +
+      '<div class="d-flex justify-content-between align-items-start flex-wrap gap-2">' +
+        '<div class="min-w-0">' +
+          '<div><strong>'+esc(it.course_name)+'</strong></div>' +
+          '<div class="d-flex flex-wrap gap-1 mt-1">'+chips.join('')+'</div>' +
         '</div>' +
-      '</div>' +
-      '<div class="d-flex gap-1 flex-wrap align-items-center">' +
-        (it.contact_available ? '<span class="badge text-bg-success">تواصل متاح</span>' : '') +
-        '<span class="btn btn-sm btn-outline-primary">فتح</span>' +
-      '</div>' +
-    '</div></a>'
-  ).join('');
+        '<span class="btn btn-sm btn-outline-primary">فتح الصفحة</span>' +
+      '</div></a>';
+  }).join('');
 })();
 </script>
 </body>

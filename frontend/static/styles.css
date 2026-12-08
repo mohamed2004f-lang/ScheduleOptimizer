@@ -168,9 +168,9 @@ body.schedule-viewer-only .btn-edit-day-periods {
   min-width: 0;
 }
 .app-brand:hover{ color:#fff; opacity:.98; }
-.app-brand-title{ line-height:1.15; text-align:right; }
-.app-brand-title .t1{ font-weight:800; font-size:16px; margin:0; letter-spacing:.2px; }
-.app-brand-title .t2{ font-size:12px; margin:0; opacity:.92; }
+.app-brand-title{ line-height:1.2; text-align:right; }
+.app-brand-title .t1{ font-weight:800; font-size:16px; margin:0; letter-spacing:.2px; color:#fff; }
+.app-brand-title .t2{ font-size:12px; margin:0; opacity:1; color:#eaf2ff; font-weight:600; }
 
 /* سطح المكتب — شعار يمين، إجراءات يسار (RTL) */
 @media (min-width: 768px) {

@@ -253,6 +253,7 @@ def register_quality_assistant_routes(bp) -> None:
                     notes=notes,
                     actor=_actor(),
                     history=history,
+                    page_path=(data.get("page_path") or "")[:260],
                 )
                 try:
                     log_usage_event(

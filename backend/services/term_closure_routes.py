@@ -22,6 +22,7 @@ from backend.services.term_closure import (
     _upsert_term_closure,
     build_term_archive_zip,
     close_term_stage,
+    decode_screenshot_b64,
     get_term_closure_row,
     get_term_closure_status,
     reopen_term_stage,
@@ -104,9 +105,22 @@ def register_term_closure_routes(bp) -> None:
             ), 400
         force = str(data.get("force") or "").lower() in ("1", "true", "yes")
         note = (data.get("note") or "").strip()
+        try:
+            shot = decode_screenshot_b64(
+                data.get("screenshot_png_b64") or data.get("screenshot")
+            )
+        except ValueError as exc:
+            return jsonify({"status": "error", "message": str(exc)}), 400
         with get_connection() as conn:
             sem = (data.get("semester") or "").strip() or term_label_from_conn(conn)
             dept_id = _resolve_department_id(conn, data)
+            # لقطة إجبارية فقط إن كان هذا الإغلاق سيُكمل المراحل ويبني الأرشيف
+            row = get_term_closure_row(conn, sem, dept_id)
+            stages_preview = dict((row or {}).get("stages") or {})
+            stages_preview[stage] = {**(stages_preview.get(stage) or {}), "closed": True}
+            will_build = all(
+                bool((stages_preview.get(s) or {}).get("closed")) for s in REQUIRED_FOR_ARCHIVE
+            )
             try:
                 result = close_term_stage(
                     conn,
@@ -117,10 +131,20 @@ def register_term_closure_routes(bp) -> None:
                     force=force,
                     note=note,
                     build_archive=True,
+                    screenshot_png=shot,
+                    require_screenshot=will_build,
                 )
             except ValueError as exc:
+                try:
+                    conn.rollback()
+                except Exception:
+                    pass
                 return jsonify({"status": "error", "message": str(exc)}), 400
             except Exception as exc:
+                try:
+                    conn.rollback()
+                except Exception:
+                    pass
                 return jsonify({"status": "error", "message": str(exc)}), 500
             try:
                 from backend.services.term_engine import parse_ops_term, sync_term_master_status
@@ -168,6 +192,12 @@ def register_term_closure_routes(bp) -> None:
     @role_required(*_TERM_CLOSURE_ROLES)
     def term_closure_build_archive_api():
         data = request.get_json(force=True) or {}
+        try:
+            shot = decode_screenshot_b64(
+                data.get("screenshot_png_b64") or data.get("screenshot")
+            )
+        except ValueError as exc:
+            return jsonify({"status": "error", "message": str(exc)}), 400
         with get_connection() as conn:
             sem = (data.get("semester") or "").strip() or term_label_from_conn(conn)
             dept_id = _resolve_department_id(conn, data)
@@ -189,13 +219,29 @@ def register_term_closure_routes(bp) -> None:
                     ),
                     400,
                 )
-            arch = build_term_archive_zip(
-                conn,
-                semester=sem,
-                department_id=dept_id,
-                actor=_actor(),
-                stages=stages,
-            )
+            try:
+                arch = build_term_archive_zip(
+                    conn,
+                    semester=sem,
+                    department_id=dept_id,
+                    actor=_actor(),
+                    stages=stages,
+                    screenshot_png=shot,
+                    require_screenshot=True,
+                    file_to_quality_archive=True,
+                )
+            except ValueError as exc:
+                try:
+                    conn.rollback()
+                except Exception:
+                    pass
+                return jsonify({"status": "error", "message": str(exc)}), 400
+            except Exception as exc:
+                try:
+                    conn.rollback()
+                except Exception:
+                    pass
+                return jsonify({"status": "error", "message": str(exc)}), 500
             _upsert_term_closure(
                 conn,
                 semester=sem,
@@ -206,11 +252,13 @@ def register_term_closure_routes(bp) -> None:
                 archive_built_at=arch.get("archive_built_at") or "",
                 closed_at=arch.get("archive_built_at") or "",
                 closed_by=_actor(),
+                summary={"quality_archive": arch.get("quality_archive")},
             )
             result = get_term_closure_status(
                 conn, semester=sem, department_id=dept_id
             )
             result["built"] = arch
+            result["quality_archive"] = arch.get("quality_archive")
         return jsonify(result), 200
 
     @bp.route("/term_closure/archives/<path:filename>")

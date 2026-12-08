@@ -1,55 +1,307 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>طلبات الإضافة والإسقاط</title>
   <link href="/static/vendor/bootstrap/bootstrap.rtl.min.css" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
+  <style>
+    .srq-chip {
+      display: inline-flex; align-items: center; gap: .25rem;
+      padding: .15rem .55rem; border-radius: .35rem;
+      background: #eef2f7; font-size: .75rem; color: #1a1a1a;
+    }
+    .srq-gate {
+      border: 1px solid #e2e8f0; border-radius: .5rem;
+      padding: .65rem .8rem; background: #fff; height: 100%;
+    }
+    .srq-gate.is-open { border-inline-start: 3px solid #198754; }
+    .srq-gate.is-closed { border-inline-start: 3px solid #dc3545; background: #fff8f8; }
+    .srq-gate .srq-gate-title { font-weight: 700; color: #0f2744; }
+    .srq-page .form-label { color: #1a1a1a !important; font-weight: 700; }
+    .srq-page .table > thead.table-light > tr > th {
+      color: #1a1a1a !important; background: #eef2f6 !important; font-weight: 700;
+    }
+  </style>
 </head>
 <body>
   {% include "base_nav.html" %}
-  <main class="container-main container-900 theme-formal">
-    <div class="page-header d-flex justify-content-between flex-wrap gap-2">
-      <div><h1 class="page-title">طلباتي</h1><p class="page-subtitle">إضافة أو إسقاط مقرر — للفصل الحالي</p></div>
-      <a href="/my_portal" class="btn btn-outline-secondary btn-sm">بوابتي</a>
-    </div>
-    <div class="card mb-3"><div class="card-body">
-      <div class="row g-2 align-items-end">
-        <div class="col-md-4"><label class="form-label small">المقرر</label><input id="reqCourse" class="form-control form-control-sm" placeholder="اسم المقرر"></div>
-        <div class="col-md-3"><label class="form-label small">الإجراء</label><select id="reqAction" class="form-select form-select-sm"><option value="add">إضافة</option><option value="drop">إسقاط</option></select></div>
-        <div class="col-md-4"><label class="form-label small">السبب (اختياري)</label><input id="reqReason" class="form-control form-control-sm"></div>
-        <div class="col-md-1"><button type="button" class="btn btn-primary btn-sm w-100" id="btnSubmit">إرسال</button></div>
+  <main class="container-main container-1100 theme-formal mt-4 srq-page">
+    <div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+      <div>
+        <h1 class="page-title h4 mb-1"><i class="fa-solid fa-envelope-open-text text-primary"></i> طلباتي</h1>
+        <p class="page-subtitle mb-1">طلب إضافة أو إسقاط مقرر — يُراجع من المشرف أو رئيس القسم أو الإدارة</p>
+        <div class="d-flex flex-wrap gap-1" id="metaBar">
+          <span class="srq-chip">الفصل: <strong id="metaTerm">—</strong></span>
+          <span class="srq-chip">معلّق: <strong id="metaPending">0</strong></span>
+        </div>
       </div>
-      <div id="reqFeedback" class="small text-danger mt-2"></div>
-    </div></div>
-    <div id="loadState" class="text-muted py-2">جاري التحميل…</div>
-    <div class="table-responsive d-none" id="tblWrap"><table class="table table-sm"><thead><tr><th>المقرر</th><th>الإجراء</th><th>الحالة</th><th>التاريخ</th></tr></thead><tbody id="reqBody"></tbody></table></div>
+      <div class="d-flex gap-2">
+        <a href="/my_registrations" class="btn btn-outline-secondary btn-sm">تسجيلاتي</a>
+        <a href="/my_portal" class="btn btn-outline-secondary btn-sm">بوابتي</a>
+      </div>
+    </div>
+
+    <div id="pageAlert" class="alert d-none mb-3" role="alert"></div>
+
+    <div class="row g-2 mb-3">
+      <div class="col-md-6">
+        <div class="srq-gate" id="gateAdd">
+          <div class="srq-gate-title">طلب إضافة مقرر</div>
+          <div class="small text-muted" id="gateAddMsg">جاري التحقق…</div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="srq-gate" id="gateDrop">
+          <div class="srq-gate-title">طلب إسقاط مقرر</div>
+          <div class="small text-muted" id="gateDropMsg">جاري التحقق…</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card shadow-sm mb-3">
+      <div class="card-header py-2 fw-semibold">إرسال طلب جديد</div>
+      <div class="card-body">
+        <div class="row g-2 align-items-end">
+          <div class="col-md-3">
+            <label class="form-label small" for="reqAction">الإجراء</label>
+            <select id="reqAction" class="form-select form-select-sm">
+              <option value="add">إضافة</option>
+              <option value="drop">إسقاط</option>
+            </select>
+          </div>
+          <div class="col-md-5">
+            <label class="form-label small" for="reqCourse">المقرر</label>
+            <select id="reqCourse" class="form-select form-select-sm" disabled>
+              <option value="">— اختر المقرر —</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small" for="reqReason">السبب (اختياري)</label>
+            <input id="reqReason" class="form-control form-control-sm" maxlength="240" placeholder="مثال: تعارض جدول">
+          </div>
+          <div class="col-md-1">
+            <button type="button" class="btn btn-primary btn-sm w-100" id="btnSubmit" disabled>إرسال</button>
+          </div>
+        </div>
+        <div class="small text-muted mt-2" id="formHint">
+          الإضافة متاحة فقط إذا فتح رئيس القسم عرض المقررات وكانت نافذة الإضافة مفتوحة في التقويم.
+        </div>
+      </div>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+      <div class="card-header py-2 d-flex justify-content-between align-items-center">
+        <strong>سجل الطلبات</strong>
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="btnRefresh">تحديث</button>
+      </div>
+      <div class="card-body p-0">
+        <div id="loadState" class="text-muted py-3 text-center">جاري التحميل…</div>
+        <div class="table-responsive d-none" id="tblWrap">
+          <table class="table table-sm table-hover mb-0 align-middle">
+            <thead class="table-light">
+              <tr>
+                <th>المقرر</th>
+                <th>الإجراء</th>
+                <th>الحالة</th>
+                <th>الفصل</th>
+                <th>التاريخ</th>
+                <th>القرار / الملاحظة</th>
+              </tr>
+            </thead>
+            <tbody id="reqBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
   </main>
-  <script>
-    let studentId='';
-    function esc(s){return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;');}
-    function hdr(){const c=document.querySelector('meta[name=csrf-token]')?.content||'';const h={'Content-Type':'application/json','Accept':'application/json'};if(c)h['X-CSRFToken']=c;return h;}
-    async function loadList(){
-      if(!studentId)return;
-      const r=await fetch('/registration_requests/list?student_id='+encodeURIComponent(studentId),{credentials:'include'});
-      const j=await r.json().catch(()=>({}));
-      const rows=j.items||j.requests||[];
-      document.getElementById('loadState').classList.add('d-none');
-      document.getElementById('tblWrap').classList.remove('d-none');
-      document.getElementById('reqBody').innerHTML=rows.map(x=>'<tr><td>'+esc(x.course_name)+'</td><td>'+esc(x.action)+'</td><td>'+esc(x.status)+'</td><td>'+esc(x.created_at||'')+'</td></tr>').join('')||'<tr><td colspan="4" class="text-muted">لا طلبات</td></tr>';
+  <script nonce="{{ csp_nonce }}">
+  (function () {
+    let CTX = null;
+    const ACTION_AR = { add: 'إضافة', drop: 'إسقاط' };
+    const STATUS_AR = {
+      pending: 'معلّق',
+      approved: 'معتمد',
+      rejected: 'مرفوض',
+      executed: 'مُنفَّذ',
+    };
+
+    function esc(s) {
+      return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
     }
-    (async function(){
-      const a=await fetch('/auth/check',{credentials:'include'});const aj=await a.json();studentId=aj.student_id||aj.user||'';
+    function hdr() {
+      const c = document.querySelector('meta[name=csrf-token]')?.content || '';
+      const h = { 'Content-Type': 'application/json', Accept: 'application/json' };
+      if (c) h['X-CSRFToken'] = c;
+      return h;
+    }
+    function showAlert(msg, ok) {
+      const el = document.getElementById('pageAlert');
+      el.className = 'alert mb-3 alert-' + (ok ? 'success' : 'danger');
+      el.textContent = msg;
+      el.classList.remove('d-none');
+      clearTimeout(showAlert._t);
+      showAlert._t = setTimeout(() => el.classList.add('d-none'), ok ? 4000 : 9000);
+    }
+    function setGate(el, msgEl, open, msg) {
+      el.classList.toggle('is-open', !!open);
+      el.classList.toggle('is-closed', !open);
+      msgEl.textContent = msg || (open ? 'متاح الآن' : 'غير متاح');
+    }
+    function fillCourses() {
+      const action = document.getElementById('reqAction').value;
+      const sel = document.getElementById('reqCourse');
+      const btn = document.getElementById('btnSubmit');
+      const hint = document.getElementById('formHint');
+      sel.innerHTML = '<option value="">— اختر المقرر —</option>';
+      if (!CTX) {
+        sel.disabled = true;
+        btn.disabled = true;
+        return;
+      }
+      let options = [];
+      let allowed = false;
+      if (action === 'add') {
+        allowed = !!(CTX.add && CTX.add.allowed);
+        options = CTX.eligible_courses || [];
+        hint.textContent = allowed
+          ? 'اختر مقرراً من عرض القسم المعتمد ثم أرسل الطلب للمراجعة.'
+          : (CTX.add && CTX.add.message) || 'طلب الإضافة غير متاح حالياً.';
+      } else {
+        allowed = !!(CTX.drop && CTX.drop.allowed);
+        options = CTX.registered_courses || [];
+        hint.textContent = allowed
+          ? 'اختر مقرراً مسجّلاً لديك لإرسال طلب الإسقاط.'
+          : (CTX.drop && CTX.drop.message) || 'طلب الإسقاط غير متاح حالياً.';
+      }
+      options.forEach(function (c) {
+        const name = c.course_name || c;
+        const units = c.units != null ? (' — ' + c.units + ' و') : '';
+        const code = c.course_code ? (' (' + c.course_code + ')') : '';
+        const opt = document.createElement('option');
+        opt.value = name;
+        opt.textContent = name + code + units;
+        sel.appendChild(opt);
+      });
+      sel.disabled = !allowed || options.length === 0;
+      btn.disabled = !allowed || options.length === 0;
+      if (allowed && options.length === 0) {
+        hint.textContent = action === 'add'
+          ? 'لا مقررات متاحة للإضافة (ربما سجّلت كل المعروض أو العرض فارغ).'
+          : 'لا مقررات مسجّلة لديك لإسقاطها في هذا الفصل.';
+      }
+    }
+    async function loadContext() {
+      const r = await fetch('/registration_requests/student_context', { credentials: 'include' });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        showAlert(j.message || 'تعذّر تحميل صلاحيات الطلب', false);
+        return;
+      }
+      CTX = j;
+      document.getElementById('metaTerm').textContent = j.term || '—';
+      document.getElementById('metaPending').textContent = String(j.pending_count || 0);
+      const addOk = !!(j.add && j.add.allowed);
+      const dropOk = !!(j.drop && j.drop.allowed);
+      setGate(
+        document.getElementById('gateAdd'),
+        document.getElementById('gateAddMsg'),
+        addOk,
+        addOk
+          ? ('متاح — ' + (j.eligible_courses || []).length + ' مقرر للاختيار')
+          : ((j.add && j.add.message) || 'غير متاح')
+      );
+      setGate(
+        document.getElementById('gateDrop'),
+        document.getElementById('gateDropMsg'),
+        dropOk,
+        dropOk
+          ? ('متاح — ' + (j.registered_courses || []).length + ' مقرر مسجّل')
+          : ((j.drop && j.drop.message) || 'غير متاح')
+      );
+      fillCourses();
+    }
+    async function loadList() {
+      const loadState = document.getElementById('loadState');
+      const wrap = document.getElementById('tblWrap');
+      loadState.classList.remove('d-none');
+      wrap.classList.add('d-none');
+      const r = await fetch('/registration_requests/mine', { credentials: 'include' });
+      const j = await r.json().catch(() => ({}));
+      loadState.classList.add('d-none');
+      wrap.classList.remove('d-none');
+      if (!r.ok) {
+        document.getElementById('reqBody').innerHTML =
+          '<tr><td colspan="6" class="text-danger text-center py-3">' + esc(j.message || 'فشل التحميل') + '</td></tr>';
+        return;
+      }
+      const rows = j.items || [];
+      document.getElementById('reqBody').innerHTML = rows.length
+        ? rows.map(function (x) {
+            const st = x.status_ar || STATUS_AR[x.status] || x.status;
+            const act = x.action_ar || ACTION_AR[x.action] || x.action;
+            const decision = x.decision_ar
+              || (x.reviewed_by
+                ? ('بواسطة ' + x.reviewed_by + (x.reviewed_by_role_ar ? (' (' + x.reviewed_by_role_ar + ')') : ''))
+                : 'بانتظار المراجعة');
+            const note = x.review_note || x.request_reason || '—';
+            const dt = String(x.created_at || '').replace('T', ' ').slice(0, 16);
+            return '<tr>' +
+              '<td class="small fw-semibold">' + esc(x.course_name) + '</td>' +
+              '<td class="small">' + esc(act) + '</td>' +
+              '<td class="small">' + esc(st) + '</td>' +
+              '<td class="small" dir="ltr">' + esc(x.term || '') + '</td>' +
+              '<td class="small" dir="ltr">' + esc(dt) + '</td>' +
+              '<td class="small"><div>' + esc(decision) + '</div><div class="text-muted">' + esc(note) + '</div></td>' +
+              '</tr>';
+          }).join('')
+        : '<tr><td colspan="6" class="text-muted text-center py-4">لا طلبات بعد.</td></tr>';
+    }
+    async function refreshAll() {
+      await loadContext();
       await loadList();
-    })();
-    document.getElementById('btnSubmit').addEventListener('click',async()=>{
-      const fb=document.getElementById('reqFeedback');fb.textContent='';
-      const body={student_id:studentId,course_name:document.getElementById('reqCourse').value.trim(),action:document.getElementById('reqAction').value,request_reason:document.getElementById('reqReason').value.trim()};
-      if(!body.course_name){fb.textContent='أدخل اسم المقرر';return;}
-      const r=await fetch('/registration_requests/create',{method:'POST',credentials:'include',headers:hdr(),body:JSON.stringify(body)});
-      const j=await r.json().catch(()=>({}));
-      if(r.ok){document.getElementById('reqCourse').value='';await loadList();}else fb.textContent=j.message||'فشل الإرسال';
+    }
+    document.getElementById('reqAction').addEventListener('change', fillCourses);
+    document.getElementById('btnRefresh').addEventListener('click', refreshAll);
+    document.getElementById('btnSubmit').addEventListener('click', async function () {
+      if (!CTX || !CTX.student_id) {
+        showAlert('تعذّر تحديد هوية الطالب', false);
+        return;
+      }
+      const action = document.getElementById('reqAction').value;
+      const course = document.getElementById('reqCourse').value.trim();
+      const reason = document.getElementById('reqReason').value.trim();
+      if (!course) {
+        showAlert('اختر المقرر', false);
+        return;
+      }
+      const body = {
+        student_id: CTX.student_id,
+        term: CTX.term || '',
+        course_name: course,
+        action: action,
+        reason: reason,
+      };
+      const r = await fetch('/registration_requests/create', {
+        method: 'POST',
+        credentials: 'include',
+        headers: hdr(),
+        body: JSON.stringify(body),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) {
+        document.getElementById('reqReason').value = '';
+        showAlert(j.message || 'تم إرسال الطلب', true);
+        await refreshAll();
+      } else {
+        showAlert(j.message || 'فشل الإرسال', false);
+      }
     });
+    refreshAll().catch(function (e) {
+      showAlert(String(e && e.message || e), false);
+    });
+  })();
   </script>
 </body>
 </html>

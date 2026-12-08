@@ -385,7 +385,13 @@ class TestRegistrationRequestsRoutes:
         assert "items" in data
         assert isinstance(data["items"], list)
 
-    def test_create_as_student_then_approve_without_execute(self, student_auth_client, auth_client, db_conn):
+    def test_create_as_student_then_approve_without_execute(
+        self, student_auth_client, auth_client, db_conn, monkeypatch
+    ):
+        monkeypatch.setattr(
+            "backend.services.registration_requests._student_offering_gate",
+            lambda *a, **k: (True, {"offerings_published": True}),
+        )
         cur = db_conn.cursor()
         cur.execute("DELETE FROM registration_requests")
         cur.execute("DELETE FROM registrations WHERE student_id = ?", ("S001",))
@@ -419,8 +425,14 @@ class TestRegistrationRequestsRoutes:
         assert row is not None
         assert row[0] == "approved"
 
-    def test_create_as_student_then_approve_and_execute(self, student_auth_client, auth_client, db_conn):
+    def test_create_as_student_then_approve_and_execute(
+        self, student_auth_client, auth_client, db_conn, monkeypatch
+    ):
         """اعتماد الطلب مع ``execute_now: true`` ينفّذ الإضافة على ``registrations``."""
+        monkeypatch.setattr(
+            "backend.services.registration_requests._student_offering_gate",
+            lambda *a, **k: (True, {"offerings_published": True}),
+        )
         cur = db_conn.cursor()
         cur.execute("DELETE FROM registration_requests")
         cur.execute("DELETE FROM registrations WHERE student_id = ?", ("S001",))
@@ -461,6 +473,133 @@ class TestRegistrationRequestsRoutes:
             ("S001", "فيزياء 1"),
         ).fetchone()
         assert reg is not None
+
+    def test_student_mine_and_context(self, student_auth_client):
+        ctx = student_auth_client.get(
+            "/registration_requests/student_context",
+            headers={"Accept": "application/json"},
+        )
+        assert ctx.status_code == 200
+        body = ctx.get_json() or {}
+        assert body.get("status") == "ok"
+        assert "add" in body and "drop" in body
+        assert "eligible_courses" in body
+        assert "registered_courses" in body
+
+        mine = student_auth_client.get(
+            "/registration_requests/mine",
+            headers={"Accept": "application/json"},
+        )
+        assert mine.status_code == 200
+        data = mine.get_json() or {}
+        assert data.get("status") == "ok"
+        assert isinstance(data.get("items"), list)
+
+    def test_student_add_blocked_without_offerings(
+        self, student_auth_client, db_conn, monkeypatch
+    ):
+        monkeypatch.setattr(
+            "backend.services.registration_requests._student_offering_gate",
+            lambda *a, **k: (
+                False,
+                {
+                    "offerings_published": False,
+                    "code": "OFFERINGS_NOT_PUBLISHED",
+                    "message": "لم يعتمد رئيس القسم عرض المقررات لهذا الفصل بعد — لا يمكن طلب الإضافة حالياً.",
+                },
+            ),
+        )
+        cur = db_conn.cursor()
+        cur.execute("DELETE FROM registration_requests WHERE student_id = ?", ("S001",))
+        db_conn.commit()
+        r = student_auth_client.post(
+            "/registration_requests/create",
+            json={
+                "student_id": "S001",
+                "term": "اختبار-عرض",
+                "course_name": "مقرر تجريبي",
+                "action": "add",
+                "reason": "pytest gate",
+            },
+        )
+        assert r.status_code == 400
+        body = r.get_json() or {}
+        assert body.get("code") == "OFFERINGS_NOT_PUBLISHED"
+
+    def test_my_requests_page_ok(self, student_auth_client):
+        resp = student_auth_client.get("/my_requests")
+        assert resp.status_code == 200
+        html = resp.get_data(as_text=True)
+        assert "طلباتي" in html
+        assert "student_context" in html
+        assert "registration_requests/mine" in html
+
+    def test_list_includes_decision_fields(self, auth_client):
+        resp = auth_client.get(
+            "/registration_requests/list",
+            headers={"Accept": "application/json"},
+        )
+        assert resp.status_code == 200
+        data = resp.get_json() or {}
+        assert data.get("status") == "ok"
+        assert data.get("scope") == "all"
+        assert "policy_ar" in data
+        assert "viewer_role_ar" in data
+
+    def test_hod_list_scoped_to_department(self, app, db_conn, monkeypatch):
+        from backend.services import registration_requests as rr
+
+        monkeypatch.setattr(rr, "_raw_role", lambda: "head_of_department")
+        monkeypatch.setattr(
+            rr,
+            "_review_scope",
+            lambda conn: ("department", 2),
+        )
+        monkeypatch.setattr(
+            rr,
+            "_department_student_ids",
+            lambda conn, dept_id: {"S001"} if int(dept_id) == 2 else set(),
+        )
+
+        cur = db_conn.cursor()
+        cur.execute("DELETE FROM registration_requests WHERE term = ?", ("اختبار-hod",))
+        cur.execute(
+            """
+            INSERT INTO registration_requests
+            (student_id, term, course_name, action, status, requested_by, request_reason)
+            VALUES (?, ?, ?, 'add', 'pending', 'S001', 'in-dept')
+            """,
+            ("S001", "اختبار-hod", "رياضيات 1",),
+        )
+        cur.execute(
+            """
+            INSERT INTO registration_requests
+            (student_id, term, course_name, action, status, requested_by, request_reason)
+            VALUES (?, ?, ?, 'drop', 'pending', 'S002', 'out-dept')
+            """,
+            ("S002", "اختبار-hod", "فيزياء 1",),
+        )
+        db_conn.commit()
+
+        with app.test_client() as c:
+            with c.session_transaction() as sess:
+                from backend.core.auth_constants import SESSION_KEY
+                sess[SESSION_KEY] = True
+                sess["user"] = "hod-test"
+                sess["username"] = "hod-test"
+                sess["user_role"] = "head_of_department"
+                sess["logged_in"] = True
+                sess["authenticated"] = True
+            resp = c.get(
+                "/registration_requests/list?term=اختبار-hod",
+                headers={"Accept": "application/json"},
+            )
+        assert resp.status_code == 200
+        body = resp.get_json() or {}
+        assert body.get("scope") == "department"
+        ids = {it.get("student_id") for it in (body.get("items") or [])}
+        assert "S001" in ids
+        assert "S002" not in ids
 
 
 class TestSaveRegistrationsPrereqOverride:

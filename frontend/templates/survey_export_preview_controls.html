@@ -43,6 +43,11 @@
   body.preview-names-off .open-text-anon { display: block; }
   body.preview-names-off .preview-mode-note-named { display: none; }
   body.preview-names-off .preview-mode-note-anon { display: block; }
+  {% if preview_hide_names_toggle %}
+  /* أدوار بلا صلاحية إظهار الأسماء: إخفاء قسري */
+  .open-text-named { display: none !important; }
+  .open-text-anon { display: block !important; }
+  {% endif %}
 
   .open-text-table .col-name { font-weight: 600; white-space: nowrap; }
   .open-text-quotes {

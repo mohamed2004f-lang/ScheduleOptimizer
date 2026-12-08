@@ -38,17 +38,7 @@
   {% include "survey_export_preview_controls.html" %}
   {% endif %}
 
-  <h1>{{ title }}</h1>
-  <p class="meta">
-    {% if is_external_report %}
-    الدورة: <strong>{{ cycle_label or semester }}</strong> —
-    النطاق: <strong>{{ department_label }}</strong> —
-    {% else %}
-    الفصل الدراسي: <strong>{{ semester }}</strong> —
-    النطاق: <strong>{{ department_label }}</strong> —
-    {% endif %}
-    تاريخ التصدير: <strong>{{ export_date or generated_at }}</strong>
-  </p>
+  {% include "survey_export_cover.html" %}
 
   {% if narrative_paragraphs and not analysis %}
   <div class="narrative">
@@ -75,12 +65,12 @@
     </thead>
     <tbody>
       {% for row in executive_summary %}
-      <tr>
+      <tr class="{% if row['حالة_التجميع'] == 'مكتمل' %}row-agg-ok{% else %}row-agg-miss{% endif %}">
         <td>{{ row['الاستبيان'] }}</td>
         <td>{{ row['الفئة'] }}</td>
-        <td>{{ row['عدد_الإجابات'] }} / {{ row['الحد_الأدنى'] }}</td>
-        <td>{{ row['حالة_التجميع'] }}</td>
-        <td>{{ row['النتيجة_%'] if row['النتيجة_%'] is not none else '—' }}</td>
+        <td dir="ltr">{{ row['عدد_الإجابات'] }} / {{ row['الحد_الأدنى'] }}</td>
+        <td class="agg-cell">{{ row['حالة_التجميع'] }}</td>
+        <td class="score-cell">{% if row['النتيجة_%'] is not none %}<span class="badge-score cls-{% if row['النتيجة_%'] >= 80 %}excellent{% elif row['النتيجة_%'] >= 70 %}good{% elif row['النتيجة_%'] >= 50 %}needs_improvement{% else %}critical{% endif %}">{{ row['النتيجة_%'] }}%</span>{% else %}—{% endif %}</td>
         <td>{{ row['حالة_الامتثال'] or '—' }}</td>
       </tr>
       {% endfor %}
@@ -212,7 +202,9 @@
 
   <p class="footer-note">
     أُنشئ من منظومة الإدارة الأكاديمية — ضمان الجودة والاعتماد.
+    {% if not preview_hide_names_toggle %}
     <span class="open-text-named">وضع المراجعة الداخلية قد يعرض أسماء المستجيبين في النصوص الحرة.</span>
+    {% endif %}
     <span class="open-text-anon">هذا العرض يخفي الأسماء في النصوص الحرة (مناسب لشواهد الاعتماد).</span>
   </p>
 </body>

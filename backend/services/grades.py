@@ -50,6 +50,40 @@ _RL_PROD = rate_limit_prod_enabled()
 SCHEDULE_PK_COL = "id"
 
 
+def build_semester_cumulative_gpas(ordered_semesters, transcript: dict | None) -> dict[str, float]:
+    """معدل تراكمي جارٍ في نهاية كل فصل (أفضل درجة لكل مقرر حتى ذلك الفصل)."""
+    out: dict[str, float] = {}
+    if not ordered_semesters:
+        return out
+    best: dict[str, tuple[float, float]] = {}
+    for sem in ordered_semesters:
+        for c in (transcript or {}).get(sem) or []:
+            name = (c.get("course_name") or "").strip()
+            if not name:
+                continue
+            grade = c.get("grade")
+            if grade is None:
+                continue
+            try:
+                g = float(grade)
+                u = float(c.get("units") or 0)
+            except (TypeError, ValueError):
+                continue
+            u = max(u, 0.0)
+            prev = best.get(name)
+            if prev is None or g > prev[0]:
+                best[name] = (g, u if u > 0 else (prev[1] if prev else 0.0))
+            elif u > (prev[1] or 0):
+                best[name] = (prev[0], u)
+        if best:
+            pts = sum(g * u for g, u in best.values())
+            units = sum(u for _, u in best.values())
+            out[sem] = round(pts / units, 2) if units else 0.0
+        else:
+            out[sem] = 0.0
+    return out
+
+
 def _sync_schedule_pk_col(conn) -> str:
     global SCHEDULE_PK_COL
     try:
@@ -4210,6 +4244,7 @@ def _load_transcript_data(student_id: str):
 
     transcript = _reorder_transcript_dict(transcript)
     ordered_semesters = list(transcript.keys())
+    semester_cumulative_gpas = build_semester_cumulative_gpas(ordered_semesters, transcript)
 
     graduation_target_units = None
     graduation_plan_label = ""
@@ -4243,6 +4278,7 @@ def _load_transcript_data(student_id: str):
         "ordered_semesters": ordered_semesters,
         "semester_gpas": semester_gpas,
         "semester_completed_units": semester_completed_units,
+        "semester_cumulative_gpas": semester_cumulative_gpas,
         "cumulative_gpa": cumulative_gpa,
         "completed_units": completed_units,
         "completed_units_breakdown": completed_units_breakdown,
@@ -4266,12 +4302,22 @@ def _load_all_transcripts_bulk(student_ids: list[str] | None = None) -> dict:
         has_plan = "graduation_plan" in cols
         has_join = "join_term" in cols and "join_year" in cols
 
+        has_transfer_kind = "transfer_kind" in cols
+        has_transfer_dept = "transfer_from_department_id" in cols
+        has_transfer_label = "transfer_from_label" in cols
+
         sel_parts = ["student_id", "COALESCE(student_name, '') AS student_name"]
         if has_plan:
             sel_parts.append("COALESCE(graduation_plan, '') AS graduation_plan")
         if has_join:
             sel_parts.append("COALESCE(join_term, '') AS join_term")
             sel_parts.append("COALESCE(join_year, '') AS join_year")
+        if has_transfer_kind:
+            sel_parts.append("COALESCE(transfer_kind, '') AS transfer_kind")
+        if has_transfer_dept:
+            sel_parts.append("transfer_from_department_id")
+        if has_transfer_label:
+            sel_parts.append("COALESCE(transfer_from_label, '') AS transfer_from_label")
 
         if student_ids is not None:
             if len(student_ids) == 0:
@@ -4286,11 +4332,23 @@ def _load_all_transcripts_bulk(student_ids: list[str] | None = None) -> dict:
         students_map: dict = {}
         for sr in student_rows:
             sid = sr["student_id"]
+            transfer_kind = ""
+            transfer_dept = None
+            transfer_label = ""
+            if has_transfer_kind:
+                transfer_kind = str((sr["transfer_kind"] if hasattr(sr, "keys") else "") or "").strip().lower()
+            if has_transfer_dept:
+                transfer_dept = sr["transfer_from_department_id"] if hasattr(sr, "keys") else None
+            if has_transfer_label:
+                transfer_label = str((sr["transfer_from_label"] if hasattr(sr, "keys") else "") or "").strip()
             students_map[sid] = {
                 "student_name": (sr["student_name"] or ""),
                 "graduation_plan": ((sr["graduation_plan"] or "").strip() if has_plan else ""),
                 "join_term": ((sr["join_term"] or "").strip() if has_join else ""),
                 "join_year": ((sr["join_year"] or "").strip() if has_join else ""),
+                "transfer_kind": transfer_kind,
+                "transfer_from_department_id": transfer_dept,
+                "transfer_from_label": transfer_label,
             }
 
         if not students_map:
@@ -4299,10 +4357,13 @@ def _load_all_transcripts_bulk(student_ids: list[str] | None = None) -> dict:
         all_sids = list(students_map.keys())
 
         # --- 2) جلب جميع الدرجات دفعة واحدة ---
+        grade_cols = fetch_table_columns(conn, "grades")
+        has_equated_col = "is_equated" in grade_cols
         placeholders = ",".join("?" for _ in all_sids)
+        equated_select = ", COALESCE(is_equated, 0) AS is_equated" if has_equated_col else ", 0 AS is_equated"
         grade_rows = cur.execute(
             f"""
-            SELECT student_id, semester, course_name, course_code, units, grade
+            SELECT student_id, semester, course_name, course_code, units, grade{equated_select}
             FROM grades
             WHERE student_id IN ({placeholders})
             ORDER BY student_id, semester, course_name
@@ -4342,6 +4403,7 @@ def _load_all_transcripts_bulk(student_ids: list[str] | None = None) -> dict:
             transcript = OrderedDict()
             gpa_by_semester: dict = defaultdict(list)
             best_map: dict = {}
+            equated_semesters: set[str] = set()
 
             for row in student_grade_rows:
                 sem = row["semester"] or ""
@@ -4349,12 +4411,16 @@ def _load_all_transcripts_bulk(student_ids: list[str] | None = None) -> dict:
                 course_code = row["course_code"] or ""
                 units = row["units"] or 0
                 grade = row["grade"]
+                is_eq = bool(int(row["is_equated"] or 0)) if has_equated_col else False
+                if is_eq and sem:
+                    equated_semesters.add(sem)
 
                 transcript.setdefault(sem, []).append({
                     "course_name": course_name,
                     "course_code": course_code,
                     "units": units,
                     "grade": grade,
+                    "is_equated": is_eq,
                 })
 
                 if grade is not None:
@@ -4410,6 +4476,22 @@ def _load_all_transcripts_bulk(student_ids: list[str] | None = None) -> dict:
 
             transcript = _reorder_transcript_dict(transcript)
             ordered_semesters = list(transcript.keys())
+            semester_cumulative_gpas = build_semester_cumulative_gpas(ordered_semesters, transcript)
+
+            transfer_kind = (sinfo.get("transfer_kind") or "").strip().lower()
+            transfer_label = (sinfo.get("transfer_from_label") or "").strip()
+            transfer_dept = sinfo.get("transfer_from_department_id")
+            try:
+                transfer_dept_out = int(transfer_dept) if transfer_dept not in (None, "") else None
+            except (TypeError, ValueError):
+                transfer_dept_out = None
+            transfer_badge = ""
+            if transfer_kind == "internal" and transfer_label:
+                transfer_badge = f"منتقل — من قسم {transfer_label}"
+            elif transfer_kind == "external" and transfer_label:
+                transfer_badge = f"منتقل — من {transfer_label}"
+            elif transfer_kind in ("internal", "external"):
+                transfer_badge = "منتقل — لديه معادلة"
 
             result[sid] = {
                 "student_id": sid,
@@ -4421,8 +4503,16 @@ def _load_all_transcripts_bulk(student_ids: list[str] | None = None) -> dict:
                 "ordered_semesters": ordered_semesters,
                 "semester_gpas": semester_gpas,
                 "semester_completed_units": semester_completed_units,
+                "semester_cumulative_gpas": semester_cumulative_gpas,
                 "cumulative_gpa": cumulative_gpa,
                 "completed_units": completed_units,
+                "equated_semesters": sorted(equated_semesters),
+                "transfer": {
+                    "kind": transfer_kind,
+                    "department_id": transfer_dept_out,
+                    "label": transfer_label,
+                    "badge": transfer_badge,
+                },
             }
 
     return result
@@ -5283,7 +5373,15 @@ def _academic_status_payload_from_transcript(student_id: str, data: dict) -> dic
     sem_gpas = data.get("semester_gpas", {}) or {}
     cumulative_gpa = data.get("cumulative_gpa", 0.0)
     completed_units = int(data.get("completed_units") or 0)
-    status = _compute_status(ordered, sem_gpas, cumulative_gpa)
+    status = _compute_status(
+        ordered,
+        sem_gpas,
+        cumulative_gpa,
+        semester_cumulative_gpas=data.get("semester_cumulative_gpas") or {},
+        transcript=data.get("transcript") or {},
+        transfer=data.get("transfer") or {},
+        equated_semesters=data.get("equated_semesters") or [],
+    )
 
     enrollment_status = "active"
     has_extra = False
@@ -5317,6 +5415,12 @@ def _academic_status_payload_from_transcript(student_id: str, data: dict) -> dic
     return {
         "status_code": status.get("code"),
         "status_label": status.get("label") or "",
+        "semester_warning_count": int(status.get("semester_warning_count") or 0),
+        "cumulative_warning_count": int(status.get("cumulative_warning_count") or 0),
+        "semester_warning_limit": int(status.get("semester_warning_limit") or 4),
+        "cumulative_warning_limit": int(status.get("cumulative_warning_limit") or 3),
+        "dismissal_track": status.get("dismissal_track"),
+        "internal_transfer_semester_reset": bool(status.get("internal_transfer_semester_reset")),
         "cumulative_gpa": cumulative_gpa,
         "completed_units": completed_units,
         "extra_chance": has_extra,
@@ -5327,66 +5431,23 @@ def _academic_status_payload_from_transcript(student_id: str, data: dict) -> dic
 def _compute_academic_status(student_id: str, data: dict):
     """
     حساب ملاحظة أكاديمية مختصرة (إنذارات/احتمال فصل) + فرصة استثنائية إن وُجدت.
-    منطق منسجم مع الدالة الموجودة في performance.py حتى يظهر في التصدير الرسمي.
+    منطق موحّد مع performance._compute_status.
     """
+    from backend.services.performance import _compute_status
+
     ordered = data.get("ordered_semesters", []) or []
     sem_gpas = data.get("semester_gpas", {}) or {}
     cumulative_gpa = data.get("cumulative_gpa", 0.0)
-
-    from .utilities import get_connection  # استيراد محلي لتفادي الحلقات
-    from backend.services.performance import _load_rule_number  # إعادة استخدام نفس الدالة
-
-    if not ordered:
-        label = "لا توجد بيانات درجات"
-    else:
-        # قراءة الحدود من academic_rules
-        with get_connection() as conn:
-            warning_threshold = _load_rule_number(conn, "warning_semester_threshold", 50.0)
-            dismissal_cgpa_threshold = _load_rule_number(conn, "dismissal_cgpa_threshold", 35.0)
-            dismissal_min_semesters = int(_load_rule_number(conn, "dismissal_min_semesters", 2.0))
-
-        lows = []
-        for idx, sem in enumerate(ordered):
-            g = sem_gpas.get(sem, 0.0)
-            if idx == 0:
-                lows.append(False)
-            else:
-                lows.append((g or 0) < warning_threshold)
-
-        consecutive_lows = 0
-        for idx in range(len(lows) - 1, -1, -1):
-            if not lows[idx]:
-                break
-            if idx == 0:
-                break
-            consecutive_lows += 1
-
-        if consecutive_lows == 0:
-            label = "طالب في وضع أكاديمي سليم"
-        elif consecutive_lows == 1:
-            label = f"إنذار أكاديمي أول (معدل فصلي أقل من {warning_threshold:.0f}%)"
-        elif consecutive_lows == 2:
-            label = "إنذار أكاديمي ثانٍ (فصلان متتاليان دون إزالة الإنذار)"
-        else:
-            label = "أكثر من إنذارين متتاليين (يستدعي دراسة حالة للفصل المحتمل)"
-
-        try:
-            cgpa = float(cumulative_gpa or 0.0)
-        except Exception:
-            cgpa = 0.0
-
-        semesters_count = len(ordered)
-        if semesters_count and cgpa < dismissal_cgpa_threshold:
-            if semesters_count < dismissal_min_semesters:
-                label += (
-                    f" — المعدل التراكمي أقل من {dismissal_cgpa_threshold:.0f}% في هذه المرحلة المبكرة من الدراسة؛ "
-                    f"يُنصح الطالب بتحسين أدائه لتفادي الوصول إلى حد الفصل وفق اللائحة."
-                )
-            else:
-                label += (
-                    f" — المعدل التراكمي أقل من {dismissal_cgpa_threshold:.0f}% بعد {semesters_count} فصل/فصول دراسية منذ الالتحاق؛ "
-                    f"وفق المادة 40 أو ما يعادلها قد يُعرض الطالب للفصل، مع إمكانية منحه فرصة استثنائية واحدة حسب اللوائح."
-                )
+    status = _compute_status(
+        ordered,
+        sem_gpas,
+        cumulative_gpa,
+        semester_cumulative_gpas=data.get("semester_cumulative_gpas") or {},
+        transcript=data.get("transcript") or {},
+        transfer=data.get("transfer") or {},
+        equated_semesters=data.get("equated_semesters") or [],
+    )
+    label = status.get("label") or "لا توجد بيانات درجات"
 
     extra_chance = False
     extra_note = ""
@@ -5414,6 +5475,9 @@ def _compute_academic_status(student_id: str, data: dict):
         "label": label,
         "extra_chance": extra_chance,
         "extra_note": extra_note,
+        "semester_warning_count": int(status.get("semester_warning_count") or 0),
+        "cumulative_warning_count": int(status.get("cumulative_warning_count") or 0),
+        "dismissal_track": status.get("dismissal_track"),
     }
 
 

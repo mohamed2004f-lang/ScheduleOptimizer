@@ -382,46 +382,15 @@ def _course_eval_dept_filter(conn, department_id: int | None) -> tuple[str, list
 
 def _semester_label_aliases(sem: str) -> list[str]:
     """صيغ مكافئة لاسم الفصل (ربيع 25-26 ↔ ربيع 2025/2026)."""
-    from backend.services.term_engine import (
-        academic_year_aliases,
-        parse_semester_label,
-        season_name_ar,
-    )
+    from backend.services.term_engine import semester_label_aliases
 
-    s = " ".join((sem or "").split()).strip()
-    if not s:
-        return []
-    out: list[str] = [s]
-    parsed = parse_semester_label(s)
-    if not parsed:
-        return out
-    ops = (parsed.get("ops_label") or "").strip()
-    if ops and ops not in out:
-        out.append(ops)
-    season = (parsed.get("season") or "").strip()
-    year = (parsed.get("academic_year") or "").strip()
-    name_ar = season_name_ar(season) if season else ""
-    if name_ar:
-        for y in academic_year_aliases(year):
-            lab = f"{name_ar} {y}".strip()
-            if lab and lab not in out:
-                out.append(lab)
-    return out
+    return semester_label_aliases(sem)
 
 
 def _semesters_equivalent(a: str | None, b: str | None) -> bool:
-    from backend.services.term_engine import parse_semester_label
+    from backend.services.term_engine import semester_labels_equivalent
 
-    sa = " ".join((a or "").split()).strip()
-    sb = " ".join((b or "").split()).strip()
-    if not sa or not sb:
-        return False
-    if sa.lower() == sb.lower():
-        return True
-    pa, pb = parse_semester_label(sa), parse_semester_label(sb)
-    if pa and pb and (pa.get("term_key") or "") and pa.get("term_key") == pb.get("term_key"):
-        return True
-    return False
+    return semester_labels_equivalent(a, b)
 
 
 def _sql_in_placeholders(n: int) -> str:
@@ -803,6 +772,8 @@ def _fetch_course_eval_section_groups(
     cur = conn.cursor()
     pk = schedule_pk_column(conn)
     dept_sql, dept_params = _course_eval_dept_filter(conn, department_id)
+    aliases = _semester_label_aliases(semester) or [semester]
+    ph = _sql_in_placeholders(len(aliases))
     ce_cols = {c.lower() for c in fetch_table_columns(conn, "course_evaluations")}
     has_tg = "teaching_group_id" in ce_cols and table_exists(conn, "teaching_groups")
     tg_select = ""
@@ -825,11 +796,11 @@ def _fetch_course_eval_section_groups(
         LEFT JOIN instructors i ON i.id = e.instructor_id
         {tg_join}
         LEFT JOIN departments td ON td.id = tg.department_id
-        WHERE e.semester = ? {dept_sql}
+        WHERE e.semester IN ({ph}) {dept_sql}
         GROUP BY COALESCE(NULLIF(e.teaching_group_id, 0), e.section_id), e.course_name, e.instructor_id
         ORDER BY COALESCE(MAX(e.course_name), ''), COALESCE(MAX(i.name), ''), COALESCE(MAX(e.section_id), 0)
         """,
-        tuple([semester] + dept_params),
+        tuple([*aliases] + dept_params),
     ).fetchall()
     out: list[dict[str, Any]] = []
     seen_tg: set[int] = set()
@@ -1685,7 +1656,11 @@ def build_course_eval_results_bundle(
     summary_only: bool = False,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """ملخص الشعب + تجميع مقرر/أستاذ في تمرير واحد مع cache مشترك."""
-    sem = (semester or "").strip() or term_label_from_conn(conn)
+    from backend.services.quality_metrics import resolve_survey_semester_label
+
+    sem = resolve_survey_semester_label(
+        conn, (semester or "").strip() or term_label_from_conn(conn)
+    )
     eval_cache: dict[str, Any] = {}
     groups = _fetch_course_eval_section_groups(conn, sem, department_id)
     eval_cache[("section_groups", sem, department_id)] = groups
@@ -1715,13 +1690,19 @@ def build_course_eval_report(
     department_id: int | None = None,
 ) -> dict[str, Any]:
     """تقرير تجميعي لتقييم المقرر (مسار student_course)."""
-    sem = (semester or "").strip() or term_label_from_conn(conn)
+    from backend.services.quality_metrics import resolve_survey_semester_label
+
+    sem = resolve_survey_semester_label(
+        conn, (semester or "").strip() or term_label_from_conn(conn)
+    )
+    aliases = _semester_label_aliases(sem) or [sem]
+    ph = _sql_in_placeholders(len(aliases))
     cur = conn.cursor()
     dept_sql, dept_params = _course_eval_dept_filter(conn, department_id)
-    params: list[Any] = [sem, *dept_params]
+    params: list[Any] = [*aliases, *dept_params]
 
     count_row = cur.execute(
-        f"SELECT COUNT(*) FROM course_evaluations e WHERE e.semester = ? {dept_sql}",
+        f"SELECT COUNT(*) FROM course_evaluations e WHERE e.semester IN ({ph}) {dept_sql}",
         tuple(params),
     ).fetchone()
     count = int((count_row[0] if count_row else 0) or 0)
@@ -1751,9 +1732,9 @@ def build_course_eval_report(
                 SELECT AVG(a.rating * 1.0)
                 FROM evaluation_survey_answers a
                 JOIN course_evaluations e ON e.id = a.evaluation_id
-                WHERE e.semester = ? AND a.question_id = ? {dept_sql}
+                WHERE e.semester IN ({ph}) AND a.question_id = ? {dept_sql}
                 """,
-                tuple([sem, qid] + (params[1:] if len(params) > 1 else [])),
+                tuple([*aliases, qid, *dept_params]),
             ).fetchone()
             avg5 = float((avg_row[0] if avg_row else 0) or 0)
             pct = round((avg5 / 5.0) * 100.0, 1) if avg5 else None
@@ -2678,7 +2659,21 @@ def build_course_eval_sections_export_context(
         semester=sem,
         course_eval_policy_ar=policy,
     )
-    return {
+    from backend.services.survey_report_charts import (
+        build_chart_data_for_sections,
+        build_chart_images_for_sections,
+    )
+
+    chart_data = build_chart_data_for_sections(sections, analysis)
+    chart_images: dict[str, Any] = {}
+    try:
+        chart_images = build_chart_images_for_sections(sections, analysis)
+    except Exception:
+        import logging
+
+        logging.getLogger(__name__).exception("course_eval sections chart_images skipped")
+
+    ctx = {
         "college_name_ar": COLLEGE_NAME_AR,
         "department_label": dept_label,
         "semester": sem,
@@ -2689,6 +2684,8 @@ def build_course_eval_sections_export_context(
         "course_eval_policy_ar": policy,
         "stats": stats,
         "analysis": analysis,
+        "chart_data": chart_data,
+        "chart_images": chart_images,
         "title": "نتائج تقييم المقرر والأستاذ — حسب الشعبة",
         "filename_prefix": f"course_eval_sections_{sem_slug}",
         "pdf_arabic_css": pdf_arabic_extra_css(for_pdf=False),
@@ -2700,6 +2697,10 @@ def build_course_eval_sections_export_context(
             {"البند": "الخصوصية", "القيمة": "لا تُعرض إجابات فردية في التصدير"},
         ],
     }
+    ctx["report_kpis"] = build_export_cover_kpis(ctx)
+    if "preview_hide_names_toggle" not in ctx:
+        ctx["preview_hide_names_toggle"] = not can_preview_survey_respondent_names()
+    return ctx
 
 
 def course_eval_sections_docx_bytes(ctx: dict[str, Any]) -> bytes:
@@ -3466,8 +3467,144 @@ def build_combined_survey_analysis(combined: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _kpi_tone_from_score(score: float | None) -> str:
+    if score is None:
+        return "pending"
+    return classify_item_score(float(score))
+
+
+def build_export_cover_kpis(ctx: dict[str, Any]) -> list[dict[str, Any]]:
+    """بطاقات مؤشر مختصرة لغلاف التقرير."""
+    kpis: list[dict[str, Any]] = []
+    report = ctx.get("report")
+    stats = ctx.get("stats") or {}
+    if report:
+        score = report.get("overall_score_percent")
+        kpis.append(
+            {
+                "label": "النتيجة %",
+                "value": f"{score}%" if score is not None else "—",
+                "tone": _kpi_tone_from_score(score if score is not None else None),
+            }
+        )
+        kpis.append(
+            {
+                "label": "الإجابات",
+                "value": str(report.get("response_count") or 0),
+                "tone": "good" if (report.get("response_count") or 0) else "pending",
+            }
+        )
+        kpis.append(
+            {
+                "label": "التجميع",
+                "value": "مكتمل" if report.get("aggregated") else "ناقص",
+                "tone": "excellent" if report.get("aggregated") else "needs_improvement",
+            }
+        )
+        kpis.append(
+            {
+                "label": "الامتثال",
+                "value": report.get("compliance_status_ar") or "—",
+                "tone": _kpi_tone_from_score(score if score is not None else None),
+            }
+        )
+        return kpis
+
+    if stats:
+        avg = stats.get("avg_score_percent")
+        kpis.append(
+            {
+                "label": "متوسط الشعب %",
+                "value": f"{avg}%" if avg is not None else "—",
+                "tone": _kpi_tone_from_score(avg if avg is not None else None),
+            }
+        )
+        kpis.append(
+            {
+                "label": "الشعب",
+                "value": f"{stats.get('aggregated_count') or 0}/{stats.get('section_count') or 0}",
+                "tone": "excellent" if (stats.get("aggregated_count") or 0) else "pending",
+            }
+        )
+        kpis.append(
+            {
+                "label": "ناقصة",
+                "value": str(stats.get("pending_count") or 0),
+                "tone": "needs_improvement" if (stats.get("pending_count") or 0) else "excellent",
+            }
+        )
+        miss = ctx.get("missing_audit") or {}
+        miss_n = miss.get("missing_sections")
+        if miss_n is None:
+            miss_n = len(miss.get("rows") or [])
+        kpis.append(
+            {
+                "label": "بلا تقييم",
+                "value": str(miss_n or 0),
+                "tone": "needs_improvement" if miss_n else "excellent",
+            }
+        )
+        return kpis
+
+    reports = ctx.get("reports") or []
+    ready = [r for r in reports if r.get("aggregated") and r.get("overall_score_percent") is not None]
+    avg = None
+    if ready:
+        avg = round(sum(float(r["overall_score_percent"]) for r in ready) / len(ready), 1)
+    ce = ctx.get("course_eval") or {}
+    ce_score = ce.get("overall_score_percent")
+    kpis.append(
+        {
+            "label": "متوسط الاستبيانات %",
+            "value": f"{avg}%" if avg is not None else "—",
+            "tone": _kpi_tone_from_score(avg),
+        }
+    )
+    kpis.append(
+        {
+            "label": "جاهزة / الكل",
+            "value": f"{len(ready)}/{len(reports) or 0}",
+            "tone": "excellent" if ready else "pending",
+        }
+    )
+    kpis.append(
+        {
+            "label": "تقييم المقرر %",
+            "value": f"{ce_score}%" if ce_score is not None else "—",
+            "tone": _kpi_tone_from_score(ce_score if ce_score is not None else None),
+        }
+    )
+    secs = ctx.get("course_eval_sections") or []
+    agg_secs = sum(1 for s in secs if s.get("aggregated"))
+    kpis.append(
+        {
+            "label": "شعب مجمّعة",
+            "value": f"{agg_secs}/{len(secs)}" if secs else "—",
+            "tone": "excellent" if agg_secs else "pending",
+        }
+    )
+    return kpis
+
+
+def can_preview_survey_respondent_names(*, user_role: str | None = None) -> bool:
+    """إظهار أسماء المستجيبين في معاينة التقرير — للأدمن الرئيسي / مدير النظام فقط."""
+    from backend.core.auth_roles import _normalize_role
+
+    role = user_role
+    if role is None:
+        try:
+            from flask import has_request_context, session
+
+            if has_request_context():
+                role = session.get("user_role")
+        except Exception:
+            role = None
+    role_n = _normalize_role((role or "").strip())
+    return role_n in ("admin_main", "system_admin")
+
+
 def enrich_survey_export_context(ctx: dict[str, Any], *, for_pdf: bool = False) -> dict[str, Any]:
-    """إثراء سياق التصدير بالتحليل والرسوم."""
+    """إثراء سياق التصدير بالتحليل والرسوم (صور ثابتة للمعاينة والـ PDF)."""
     import logging
 
     from backend.services.survey_report_charts import (
@@ -3483,6 +3620,10 @@ def enrich_survey_export_context(ctx: dict[str, Any], *, for_pdf: bool = False) 
     ctx["pdf_arabic_css_print"] = pdf_arabic_extra_css(for_pdf=True)
     ctx.setdefault("college_name_ar", COLLEGE_NAME_AR)
     ctx.setdefault("export_date", datetime.datetime.now().strftime("%Y-%m-%d"))
+    # لا تُخزَّن for_pdf في ctx — المسارات تمرّرها صراحةً إلى render_template
+    # إظهار الأسماء: أدمن رئيسي / system_admin فقط — باقي الأدوار تبقى مجهولة الهوية
+    if "preview_hide_names_toggle" not in ctx:
+        ctx["preview_hide_names_toggle"] = not can_preview_survey_respondent_names()
 
     if ctx.get("report"):
         report_obj = ctx["report"]
@@ -3490,22 +3631,22 @@ def enrich_survey_export_context(ctx: dict[str, Any], *, for_pdf: bool = False) 
             ctx["analysis"] = build_survey_report_analysis(report_obj)
         if ctx.get("analysis"):
             ctx["chart_data"] = build_chart_data_for_survey(report_obj, ctx.get("analysis"))
-            if for_pdf:
-                try:
-                    ctx["chart_images"] = build_chart_images_for_survey(report_obj, ctx.get("analysis"))
-                except Exception:
-                    log.exception("survey chart_images (single) skipped")
-                    ctx["chart_images"] = {}
+            try:
+                ctx["chart_images"] = build_chart_images_for_survey(report_obj, ctx.get("analysis"))
+            except Exception:
+                log.exception("survey chart_images (single) skipped")
+                ctx["chart_images"] = {}
     elif ctx.get("reports") is not None:
         if not ctx.get("analysis"):
             ctx["analysis"] = build_combined_survey_analysis(ctx)
         ctx["chart_data"] = build_chart_data_for_combined(ctx, ctx.get("analysis"))
-        if for_pdf:
-            try:
-                ctx["chart_images"] = build_chart_images_for_combined(ctx, ctx.get("analysis"))
-            except Exception:
-                log.exception("survey chart_images (combined) skipped")
-                ctx["chart_images"] = {}
+        try:
+            ctx["chart_images"] = build_chart_images_for_combined(ctx, ctx.get("analysis"))
+        except Exception:
+            log.exception("survey chart_images (combined) skipped")
+            ctx["chart_images"] = {}
+
+    ctx["report_kpis"] = build_export_cover_kpis(ctx)
     return ctx
 
 
@@ -3662,6 +3803,8 @@ def prepare_single_survey_pdf_context(
     sem_slug = (report.get("semester") or "report").replace(" ", "_")[:40]
     ctx = {
         "report": report,
+        "semester": report.get("semester"),
+        "department_label": report.get("department_label") or _department_label(conn, department_id),
         "title": f"تقرير {report.get('title_ar') or code}",
         "metadata_rows": [
             {"البند": "الفصل الدراسي", "القيمة": report.get("semester")},
@@ -3720,6 +3863,8 @@ def prepare_course_eval_section_pdf_context(
     report["scope_note_ar"] = " — ".join(scope_bits)
     ctx = {
         "report": report,
+        "semester": report.get("semester") or sem,
+        "department_label": report.get("department_name") or report.get("department_label"),
         "title": f"تقرير {report.get('title_ar') or 'تقييم المقرر والأستاذ'}",
         "metadata_rows": [
             {"البند": "الفصل الدراسي", "القيمة": report.get("semester")},
@@ -3785,6 +3930,8 @@ def prepare_course_eval_by_course_pdf_context(
     )
     ctx = {
         "report": report,
+        "semester": report.get("semester") or sem,
+        "department_label": report.get("department_name") or report.get("department_label"),
         "title": f"تقرير {report.get('title_ar') or 'تقييم المقرر والأستاذ'}",
         "metadata_rows": [
             {"البند": "الفصل الدراسي", "القيمة": report.get("semester")},

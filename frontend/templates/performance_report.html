@@ -7,80 +7,123 @@
   <link href="/static/vendor/bootstrap/bootstrap.rtl.min.css" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
   <style>
-    @media print {
-      body * {
-        visibility: hidden;
-      }
-      main.container-main, main.container-main * {
-        visibility: visible;
-      }
-      main.container-main {
-        position: absolute;
-        left: 0;
-        top: 0;
-        width: 100%;
-      }
-      nav.app-navbar, header.app-topbar, #msgBox, #statusFilter, #enrollmentFilter, #excludeInactive, #excludeNoGrades, #studentPick, #searchInput, #sortSelect, #btnPrint, #btnExport, #btnExportPdf, #btnExportDocx, #btnEditRules {
-        display: none !important;
-      }
+    .perf-page { --pf-ink:#0f2744; --pf-muted:#5b6b7c; --pf-line:#d7dee8; --pf-accent:#003366; }
+    .perf-page .page-subtitle { color: var(--pf-muted); }
+    .perf-chip {
+      display: inline-flex; align-items: center; gap: .3rem;
+      padding: .2rem .65rem; border-radius: .4rem;
+      background: #eef2f7; font-size: .78rem; color: #1a1a1a; border: 1px solid var(--pf-line);
     }
-    /* تحسين ظهور زر الفرصة الاستثنائية داخل عمود ضيق */
+    .perf-stat {
+      display:inline-flex; align-items:center; gap:.4rem;
+      padding:.35rem .75rem; border-radius:.5rem; background:#fff;
+      border:1px solid var(--pf-line); font-size:.8rem; color:var(--pf-ink); font-weight:700;
+    }
+    .perf-stat .n { font-variant-numeric: tabular-nums; direction:ltr; unicode-bidi:isolate; }
+    .perf-stat.is-good { border-color:#86efac; background:#f0fdf4; }
+    .perf-stat.is-warn { border-color:#fde68a; background:#fffbeb; }
+    .perf-stat.is-danger { border-color:#fca5a5; background:#fef2f2; }
+    .perf-stat.is-muted { border-color:#cbd5e1; background:#f8fafc; color:#475569; }
+    .perf-top-list { max-height: 260px; overflow:auto; }
+    .perf-top-list .list-group-item { font-size: .85rem; }
     .btn-extra{
-      white-space: normal;      /* السماح بتقسيم السطر للنص الطويل */
-      width: 100%;              /* يجعل الزر بعرض العمود لسهولة القراءة */
-      text-align: center;       /* توسيط النص داخل الزر */
-    }
-    /* تحسين ظهور حالة الطالب (النص قد يكون طويلاً جداً) */
-    #perfTable td .badge{
-      white-space: normal;      /* يسمح بالتفاف النص داخل الشارة */
-      line-height: 1.2;
-      display: inline-block;    /* يحافظ على الالتفاف داخل حدود الشارة */
-      max-width: 240px;         /* يمنع تمدد الصف أفقياً بشكل مبالغ */
+      white-space: normal;
+      width: 100%;
       text-align: center;
     }
-    /* اجعل عمود "حالة الطالب" مرناً وواسعاً قدر الإمكان */
+    #perfTable td .badge{
+      white-space: normal;
+      line-height: 1.2;
+      display: inline-block;
+      max-width: 240px;
+      text-align: center;
+    }
     #perfTable th:nth-child(10),
     #perfTable td:nth-child(10){
       min-width: 200px;
+    }
+    @media print {
+      body * { visibility: hidden; }
+      main.container-main, main.container-main * { visibility: visible; }
+      main.container-main { position: absolute; left: 0; top: 0; width: 100%; }
+      nav.app-navbar, header.app-topbar,
+      #msgBox, #statusFilter, #enrollmentFilter, #excludeInactive, #excludeNoGrades,
+      #studentPick, #searchInput, #sortSelect, #btnPrint, #btnExport, #btnExportPdf, #btnExportDocx,
+      #btnEditRules, #perfFiltersCard, #perfTopRow, #perfJumpDept, #perfModeChips { display: none !important; }
     }
   </style>
 </head>
 <body>
   {% include "base_nav.html" %}
-  <main class="container-main container-1100">
-    <div class="page-header mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+  <main class="container-main container-1400 theme-formal perf-page">
+    <div class="page-header mb-3 d-flex justify-content-between align-items-start flex-wrap gap-2">
       <div>
-        <h1 class="page-title">تقرير أداء الطلبة</h1>
-        <p class="page-subtitle">عرض معدلات الفصول الأخيرة، المعدل التراكمي، الوحدات المنجزة، وحالة الإنذار الأكاديمي</p>
+        <h1 class="page-title h4 mb-1">تقرير أداء الطلبة</h1>
+        <p class="page-subtitle mb-2" id="perfSubtitle">معدلات الفصول، المعدل التراكمي، الوحدات، وحالة الإنذار الأكاديمي ضمن نطاقك</p>
+        <div class="d-flex flex-wrap gap-1" id="perfModeChips">
+          <span class="perf-chip" id="perfModeChip">تقارير القسم · أداء الطلبة</span>
+          <span class="perf-chip d-none" id="perfTermChip"></span>
+          <span class="perf-chip d-none" id="perfDeptChip"></span>
+        </div>
       </div>
       <div class="d-flex flex-wrap gap-2">
-        <button id="btnEditRules" class="btn btn-outline-info btn-sm d-none">
-          تعديل لائحة الإنذارات والفصل
-        </button>
+        <a href="/department_reports" class="btn btn-outline-secondary btn-sm" id="perfJumpDept">تقارير القسم</a>
+        <button type="button" class="btn btn-outline-info btn-sm" onclick="PageGuide.open()">دليل الاستخدام</button>
+        <button id="btnEditRules" type="button" class="btn btn-outline-info btn-sm d-none">تعديل لائحة الإنذارات والفصل</button>
       </div>
     </div>
 
-    <div class="card mb-3 filter-section">
+    <div class="d-flex flex-wrap gap-1 mb-3" id="perfStats" aria-live="polite"></div>
+
+    <div class="row g-3 mb-3 d-none" id="perfTopRow">
+      <div class="col-md-6">
+        <div class="card shadow-sm h-100">
+          <div class="card-header bg-white py-2 d-flex justify-content-between align-items-center">
+            <strong>المتفوقون تراكمياً</strong>
+            <span class="small text-muted" id="cumTopMeta">أعلى 10</span>
+          </div>
+          <div class="card-body p-0">
+            <div class="list-group list-group-flush perf-top-list" id="cumTopList"></div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="card shadow-sm h-100">
+          <div class="card-header bg-white py-2 d-flex justify-content-between align-items-center">
+            <strong>متفوقو الفصل الحالي</strong>
+            <span class="small text-muted" id="semTopMeta">حسب وحدات الفصل</span>
+          </div>
+          <div class="card-body p-0">
+            <div class="list-group list-group-flush perf-top-list" id="semTopList"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card mb-3 filter-section shadow-sm" id="perfFiltersCard">
+      <div class="card-header bg-white py-2"><strong>تصفية وفرز</strong></div>
       <div class="card-body row g-2 align-items-end">
         <div class="col-md-3">
-          <label class="form-label">تصفية حسب الحالة</label>
+          <label class="form-label" for="statusFilter">تصفية حسب الحالة</label>
           <select id="statusFilter" class="form-select form-select-sm">
             <option value="">كل الحالات</option>
             <option value="good">سليم أكاديمياً</option>
-            <option value="warning_1">إنذار أول</option>
-            <option value="warning_2">إنذار ثانٍ</option>
-            <option value="warning_3">أكثر من إنذارين</option>
+            <option value="warning_1">إنذار (1)</option>
+            <option value="warning_2">إنذار (2)</option>
+            <option value="warning_3">إنذار (3)</option>
+            <option value="dismissal_risk">معرّض للفصل</option>
             <option value="no_data">لا توجد بيانات درجات</option>
             <option value="withdrawn">سحب ملف</option>
             <option value="suspended">إيقاف قيد</option>
+            <option value="graduated">خريج</option>
           </select>
         </div>
         <div class="col-md-3">
-          <label class="form-label">بحث بالاسم أو الرقم</label>
+          <label class="form-label" for="searchInput">بحث بالاسم أو الرقم</label>
           <input id="searchInput" class="form-control form-control-sm" placeholder="اكتب جزءاً من الاسم أو الرقم">
         </div>
         <div class="col-md-3">
-          <label class="form-label">فرز حسب</label>
+          <label class="form-label" for="sortSelect">فرز حسب</label>
           <select id="sortSelect" class="form-select form-select-sm">
             <option value="student_id">الرقم الدراسي</option>
             <option value="cumulative_gpa_desc">المعدل التراكمي (تنازلي)</option>
@@ -89,7 +132,7 @@
           </select>
         </div>
         <div class="col-md-3">
-          <label class="form-label">حالة القيد</label>
+          <label class="form-label" for="enrollmentFilter">حالة القيد</label>
           <select id="enrollmentFilter" class="form-select form-select-sm">
             <option value="">كل حالات القيد</option>
             <option value="active">مسجّل</option>
@@ -103,23 +146,27 @@
           </div>
           <div class="form-check mt-1">
             <input class="form-check-input" type="checkbox" id="excludeNoGrades">
-            <label class="form-check-label small" for="excludeNoGrades">استثناء من لم يُدخل كشف درجاته (لا فصول في السجل)</label>
+            <label class="form-check-label small" for="excludeNoGrades">استثناء من لم يُدخل كشف درجاته</label>
           </div>
         </div>
         <div class="col-md-3">
-          <label class="form-label">اختيار طلبة محددين (اختياري)</label>
+          <label class="form-label" for="studentPick">اختيار طلبة محددين (اختياري)</label>
           <select id="studentPick" class="form-select form-select-sm" multiple size="4" title="استخدم Ctrl لاختيار أكثر من طالب"></select>
         </div>
-        <div class="col-md-12 text-end d-flex flex-column flex-md-row justify-content-md-end gap-2 mt-3 mt-md-0 flex-wrap">
-          <button id="btnPrint" class="btn btn-outline-dark btn-sm">طباعة التقرير</button>
-          <button id="btnExport" class="btn btn-outline-secondary btn-sm">تصدير Excel</button>
-          <button id="btnExportPdf" class="btn btn-outline-danger btn-sm">تصدير PDF (رسمي)</button>
-          <button id="btnExportDocx" class="btn btn-outline-primary btn-sm">تصدير Word (رسمي)</button>
+        <div class="col-md-9 text-end d-flex flex-column flex-md-row justify-content-md-end gap-2 mt-2 flex-wrap">
+          <button id="btnPrint" type="button" class="btn btn-outline-dark btn-sm">طباعة التقرير</button>
+          <button id="btnExport" type="button" class="btn btn-outline-secondary btn-sm">تصدير Excel</button>
+          <button id="btnExportPdf" type="button" class="btn btn-outline-danger btn-sm">تصدير PDF (رسمي)</button>
+          <button id="btnExportDocx" type="button" class="btn btn-outline-primary btn-sm">تصدير Word (رسمي)</button>
         </div>
       </div>
     </div>
 
-    <div class="card chart-container">
+    <div class="card chart-container shadow-sm">
+      <div class="card-header bg-white py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <strong>جدول الأداء</strong>
+        <span class="small text-muted" id="perfTableMeta"></span>
+      </div>
       <div class="card-body">
         <div id="msgBox" class="mb-2"></div>
         <div class="table-responsive">
@@ -150,10 +197,19 @@
   <script>
     let RAW_STUDENTS = [];
     let CURRENT_ROLE = null;
+    let REPORT_META = {};
+    let SEM_TOP = [];
+    let CUM_TOP = [];
+    let DEPARTMENTS = [];
 
     function showMsg(text, type = 'info') {
       const box = document.getElementById('msgBox');
+      if (!box) return;
       box.innerHTML = text ? `<div class="alert alert-${type} py-1 px-2 mb-0">${text}</div>` : '';
+    }
+
+    function esc(s){
+      return String(s ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
     }
 
     function formatGpa(val) {
@@ -173,8 +229,133 @@
       const t = (r.status_changed_term || '').trim();
       const y = (r.status_changed_year || '').trim();
       if (t && y) return `${t} — ${y}`;
-      const one = t || y;
-      return one || '—';
+      return t || y || '—';
+    }
+
+    function canManageExtraChance() {
+      return CURRENT_ROLE === 'admin' || CURRENT_ROLE === 'admin_main' || CURRENT_ROLE === 'system_admin';
+    }
+
+    function applyRoleChrome() {
+      const chip = document.getElementById('perfModeChip');
+      const sub = document.getElementById('perfSubtitle');
+      const termChip = document.getElementById('perfTermChip');
+      const deptChip = document.getElementById('perfDeptChip');
+      const isHod = CURRENT_ROLE === 'head_of_department';
+      if (chip) {
+        chip.textContent = isHod
+          ? 'رئيس القسم · أداء طلبة القسم'
+          : (CURRENT_ROLE === 'supervisor' || CURRENT_ROLE === 'instructor')
+            ? 'مشرف / أستاذ · نطاق مقيّد'
+            : 'تقارير الكلية · أداء الطلبة';
+      }
+      if (sub) {
+        sub.textContent = isHod
+          ? 'متابعة إنذارات القسم، المعدلات، والمتفوقين — ضمن نطاق قسمك فقط'
+          : 'عرض معدلات الفصول الأخيرة، المعدل التراكمي، الوحدات المنجزة، وحالة الإنذار الأكاديمي';
+      }
+      const term = (REPORT_META.current_term || '').trim();
+      if (termChip) {
+        if (term) {
+          termChip.textContent = `الفصل الحالي: ${term}`;
+          termChip.classList.remove('d-none');
+        } else {
+          termChip.classList.add('d-none');
+        }
+      }
+      if (deptChip) {
+        const names = (DEPARTMENTS || []).map(d => (d.name || '').trim()).filter(Boolean);
+        if (names.length === 1) {
+          deptChip.textContent = `النطاق: ${names[0]}`;
+          deptChip.classList.remove('d-none');
+        } else if (names.length > 1) {
+          deptChip.textContent = `أقسام في التقرير: ${names.length}`;
+          deptChip.classList.remove('d-none');
+        } else {
+          deptChip.classList.add('d-none');
+        }
+      }
+      const btnEdit = document.getElementById('btnEditRules');
+      if (btnEdit) {
+        btnEdit.classList.toggle('d-none', !canManageExtraChance());
+      }
+    }
+
+    function renderStats() {
+      const el = document.getElementById('perfStats');
+      if (!el) return;
+      const rows = RAW_STUDENTS;
+      const n = rows.length;
+      const by = (code) => rows.filter(r => r.status_code === code).length;
+      const active = rows.filter(r => (r.enrollment_status || 'active') === 'active').length;
+      const warn = by('warning_1') + by('warning_2') + by('warning_3');
+      const dismiss = by('dismissal_risk');
+      el.innerHTML = `
+        <span class="perf-stat">الكل: <span class="n">${n}</span></span>
+        <span class="perf-stat is-muted">مسجّلون: <span class="n">${active}</span></span>
+        <span class="perf-stat is-good">سليم: <span class="n">${by('good')}</span></span>
+        <span class="perf-stat is-warn">إنذارات: <span class="n">${warn}</span></span>
+        <span class="perf-stat is-danger">إنذار 1: <span class="n">${by('warning_1')}</span></span>
+        <span class="perf-stat is-danger">إنذار 2-3: <span class="n">${by('warning_2') + by('warning_3')}</span></span>
+        <span class="perf-stat is-danger">معرّض للفصل: <span class="n">${dismiss}</span></span>
+        <span class="perf-stat is-muted">خريجون: <span class="n">${by('graduated')}</span></span>
+      `;
+    }
+
+    function renderTopLists() {
+      const row = document.getElementById('perfTopRow');
+      const cumEl = document.getElementById('cumTopList');
+      const semEl = document.getElementById('semTopList');
+      if (!row || !cumEl || !semEl) return;
+      const show = (CUM_TOP && CUM_TOP.length) || (SEM_TOP && SEM_TOP.length);
+      row.classList.toggle('d-none', !show);
+
+      function fill(listEl, items, emptyText) {
+        if (!items || !items.length) {
+          listEl.innerHTML = `<div class="list-group-item text-muted small">${esc(emptyText)}</div>`;
+          return;
+        }
+        listEl.innerHTML = items.map((s, i) => {
+          const sid = esc(s.student_id || '');
+          const name = esc(s.student_name || '');
+          const gpa = formatGpa(
+            s.semester_gpa != null ? s.semester_gpa
+              : (s.cumulative_gpa != null ? s.cumulative_gpa : s.gpa)
+          );
+          const units = s.semester_units != null ? s.semester_units
+            : (s.completed_units != null ? s.completed_units : (s.units != null ? s.units : '—'));
+          return `<button type="button" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center gap-2" data-focus-sid="${sid}">
+            <span><span class="text-muted ms-1">${i + 1}.</span> ${sid} — ${name}</span>
+            <span class="small" dir="ltr">${gpa} · ${esc(units)} و</span>
+          </button>`;
+        }).join('');
+        listEl.querySelectorAll('[data-focus-sid]').forEach(btn => {
+          btn.addEventListener('click', () => focusStudent(btn.getAttribute('data-focus-sid') || ''));
+        });
+      }
+
+      fill(cumEl, CUM_TOP, 'لا متفوقين تراكميين ضمن النطاق الحالي.');
+      const minU = REPORT_META.semester_honor_min_units;
+      const semMeta = document.getElementById('semTopMeta');
+      if (semMeta) {
+        semMeta.textContent = minU != null
+          ? `حد أدنى ${minU} وحدة في الفصل`
+          : 'حسب وحدات الفصل';
+      }
+      fill(semEl, SEM_TOP, 'لا متفوقين للفصل الحالي (تحقق من الوحدات أو الفصل الحالي).');
+    }
+
+    function focusStudent(sid) {
+      const id = (sid || '').trim();
+      if (!id) return;
+      const search = document.getElementById('searchInput');
+      if (search) search.value = id;
+      const pick = document.getElementById('studentPick');
+      if (pick) {
+        Array.from(pick.options).forEach(o => { o.selected = (o.value === id); });
+      }
+      renderTable();
+      document.getElementById('perfTable')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
     function getFilteredRows() {
@@ -223,7 +404,6 @@
         if (sortBy === 'completed_units_desc') {
           return (b.completed_units || 0) - (a.completed_units || 0);
         }
-        // default: student_id asc
         return (a.student_id || '').localeCompare(b.student_id || '');
       });
       return rows;
@@ -232,6 +412,8 @@
     function renderTable() {
       const tbody = document.querySelector('#perfTable tbody');
       const rows = getFilteredRows();
+      const meta = document.getElementById('perfTableMeta');
+      if (meta) meta.textContent = `${rows.length} من ${RAW_STUDENTS.length} طالب`;
 
       tbody.innerHTML = '';
       if (!rows.length) {
@@ -248,32 +430,45 @@
         else if (r.status_code === 'warning_1') badgeClass = 'warning';
         else if (r.status_code === 'warning_2') badgeClass = 'danger';
         else if (r.status_code === 'warning_3') badgeClass = 'dark';
+        else if (r.status_code === 'dismissal_risk') badgeClass = 'danger';
         else if (r.status_code === 'suspended') badgeClass = 'danger';
         else if (r.status_code === 'withdrawn') badgeClass = 'secondary';
+        else if (r.status_code === 'graduated') badgeClass = 'primary';
         else if (r.status_code === 'no_data') badgeClass = 'light text-dark';
 
         const lastLabel = r.last_semester
-          ? `${r.last_semester} (${formatGpa(r.last_semester_gpa)})`
+          ? `${esc(r.last_semester)} (${formatGpa(r.last_semester_gpa)})`
           : '—';
         const prevLabel = r.prev_semester
-          ? `${r.prev_semester} (${formatGpa(r.prev_semester_gpa)})`
+          ? `${esc(r.prev_semester)} (${formatGpa(r.prev_semester_gpa)})`
           : '—';
 
+        const semLim = r.semester_warning_limit != null ? r.semester_warning_limit : 4;
+        const cumLim = r.cumulative_warning_limit != null ? r.cumulative_warning_limit : 3;
+        const semN = Number(r.semester_warning_count || 0);
+        const cumN = Number(r.cumulative_warning_count || 0);
+        const countBits = [];
+        if (semN > 0) countBits.push(`فصلي ${semN}/${semLim}`);
+        if (cumN > 0) countBits.push(`تراكمي ${cumN}/${cumLim}`);
+        const countBadge = countBits.length
+          ? `<span class="badge bg-secondary-subtle text-dark border" title="عدد الإنذارات المتتالية الحالية">${esc(countBits.join(' · '))}</span>`
+          : '';
+
         const extraBadge = r.extra_chance
-          ? `<span class="badge bg-info text-dark" title="${r.extra_chance_note || 'فرصة استثنائية سارية'}">فرصة استثنائية</span>`
+          ? `<span class="badge bg-info text-dark" title="${esc(r.extra_chance_note || 'فرصة استثنائية سارية')}">فرصة استثنائية</span>`
           : '';
 
         let extraActions = '';
-        if (CURRENT_ROLE === 'admin') {
+        if (canManageExtraChance()) {
           if (r.extra_chance) {
             extraActions = `
-              <button type="button" class="btn btn-sm btn-outline-danger btn-extra" data-sid="${r.student_id}" data-active="0">
+              <button type="button" class="btn btn-sm btn-outline-danger btn-extra" data-sid="${esc(r.student_id)}" data-active="0">
                 إلغاء الفرصة
               </button>
             `;
           } else {
             extraActions = `
-              <button type="button" class="btn btn-sm btn-outline-primary btn-extra" data-sid="${r.student_id}" data-active="1">
+              <button type="button" class="btn btn-sm btn-outline-primary btn-extra" data-sid="${esc(r.student_id)}" data-active="1">
                 منح فرصة استثنائية
               </button>
             `;
@@ -281,16 +476,21 @@
         }
 
         tr.innerHTML = `
-          <td class="mono">${r.student_id}</td>
-          <td>${r.student_name || ''}</td>
-          <td>${r.join_year || ''}</td>
-          <td>${enrollmentLabelAr(r.enrollment_status)}</td>
-          <td>${statusActionPeriodDisplay(r)}</td>
+          <td class="mono" dir="ltr">${esc(r.student_id)}</td>
+          <td>${esc(r.student_name || '')}</td>
+          <td dir="ltr">${esc(r.join_year || '')}</td>
+          <td>${esc(enrollmentLabelAr(r.enrollment_status))}</td>
+          <td>${esc(statusActionPeriodDisplay(r))}</td>
           <td>${lastLabel}</td>
           <td>${prevLabel}</td>
-          <td>${formatGpa(r.cumulative_gpa)}</td>
-          <td>${r.completed_units || 0}</td>
-          <td><span class="badge bg-${badgeClass}">${r.status_label}</span></td>
+          <td dir="ltr">${formatGpa(r.cumulative_gpa)}</td>
+          <td dir="ltr">${r.completed_units || 0}</td>
+          <td>
+            <div class="d-flex flex-column gap-1 align-items-start">
+              <span class="badge bg-${badgeClass}" title="${esc(r.status_label || '')}">${esc(r.status_label)}</span>
+              ${countBadge}
+            </div>
+          </td>
           <td>
             <div class="d-flex flex-column gap-1">
               ${extraBadge}
@@ -301,7 +501,7 @@
         tbody.appendChild(tr);
       });
 
-      if (CURRENT_ROLE === 'admin') {
+      if (canManageExtraChance()) {
         document.querySelectorAll('.btn-extra').forEach(btn => {
           btn.addEventListener('click', async (ev) => {
             const sid = ev.currentTarget.dataset.sid;
@@ -357,19 +557,37 @@
       return '/performance/export' + (qs ? `?${qs}` : '');
     }
 
+    function applyQueryPrefill() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const sid = (params.get('student_id') || '').trim();
+        if (!sid) return;
+        const search = document.getElementById('searchInput');
+        if (search) search.value = sid;
+        const pick = document.getElementById('studentPick');
+        if (pick) {
+          Array.from(pick.options).forEach(o => { o.selected = (o.value === sid); });
+        }
+      } catch (_e) {}
+    }
+
     async function loadReport() {
       showMsg('جارٍ تحميل تقرير الأداء...', 'info');
       try {
         const auth = await apiGet('/auth/check');
         CURRENT_ROLE = auth.role || null;
-        if (CURRENT_ROLE === 'admin') {
-          const btnEdit = document.getElementById('btnEditRules');
-          if (btnEdit) btnEdit.style.display = 'inline-block';
-        }
         const data = await apiGet('/performance/report');
         RAW_STUDENTS = Array.isArray(data.students) ? data.students : [];
+        REPORT_META = data.meta || {};
+        SEM_TOP = Array.isArray(data.semester_top_students) ? data.semester_top_students : [];
+        CUM_TOP = Array.isArray(data.cumulative_top_students) ? data.cumulative_top_students : [];
+        DEPARTMENTS = Array.isArray(data.departments) ? data.departments : [];
+        applyRoleChrome();
+        renderStats();
+        renderTopLists();
         syncStudentPickOptions();
-        showMsg(`تم تحميل بيانات ${RAW_STUDENTS.length} طالب/ـة.`, 'success');
+        applyQueryPrefill();
+        showMsg(`تم تحميل بيانات ${RAW_STUDENTS.length} طالب/ـة ضمن النطاق.`, 'success');
         renderTable();
       } catch (e) {
         console.error(e);
@@ -378,6 +596,15 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
+      // افتراضي مفيد لرئيس القسم: إخفاء الخريجين وسحب الملف لتركيز المتابعة
+      try {
+        const params = new URLSearchParams(window.location.search);
+        if (!params.has('include_inactive')) {
+          const ex = document.getElementById('excludeInactive');
+          if (ex) ex.checked = true;
+        }
+      } catch (_e) {}
+
       loadReport();
       document.getElementById('statusFilter').addEventListener('change', renderTable);
       document.getElementById('enrollmentFilter').addEventListener('change', renderTable);
@@ -386,38 +613,12 @@
       document.getElementById('studentPick').addEventListener('change', renderTable);
       document.getElementById('sortSelect').addEventListener('change', renderTable);
       document.getElementById('searchInput').addEventListener('input', debounce(renderTable, 200));
-      const btnPrint = document.getElementById('btnPrint');
-      if (btnPrint) {
-        btnPrint.addEventListener('click', () => {
-          window.print();
-        });
-      }
-      const btnExport = document.getElementById('btnExport');
-      if (btnExport) {
-        btnExport.addEventListener('click', () => {
-          window.open(buildExportUrl('xlsx'), '_blank');
-        });
-      }
-      const btnPdf = document.getElementById('btnExportPdf');
-      if (btnPdf) {
-        btnPdf.addEventListener('click', () => {
-          window.open(buildExportUrl('pdf'), '_blank');
-        });
-      }
-      const btnDocx = document.getElementById('btnExportDocx');
-      if (btnDocx) {
-        btnDocx.addEventListener('click', () => {
-          window.open(buildExportUrl('docx'), '_blank');
-        });
-      }
-      const btnEdit = document.getElementById('btnEditRules');
-      if (btnEdit) {
-        btnEdit.addEventListener('click', () => {
-          window.location.href = '/academic_rules_page';
-        });
-      }
+      document.getElementById('btnPrint')?.addEventListener('click', () => window.print());
+      document.getElementById('btnExport')?.addEventListener('click', () => window.open(buildExportUrl('xlsx'), '_blank'));
+      document.getElementById('btnExportPdf')?.addEventListener('click', () => window.open(buildExportUrl('pdf'), '_blank'));
+      document.getElementById('btnExportDocx')?.addEventListener('click', () => window.open(buildExportUrl('docx'), '_blank'));
+      document.getElementById('btnEditRules')?.addEventListener('click', () => { window.location.href = '/academic_rules_page'; });
     });
   </script>
 </body>
 </html>
-

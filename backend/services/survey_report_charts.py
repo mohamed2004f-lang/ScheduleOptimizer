@@ -250,11 +250,81 @@ def build_chart_images_for_survey(
     }
 
 
-def build_chart_images_for_combined(
-    combined: dict[str, Any],
+def render_roles_bar_png(labels: list[str], values: list[float]) -> str | None:
+    if not labels or not values:
+        return None
+    plt = _require_matplotlib()
+    fig, ax = plt.subplots(figsize=(7, max(3.2, len(labels) * 0.45)), dpi=140)
+    y_pos = range(len(labels))
+    rtl_labels = [_rtl_text(l) for l in labels]
+    ax.barh(list(y_pos), values, color="#6f42c1", height=0.6)
+    ax.set_yticks(list(y_pos))
+    ax.set_yticklabels(rtl_labels, fontsize=9)
+    ax.set_xlim(0, 100)
+    ax.set_xlabel(_rtl_text("متوسط %"), fontsize=9)
+    ax.set_title(_rtl_text("متوسط حسب فئة المستجيب"), fontsize=11)
+    ax.invert_yaxis()
+    fig.tight_layout()
+    return _fig_to_b64(fig)
+
+
+def build_chart_data_for_sections(
+    sections: list[dict[str, Any]],
+    analysis: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """بيانات رسوم لتقرير تقييم المقررات حسب الشعبة."""
+    from backend.services.survey_analytics import classify_item_score
+
+    scored = [
+        s
+        for s in (sections or [])
+        if s.get("aggregated") and s.get("overall_score_percent") is not None
+    ]
+    if not scored and not (analysis or {}).get("distribution_rows"):
+        return {"has_data": False}
+
+    buckets: dict[str, list[dict]] = {k: [] for k in ITEM_CLASS_BUCKET_ORDER}
+    for s in scored:
+        cls = classify_item_score(float(s["overall_score_percent"]))
+        buckets[cls].append(s)
+
+    dist_labels = [
+        ITEM_CLASS_DISTRIBUTION_LABELS[k]
+        for k in ITEM_CLASS_BUCKET_ORDER
+        if buckets[k]
+    ]
+    dist_values = [len(buckets[k]) for k in ITEM_CLASS_BUCKET_ORDER if buckets[k]]
+    dist_colors = [ITEM_CLASS_CHART_COLORS[k] for k in ITEM_CLASS_BUCKET_ORDER if buckets[k]]
+
+    sorted_secs = sorted(scored, key=lambda x: float(x["overall_score_percent"]), reverse=True)
+    survey_labels = [
+        _truncate_label(
+            f"{s.get('course_name') or '—'} ({s.get('section_id') or '—'})",
+            48,
+        )
+        for s in sorted_secs[:18]
+    ]
+    survey_values = [float(s["overall_score_percent"]) for s in sorted_secs[:18]]
+
+    return {
+        "has_data": bool(scored or dist_values),
+        "distribution": {
+            "labels": dist_labels,
+            "values": dist_values,
+            "colors": dist_colors,
+        },
+        "surveys": {
+            "labels": survey_labels,
+            "values": survey_values,
+        },
+    }
+
+
+def build_chart_images_for_sections(
+    sections: list[dict[str, Any]],
     analysis: dict[str, Any] | None = None,
 ) -> dict[str, str | None]:
-    chart_data = build_chart_data_for_combined(combined, analysis)
+    chart_data = build_chart_data_for_sections(sections, analysis)
     if not chart_data.get("has_data"):
         return {}
     dist = chart_data.get("distribution") or {}
@@ -268,6 +338,33 @@ def build_chart_images_for_combined(
         "surveys_bar": render_surveys_bar_png(
             surveys.get("labels") or [],
             surveys.get("values") or [],
+        ),
+    }
+
+
+def build_chart_images_for_combined(
+    combined: dict[str, Any],
+    analysis: dict[str, Any] | None = None,
+) -> dict[str, str | None]:
+    chart_data = build_chart_data_for_combined(combined, analysis)
+    if not chart_data.get("has_data"):
+        return {}
+    dist = chart_data.get("distribution") or {}
+    surveys = chart_data.get("surveys") or {}
+    roles = chart_data.get("roles") or {}
+    return {
+        "distribution": render_distribution_doughnut_png(
+            dist.get("labels") or [],
+            dist.get("values") or [],
+            dist.get("colors") or [],
+        ),
+        "surveys_bar": render_surveys_bar_png(
+            surveys.get("labels") or [],
+            surveys.get("values") or [],
+        ),
+        "roles": render_roles_bar_png(
+            roles.get("labels") or [],
+            roles.get("values") or [],
         ),
     }
 

@@ -7,6 +7,22 @@
   <link href="/static/vendor/bootstrap/bootstrap.rtl.min.css" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
   <style>
+    .reg-page .form-label { color: #1a1a1a !important; font-weight: 700; }
+    .reg-page .page-subtitle { color: #475569; }
+    .reg-subnav a.active { background: #003366; color: #fff !important; border-color: #003366; }
+    .reg-chip {
+      display: inline-flex; align-items: center; gap: .3rem;
+      padding: .2rem .65rem; border-radius: .4rem;
+      background: #eef2f7; font-size: .78rem; color: #1a1a1a; border: 1px solid #d7dee8;
+    }
+    .reg-page #stats .badge { font-weight: 700; }
+    .reg-page .student-row {
+      border: 1px solid #e2e8f0; border-radius: .65rem; margin-bottom: .55rem;
+      background: #fff; padding: .85rem !important;
+    }
+    .reg-page .student-row:hover { border-color: #b6c6da; box-shadow: 0 2px 10px rgba(15,39,68,.06); }
+    .reg-page .list-group { gap: 0; }
+    .reg-tools .btn { font-weight: 600; }
     .student-actions{
       width: 205px;
       min-width: 205px;
@@ -47,24 +63,37 @@
 const WITHDRAWN_MODE = {{ 'true' if withdrawn_mode else 'false' }};
 </script>
 
-<main class="container-main container-1100">
-  <div class="page-header">
+<main class="container-main container-1400 theme-formal reg-page">
+  <div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
     <div>
-      <h1 class="page-title">{% if withdrawn_mode %}قائمة سحب الملف{% else %}إدارة التسجيل{% endif %}</h1>
-      <p class="page-subtitle">
+      <h1 class="page-title h4 mb-1">{% if withdrawn_mode %}قائمة سحب الملف{% else %}إدارة التسجيل{% endif %}</h1>
+      <p class="page-subtitle mb-2">
         {% if withdrawn_mode %}
-        الطلبة بحالة سحب الملف مع إمكانية إعادتهم إلى حالة "مسجّل قيد"
+        الطلبة بحالة سحب الملف مع إمكانية إعادتهم إلى حالة «مسجّل قيد»
         {% else %}
-        عرض التسجيلات وتعديلها (إداري)، وإرسال طلبات إضافة/إسقاط (طالب)
+        عرض التسجيلات الفعلية وتعديلها واستيرادها وتصديرها ضمن نطاق قسمك
         {% endif %}
       </p>
+      {% if not withdrawn_mode %}
+      <div class="d-flex flex-wrap gap-1 mb-2 reg-subnav">
+        <a class="btn btn-sm btn-primary active" href="/registrations_form">التسجيلات الفعلية</a>
+        <a class="btn btn-sm btn-outline-primary" href="/enrollment_plans">تنزيل وإضافة وإسقاط</a>
+        <a class="btn btn-sm btn-outline-primary" href="/registration_requests_page">طلبات الإضافة/الإسقاط</a>
+        <a class="btn btn-sm btn-outline-primary" href="/add_drop_forms_page">نماذج الإسقاط والإضافة</a>
+      </div>
+      {% endif %}
+      <div class="d-flex flex-wrap gap-1">
+        <span class="reg-chip">شؤون الطلبة · إدارة التسجيل</span>
+        <span class="reg-chip">الفصل من تشغيل الفصل</span>
+      </div>
     </div>
-    <div class="d-flex gap-2">
-      <button class="btn btn-outline-info btn-sm" onclick="PageGuide.open()">❓ دليل الاستخدام</button>
+    <div class="d-flex gap-2 flex-wrap">
+      <button type="button" class="btn btn-outline-info btn-sm" onclick="PageGuide.open()">دليل الاستخدام</button>
       {% if withdrawn_mode %}
-        <a href="/registrations_form" class="btn btn-outline-primary btn-sm">العودة إلى قائمة التسجيلات</a>
+        <a href="/registrations_form" class="btn btn-outline-primary btn-sm">العودة إلى إدارة التسجيل</a>
       {% else %}
         <a href="/withdrawn_file_list" class="btn btn-outline-secondary btn-sm">قائمة سحب الملف</a>
+        <a href="/term_ops" class="btn btn-outline-secondary btn-sm">تشغيل الفصل</a>
       {% endif %}
     </div>
   </div>
@@ -72,9 +101,11 @@ const WITHDRAWN_MODE = {{ 'true' if withdrawn_mode else 'false' }};
   <span data-hint="يمكنك استيراد ملف Excel للتسجيل الجماعي، أو إضافة تسجيلات يدوياً لكل طالب. استخدم البحث والتصفية للوصول السريع لأي طالب." data-hint-id="reg_admin" data-hint-icon="💡" data-for-role="admin_main,head_of_department,staff"></span>
   <div id="registrationsAdmin">
     <!-- الفصل الحالي (عرض فقط — التعيين من لوحة تشغيل الفصل) -->
-    <div class="card mb-3" id="currentTermCard">
+    <div class="card mb-3 shadow-sm" id="currentTermCard">
+      <div class="card-header bg-white py-2">
+        <strong>الفصل الحالي (للتسجيلات والترحيل)</strong>
+      </div>
       <div class="card-body">
-        <h6 class="card-title mb-2">الفصل الحالي (للتسجيلات والترحيل)</h6>
         <p class="small text-muted mb-2">يُعيَّن من <a href="/term_ops">لوحة تشغيل الفصل</a> بقوائم خريف/ربيع + العام الدراسي.</p>
         <div class="d-flex flex-wrap align-items-end gap-2">
           <div class="so-flex-280-420">
@@ -103,7 +134,11 @@ const WITHDRAWN_MODE = {{ 'true' if withdrawn_mode else 'false' }};
       </div>
     </div>
 
-    <div class="card mb-3 filter-section">
+    <div class="card mb-3 shadow-sm filter-section reg-tools">
+      <div class="card-header bg-white py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <strong>استيراد وتصدير</strong>
+        <span class="small text-muted">يمكن حذف تسجيلات طالب بالكامل أو تعديلها من القائمة</span>
+      </div>
       <div class="card-body d-flex gap-2 align-items-center flex-wrap">
         <button id="btnExportCSV" class="btn btn-outline-secondary btn-sm">تصدير CSV</button>
         <button id="btnExportTXT" class="btn btn-outline-secondary btn-sm">تصدير TXT</button>
@@ -118,23 +153,24 @@ const WITHDRAWN_MODE = {{ 'true' if withdrawn_mode else 'false' }};
           استيراد ملف
           <input id="fileImport" class="import-input" type="file" accept=".csv,.txt,.xlsx">
         </label>
-
-        <div class="ms-auto small text-muted">يمكن حذف تسجيلات طالب بالكامل أو تعديلها</div>
       </div>
     </div>
 
-    <div class="card mb-3 d-none" id="specializationSummaryCard">
+    <div class="card mb-3 shadow-sm d-none" id="specializationSummaryCard">
+      <div class="card-header bg-white py-2 d-flex justify-content-between align-items-center">
+        <strong>ملخص التخصص/المسارات</strong>
+        <button id="btnReloadSpecializationSummary" type="button" class="btn btn-outline-secondary btn-sm">تحديث</button>
+      </div>
       <div class="card-body">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-          <h6 class="mb-0">ملخص التخصص/المسارات</h6>
-          <button id="btnReloadSpecializationSummary" type="button" class="btn btn-outline-secondary btn-sm">تحديث</button>
-        </div>
         <div id="specializationSummaryStats" class="small text-muted mb-2"></div>
         <div id="specializationSummaryRows" class="small"></div>
       </div>
     </div>
 
-    <div class="card chart-container">
+    <div class="card chart-container shadow-sm">
+      <div class="card-header bg-white py-2">
+        <strong>قائمة الطلبة والتسجيلات</strong>
+      </div>
       <div class="card-body">
         <div class="mb-2 d-flex align-items-center gap-2 flex-wrap">
           <input id="searchInput" class="form-control form-control-sm so-max-420" placeholder="بحث باسم الطالب أو الرقم">
@@ -191,12 +227,14 @@ const WITHDRAWN_MODE = {{ 'true' if withdrawn_mode else 'false' }};
         </div>
 
         <div id="studentsList" class="list-group"></div>
+        <div id="regEmptyHint" class="text-center text-muted py-4 d-none">لا يوجد طلاب مطابقون للبحث/الفلاتر الحالية.</div>
       </div>
     </div>
   </div>
 
   <div id="registrationsStudent" class="d-none">
-    <div class="card chart-container">
+    <div class="card chart-container shadow-sm">
+      <div class="card-header bg-white py-2"><strong>تسجيلاتك</strong></div>
       <div class="card-body">
         <p class="mb-2">التسجيلات الحالية الخاصة بك (عرض فقط):</p>
         <div id="studentSelfRegistrations" class="list-group small"></div>
@@ -972,8 +1010,10 @@ async function loadCurrentTerm(){
 /* render UI */
 function renderStudents(list){
   const container = document.getElementById('studentsList');
+  const emptyHint = document.getElementById('regEmptyHint');
   container.innerHTML = '';
-  if(!list.length){ container.innerHTML = '<div class="text-muted p-3">لا يوجد طلاب.</div>'; return; }
+  if (emptyHint) emptyHint.classList.toggle('d-none', !!list.length);
+  if(!list.length){ return; }
 
   list.forEach(s => {
     const item = el('div','list-group-item student-row d-flex align-items-start');
@@ -1868,7 +1908,7 @@ function applyRegViewOnlyUi(){
     }
     const importLabel = document.querySelector('label.btn.btn-outline-primary');
     if (importLabel && importLabel.querySelector('#fileImport')) importLabel.style.display = 'none';
-    const hintLine = document.querySelector('#registrationsAdmin .filter-section .ms-auto.small.text-muted');
+    const hintLine = document.querySelector('#registrationsAdmin .reg-tools .card-header .small.text-muted');
     if (hintLine) hintLine.textContent = 'يمكنك تعديل مقررات طلبتك المسندين وحفظها.';
     return;
   }
@@ -1881,7 +1921,7 @@ function applyRegViewOnlyUi(){
   if (termCard && termCard.querySelector('#btnSaveRegistrationTerm')) termCard.style.display = 'none';
   const importLabel = document.querySelector('label.btn.btn-outline-primary');
   if (importLabel && importLabel.querySelector('#fileImport')) importLabel.style.display = 'none';
-  const hintLine = document.querySelector('#registrationsAdmin .filter-section .ms-auto.small.text-muted');
+  const hintLine = document.querySelector('#registrationsAdmin .reg-tools .card-header .small.text-muted');
   if (hintLine) hintLine.textContent = 'عرض وتصدير فقط — التعديل غير متاح لهذا الدور.';
 }
 

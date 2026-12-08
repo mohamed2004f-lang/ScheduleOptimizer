@@ -9,7 +9,7 @@
       <tr><th class="so-w-28p">فئة المستجيب</th><td>{{ report.respondent_label or '—' }}</td></tr>
       <tr><th>عدد الإجابات / الحد الأدنى</th><td>{{ report.response_count or 0 }} / {{ report.min_aggregate or '—' }}</td></tr>
       <tr><th>حالة التجميع</th><td>{% if report.aggregated %}مكتمل{% else %}ناقص — لا تُعرض بنود تفصيلية{% endif %}</td></tr>
-      <tr><th>النتيجة الإجمالية</th><td>{% if report.overall_score_percent is not none %}{{ report.overall_score_percent }}%{% else %}—{% endif %}</td></tr>
+      <tr><th>النتيجة الإجمالية</th><td class="score-cell">{% if report.overall_score_percent is not none %}<span class="badge-score cls-{% if report.overall_score_percent >= 80 %}excellent{% elif report.overall_score_percent >= 70 %}good{% elif report.overall_score_percent >= 50 %}needs_improvement{% else %}critical{% endif %}">{{ report.overall_score_percent }}%</span>{% else %}—{% endif %}</td></tr>
       <tr><th>حالة الامتثال</th><td>{{ report.compliance_status_ar or '—' }}</td></tr>
       <tr><th>معيار الاعتماد الرئيسي</th><td>{{ report.primary_accreditation or '—' }}</td></tr>
       <tr><th>أضعف / أقوى بند</th><td>{{ report.weakest_item or '—' }} / {{ report.strongest_item or '—' }}</td></tr>

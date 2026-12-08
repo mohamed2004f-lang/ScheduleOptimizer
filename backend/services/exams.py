@@ -162,7 +162,7 @@ def _course_in_scope(conn, course_name: str) -> bool:
 
 
 def _dept_visible_exam_course_keys(conn, cur, *, dep_id: int) -> set[str]:
-    """مفاتيح مقررات يظهر امتحانها لرئيس القسم: ملكية القسم + مقررات عليها تسجيل في النطاق."""
+    """مفاتيح مقررات يظهر امتحانها لنطاق القسم: ملكية القسم + مقررات عليها تسجيل لطلاب القسم."""
     owned: set[str] = set()
     try:
         rows = cur.execute(
@@ -178,10 +178,56 @@ def _dept_visible_exam_course_keys(conn, cur, *, dep_id: int) -> set[str]:
                 owned.add(k)
     except Exception:
         pass
-    actor_u = (session.get("user") or session.get("username") or "").strip()
-    registered = registered_distinct_course_names(cur, conn, actor_username=actor_u)
-    reg_keys = {_norm_exam_course_key(n) for n in registered if _norm_exam_course_key(n)}
+    reg_keys: set[str] = set()
+    try:
+        scope_sql, scope_params = dept_scope_policy.sql_aliased_student_belongs_to_department(
+            "s", int(dep_id)
+        )
+        rows = cur.execute(
+            f"""
+            SELECT MIN(TRIM(r.course_name)) AS course_name
+            FROM registrations r
+            INNER JOIN students s ON s.student_id = r.student_id
+            WHERE COALESCE(TRIM(r.course_name), '') <> ''
+              AND ({scope_sql})
+            GROUP BY LOWER(TRIM(r.course_name))
+            """,
+            tuple(scope_params or ()),
+        ).fetchall()
+        for r in rows or []:
+            raw = r[0] if not hasattr(r, "keys") else r["course_name"]
+            k = _norm_exam_course_key(raw)
+            if k:
+                reg_keys.add(k)
+    except Exception:
+        pass
     return owned | reg_keys
+
+
+def _exam_viewer_department_id(conn) -> int | None:
+    """قسم العرض لجدول الامتحانات: نطاق الجلسة، أو القسم المنزلي للأستاذ/المشرف."""
+    dep = _effective_department_scope_id(conn)
+    if dep is not None:
+        return int(dep)
+    if not _is_instructor_scoped_exam_viewer():
+        return None
+    iid = _session_instructor_id()
+    if iid <= 0:
+        return None
+    cur = conn.cursor()
+    row = cur.execute(
+        "SELECT department_id FROM instructors WHERE id = ? LIMIT 1",
+        (int(iid),),
+    ).fetchone()
+    if not row:
+        return None
+    raw = row["department_id"] if hasattr(row, "keys") else row[0]
+    if raw in (None, ""):
+        return None
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        return None
 
 
 def _fetch_scoped_exam_rows(conn, cur, exam_type: str, *, dep_id: int | None):
@@ -1398,24 +1444,8 @@ def _exam_rows_dicts(exam_type: str) -> list[dict]:
         if has_tg:
             select_cols += ", teaching_group_id"
 
-        if _is_instructor_scoped_exam_viewer():
-            course_keys, tg_ids = _instructor_current_term_exam_scope(conn, cur)
-            if not course_keys and not tg_ids:
-                return []
-            rows = cur.execute(
-                f"SELECT {select_cols} FROM exams WHERE exam_type=? ORDER BY exam_date, exam_time",
-                (exam_type,),
-            ).fetchall()
-            out = []
-            for r in rows or []:
-                item = dict(r)
-                if _exam_row_visible_to_instructor(
-                    item, course_keys=course_keys, tg_ids=tg_ids
-                ):
-                    out.append(item)
-            return out
-
-        dep = _effective_department_scope_id(conn)
+        # الأستاذ/المشرف: جدول القسم (مقرراته الشخصية عبر /my_exams)
+        dep = _exam_viewer_department_id(conn)
         if dep is None:
             rows = cur.execute(
                 f"SELECT {select_cols} FROM exams WHERE exam_type=? ORDER BY exam_date, exam_time",

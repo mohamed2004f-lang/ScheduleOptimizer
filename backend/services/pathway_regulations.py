@@ -290,7 +290,10 @@ def register_pathway_regulation_routes(bp) -> None:
             if scope is not None:
                 dept_id = int(scope)
             elif dept_id is None:
-                dept_id = int(dept_choices[0]["id"]) if dept_choices else _dept_id_by_code(cur, "MECH")
+                # افتراضي تشغيلي: ميكانيكا ثم أول قسم متاح
+                dept_id = _dept_id_by_code(cur, "MECH") or (
+                    int(dept_choices[0]["id"]) if dept_choices else None
+                )
             if dept_id is None:
                 return jsonify(
                     {

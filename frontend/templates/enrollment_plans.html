@@ -3,32 +3,87 @@
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1"/>
-  <title>الإشراف وتسجيل المقررات</title>
+  <title>تنزيل وإضافة وإسقاط المقررات</title>
   <link href="/static/vendor/bootstrap/bootstrap.rtl.min.css" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
+  <style>
+    .ep-page .form-label { color: #1a1a1a !important; font-weight: 700; }
+    .ep-page .page-subtitle { color: #475569; }
+    .ep-subnav a.active { background: #003366; color: #fff !important; border-color: #003366; }
+    .ep-chip {
+      display: inline-flex; align-items: center; gap: .3rem;
+      padding: .2rem .65rem; border-radius: .4rem;
+      background: #eef2f7; font-size: .78rem; color: #1a1a1a; border: 1px solid #d7dee8;
+    }
+    .ep-jump {
+      display: flex; flex-wrap: wrap; gap: .45rem;
+      padding: .75rem .9rem; margin-bottom: 1rem;
+      border: 1px solid #d7dee8; border-radius: .75rem;
+      background: linear-gradient(135deg, #f7fafc 0%, #eef4fa 60%, #e8eef6 100%);
+    }
+    .ep-jump .ep-jump-label {
+      width: 100%; font-size: .78rem; font-weight: 700; color: #5b6b7c; margin-bottom: .1rem;
+    }
+    .ep-jump a {
+      display: inline-flex; align-items: center; gap: .35rem;
+      padding: .35rem .75rem; border-radius: .45rem;
+      border: 1px solid #c9d5e4; background: #fff; color: #0f2744;
+      text-decoration: none; font-size: .85rem; font-weight: 700;
+    }
+    .ep-jump a:hover { border-color: #003366; color: #003366; }
+    .ep-jump .ep-jump-count {
+      display: inline-flex; min-width: 1.35rem; justify-content: center;
+      padding: 0 .28rem; border-radius: 999px; background: #e8eef6; font-size: .75rem;
+    }
+    .ep-section-anchor { scroll-margin-top: 5.5rem; }
+    .ep-compose-highlight {
+      border-color: #9eb6d4 !important;
+      box-shadow: 0 0 0 1px rgba(0,51,102,.08), 0 .35rem .9rem rgba(15,39,68,.06);
+    }
+  </style>
 </head>
 <body>
   {% include "base_nav.html" %}
-  <main class="container-main container-1100">
-    <div class="page-header">
+  <main class="container-main container-1400 theme-formal ep-page">
+    <div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
       <div>
-        <h1 class="page-title">الإشراف وتسجيل المقررات</h1>
-        <p class="page-subtitle">مراجعة الخطط المعلّقة، اعتماد التسجيل النهائي، وطباعة استمارة التسجيل للطلبة المسندين</p>
+        <h1 class="page-title h4 mb-1" id="epPageTitle">تنزيل وإضافة وإسقاط المقررات</h1>
+        <p class="page-subtitle mb-2" id="epPageSubtitle">مراجعة الخطط المعلّقة، إعداد خطة التنزيل، ومتابعة التسجيلات الفعلية ضمن نطاقك</p>
+        <div class="d-flex flex-wrap gap-1 mb-2 ep-subnav" id="epStaffSubnav">
+          <a class="btn btn-sm btn-outline-primary" href="/registrations_form">التسجيلات الفعلية</a>
+          <a class="btn btn-sm btn-primary active" href="/enrollment_plans">تنزيل وإضافة وإسقاط</a>
+          <a class="btn btn-sm btn-outline-primary" href="/registration_requests_page">طلبات الإضافة/الإسقاط</a>
+          <a class="btn btn-sm btn-outline-primary" href="/add_drop_forms_page">نماذج الإسقاط والإضافة</a>
+        </div>
+        <div class="d-flex flex-wrap gap-1" id="epModeChips">
+          <span class="ep-chip" id="epModeChip">شؤون الطلبة · خطط التسجيل</span>
+        </div>
       </div>
       <div class="d-flex flex-wrap gap-2">
-        <a href="/supervisor_dashboard" class="btn btn-outline-secondary btn-sm" title="لوحة ملخص الإشراف">لوحة الإشراف</a>
-        <button type="button" class="btn btn-outline-info btn-sm" onclick="PageGuide.open()" title="دليل استخدام الصفحة">❓ دليل الاستخدام</button>
+        <a href="/supervisor_dashboard" class="btn btn-outline-secondary btn-sm d-none" id="epSupervisorDashBtn" title="لوحة ملخص الإشراف">لوحة الإشراف</a>
+        <button type="button" class="btn btn-outline-info btn-sm" onclick="PageGuide.open()" title="دليل استخدام الصفحة">دليل الاستخدام</button>
       </div>
     </div>
 
+    <nav class="ep-jump d-none" id="epJumpNav" aria-label="أقسام الصفحة">
+      <div class="ep-jump-label" id="epJumpLabel">الانتقال السريع داخل الصفحة</div>
+      <a href="#reviewSection" id="epJumpReview">مراجعة الخطط المعلقة <span class="ep-jump-count" id="epJumpPendingCount">—</span></a>
+      <a href="#composePlanSection" id="epJumpCompose">خطة تنزيل مواد</a>
+      <a href="#finalRegsSection" id="epJumpFinal">التسجيلات الفعلية <span class="ep-jump-count" id="epJumpFinalCount">—</span></a>
+    </nav>
+
     <span data-hint="هنا تُنشئ خطة التسجيل الفصلية — اختر المقررات المتاحة حسب الجدول المعتمد والمتطلبات المكتملة، ثم أرسل الخطة للمراجعة والاعتماد من المشرف." data-hint-id="enroll_plan" data-hint-icon="📝" data-for-role="student"></span>
 
+    <div id="epSectionsHost">
     <!-- طابور المراجعة — أولوية رئيس القسم/المشرف -->
-    <div class="card chart-container mb-3" id="reviewSection">
+    <div class="card chart-container mb-3 shadow-sm ep-section-anchor" id="reviewSection">
+      <div class="card-header bg-white py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <strong>الخطط المعلقة للمراجعة</strong>
+        <span class="small text-muted" id="reviewSectionHint">اعتماد الخطة ينقلها إلى التسجيل الفعلي</span>
+      </div>
       <div class="card-body">
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
           <div>
-            <h2 class="page-title mb-1 so-fs-18">الخطط المعلقة للمراجعة</h2>
             <p class="page-subtitle mb-0">طلبات قسمك بانتظار الاعتماد. يظهر لكل طالب المقررات والمتطلبات الناقصة دون إخفاء.</p>
           </div>
           <div class="d-flex flex-wrap gap-2" id="reviewSummaryChips"></div>
@@ -58,47 +113,14 @@
       </div>
     </div>
 
-    <!-- التسجيلات الفعلية النهائية — طباعة الاستمارة -->
-    <div class="card chart-container mb-3" id="finalRegsSection">
-      <div class="card-body">
-        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
-          <div>
-            <h2 class="page-title mb-1 so-fs-18">التسجيلات الفعلية النهائية</h2>
-            <p class="page-subtitle mb-0">المقررات من التسجيل الفعلي (نفس مصدر الطباعة) — وليس من بنود الخطة.</p>
-          </div>
-          <div class="d-flex flex-wrap gap-2" id="finalSummaryChips"></div>
-        </div>
-        <div class="row g-2 align-items-end mb-3">
-          <div class="col-md-4">
-            <label class="form-label">الفصل الدراسي</label>
-            {% set typ_id = 'finalTermPicker' %}
-            {% set typ_season_id = 'finalSeason' %}
-            {% set typ_year_id = 'finalYear' %}
-            {% include "partials/term_year_picker.html" %}
-            <input type="hidden" id="finalSemesterInput" value="">
-          </div>
-          <div class="col-md-4">
-            <label class="form-label">بحث (اسم / رقم / مقرر)</label>
-            <input id="finalSearchInput" class="form-control form-control-sm" placeholder="مثال: أحمد أو ME 409">
-          </div>
-          <div class="col-md-2">
-            <button id="btnLoadFinal" class="btn btn-outline-primary btn-sm w-100">تحديث القائمة</button>
-          </div>
-        </div>
-        <div id="finalList"></div>
-        <div id="finalMsg" class="mt-2"></div>
-      </div>
-    </div>
-
     <!-- قسم إنشاء/تعديل خطة -->
-    <div class="card mb-3 chart-container" id="composePlanSection">
+    <div class="card mb-3 chart-container shadow-sm ep-section-anchor ep-compose-highlight" id="composePlanSection">
+      <div class="card-header bg-white py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <strong id="composePlanTitle">خطة تنزيل مواد</strong>
+        <span class="small text-muted" id="composePlanHint">مسودة ← إرسال للمراجعة ← اعتماد</span>
+      </div>
       <div class="card-body">
-        <div class="page-header so-mb-10">
-          <div>
-            <h2 class="page-title so-fs-16">خطة تنزيل مواد</h2>
-            <p class="page-subtitle">اختر الطالب والفصل ثم حدد المقررات المتاحة حسب الجدول المعتمد</p>
-          </div>
-        </div>
+        <p class="page-subtitle mb-3" id="composePlanSubtitle">اختر الطالب والفصل ثم حدد المقررات المتاحة حسب الجدول المعتمد</p>
         <div class="row g-2 align-items-end">
           <div class="col-md-4">
             <label class="form-label">اختر الطالب</label>
@@ -148,6 +170,42 @@
         </div>
       </div>
     </div>
+    <!-- التسجيلات الفعلية النهائية — طباعة الاستمارة -->
+    <div class="card chart-container mb-3 shadow-sm ep-section-anchor" id="finalRegsSection">
+      <div class="card-header bg-white py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <strong id="finalRegsTitle">التسجيلات الفعلية النهائية</strong>
+        <span class="small text-muted" id="finalRegsHint">إضافة / إسقاط وطباعة الاستمارة</span>
+      </div>
+      <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+          <div>
+            <p class="page-subtitle mb-0" id="finalRegsSubtitle">المقررات من التسجيل الفعلي — استخدم «إضافة / إسقاط» أو «إضافة لتحسين المعدل».</p>
+          </div>
+          <div class="d-flex flex-wrap gap-2" id="finalSummaryChips"></div>
+        </div>
+        <div class="row g-2 align-items-end mb-3">
+          <div class="col-md-4">
+            <label class="form-label">الفصل الدراسي</label>
+            {% set typ_id = 'finalTermPicker' %}
+            {% set typ_season_id = 'finalSeason' %}
+            {% set typ_year_id = 'finalYear' %}
+            {% include "partials/term_year_picker.html" %}
+            <input type="hidden" id="finalSemesterInput" value="">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">بحث (اسم / رقم / مقرر)</label>
+            <input id="finalSearchInput" class="form-control form-control-sm" placeholder="مثال: أحمد أو ME 409">
+          </div>
+          <div class="col-md-2">
+            <button id="btnLoadFinal" class="btn btn-outline-primary btn-sm w-100">تحديث القائمة</button>
+          </div>
+        </div>
+        <div id="finalList"></div>
+        <div id="finalMsg" class="mt-2"></div>
+      </div>
+    </div>
+
+    </div><!-- /#epSectionsHost -->
 
     <div class="modal fade" id="prereqDetailModal" tabindex="-1" aria-hidden="true">
       <div class="modal-dialog modal-lg modal-dialog-scrollable">
@@ -189,6 +247,63 @@
           </div>
           <div class="modal-footer">
             <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">إغلاق</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- نافذة إضافة/إسقاط مقرر واحد للمشرف (نوافذ add/drop) -->
+    <div class="modal fade" id="supAddDropModal" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content" dir="rtl">
+          <div class="modal-header border-0 pb-0">
+            <h5 class="modal-title">إضافة / إسقاط مقرر</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="إغلاق"></button>
+          </div>
+          <div class="modal-body pt-2">
+            <div class="mb-2">
+              <div id="supAdStudentLabel" class="fw-semibold fs-6"></div>
+              <div class="small text-muted">تنفيذ مباشر على التسجيل الفعلي لطلبتك ضمن نوافذ الإضافة والإسقاط.</div>
+            </div>
+            <div id="supAdMsg" class="mb-2"></div>
+            <div class="d-flex flex-wrap gap-3 mb-3">
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="supAdAction" id="supAdDrop" value="drop" checked>
+                <label class="form-check-label" for="supAdDrop">إسقاط مقرر مسجّل</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="supAdAction" id="supAdAdd" value="add">
+                <label class="form-check-label" for="supAdAdd">إضافة مقرر متاح</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="supAdAction" id="supAdImprove" value="improve">
+                <label class="form-check-label" for="supAdImprove">إضافة لتحسين المعدل</label>
+              </div>
+            </div>
+            <div id="supAdDropBox" class="mb-3">
+              <label class="form-label small mb-1" for="supAdDropSelect">المقرر المراد إسقاطه</label>
+              <select id="supAdDropSelect" class="form-select form-select-sm"></select>
+            </div>
+            <div id="supAdAddBox" class="mb-3 d-none">
+              <label class="form-label small mb-1" for="supAdAddSelect">المقرر المراد إضافته</label>
+              <select id="supAdAddSelect" class="form-select form-select-sm"></select>
+            </div>
+            <div id="supAdImproveBox" class="mb-3 d-none">
+              <div class="border rounded p-2 border-info-subtle bg-info-subtle bg-opacity-10">
+                <label class="form-label small mb-1 fw-semibold" for="supAdImproveSelect">مقرر منجز لإعادة دراسته</label>
+                <select id="supAdImproveSelect" class="form-select form-select-sm"></select>
+                <div class="form-text mb-0" id="supAdImproveHint">يُحتسب الأعلى في المعدل التراكمي. يظهر فقط المقرر الناجح الموجود في عرض الفصل المعتمد.</div>
+              </div>
+            </div>
+            <div class="mb-2">
+              <label class="form-label small mb-1" for="supAdReason">سبب العملية <span class="text-danger">*</span></label>
+              <textarea id="supAdReason" class="form-control form-control-sm" rows="2" placeholder="مثال: تعارض جدول / تجاوز عبء / تحسين معدل / توصية أكاديمية…"></textarea>
+            </div>
+            <div class="small text-muted" id="supAdUnitsHint">الوحدات الحالية: —</div>
+          </div>
+          <div class="modal-footer border-0 pt-0">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">إلغاء</button>
+            <button type="button" id="btnSupAdExecute" class="btn btn-success btn-sm">تنفيذ</button>
           </div>
         </div>
       </div>
@@ -608,6 +723,97 @@
       return true;
     }
 
+    function setJumpCount(id, n){
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = (n == null || Number.isNaN(Number(n))) ? '—' : String(n);
+    }
+
+    function applyEnrollmentRoleLayout(){
+      const jump = document.getElementById('epJumpNav');
+      const host = document.getElementById('epSectionsHost');
+      const review = document.getElementById('reviewSection');
+      const finals = document.getElementById('finalRegsSection');
+      const compose = document.getElementById('composePlanSection');
+      const dashBtn = document.getElementById('epSupervisorDashBtn');
+      const title = document.getElementById('epPageTitle');
+      const subtitle = document.getElementById('epPageSubtitle');
+      const chip = document.getElementById('epModeChip');
+      const jumpLabel = document.getElementById('epJumpLabel');
+      const staffSubnav = document.getElementById('epStaffSubnav');
+      const isHodLike = ['head_of_department', 'admin', 'admin_main', 'system_admin', 'college_dean', 'academic_vice_dean'].includes(currentRole || '');
+
+      if (dashBtn) {
+        dashBtn.classList.toggle('d-none', !isSupervisor);
+      }
+      if (jump && currentRole !== 'student') {
+        jump.classList.remove('d-none');
+      }
+
+      if (isSupervisor) {
+        if (title) title.textContent = 'تنزيل وإضافة وإسقاط لطلبتك';
+        if (subtitle) subtitle.textContent = 'تنفيذ الإضافة/الإسقاط لطلبتك المسندين، مع إعداد خطة تنزيل عند الحاجة';
+        if (chip) chip.textContent = 'وضع المشرف · طلبتك فقط';
+        if (jumpLabel) jumpLabel.textContent = 'مسار المشرف: ابدأ من التسجيلات الفعلية';
+        if (staffSubnav) staffSubnav.classList.add('d-none');
+        const finalTitle = document.getElementById('finalRegsTitle');
+        const finalHint = document.getElementById('finalRegsHint');
+        const composeTitle = document.getElementById('composePlanTitle');
+        const composeSub = document.getElementById('composePlanSubtitle');
+        if (finalTitle) finalTitle.textContent = 'تسجيلات طلبتك الفعلية';
+        if (finalHint) finalHint.textContent = 'المسار الأساسي: إضافة / إسقاط / تحسين المعدل';
+        if (composeTitle) composeTitle.textContent = 'خطة تنزيل مواد لطلبتك';
+        if (composeSub) composeSub.textContent = 'اختياري عند الحاجة لمسودة تسجيل جديد — ليس بديلاً عن زر الإضافة/الإسقاط أعلاه.';
+        // ترتيب المشرف: التسجيلات أولاً ثم الخطة ثم المراجعة
+        if (host && finals && compose && review) {
+          host.appendChild(finals);
+          host.appendChild(compose);
+          host.appendChild(review);
+        }
+        const jReview = document.getElementById('epJumpReview');
+        const jCompose = document.getElementById('epJumpCompose');
+        const jFinal = document.getElementById('epJumpFinal');
+        if (jump && jFinal && jCompose && jReview) {
+          jump.appendChild(jFinal);
+          jump.appendChild(jCompose);
+          jump.appendChild(jReview);
+        }
+      } else if (isHodLike) {
+        if (title) title.textContent = 'تنزيل وإضافة وإسقاط المقررات';
+        if (subtitle) {
+          subtitle.textContent = currentRole === 'head_of_department'
+            ? 'مسار رئيس القسم: مراجعة المعلقة ← إعداد خطة التنزيل ← متابعة التسجيلات الفعلية في القسم'
+            : 'مسار الإدارة: مراجعة الخطط المعلقة، إعداد خطة التنزيل، ومتابعة التسجيلات الفعلية';
+        }
+        if (chip) {
+          chip.textContent = currentRole === 'head_of_department'
+            ? 'رئيس القسم · نطاق القسم'
+            : 'إدارة · شؤون الطلبة';
+        }
+        if (jumpLabel) jumpLabel.textContent = 'الانتقال السريع — خطة التنزيل لم تعد مخفية في أسفل الصفحة';
+        const composeTitle = document.getElementById('composePlanTitle');
+        const composeSub = document.getElementById('composePlanSubtitle');
+        const composeHint = document.getElementById('composePlanHint');
+        if (composeTitle) composeTitle.textContent = 'خطة تنزيل مواد (تسجيل جديد / تجديد)';
+        if (composeSub) composeSub.textContent = 'أنشئ مسودة للطالب ضمن نطاقك ثم أرسلها للمراجعة. هذا القسم كان في أسفل الصفحة؛ استخدم الشريط أعلاه للوصول السريع.';
+        if (composeHint) composeHint.textContent = 'مسودة ← إرسال للمراجعة ← اعتماد في القائمة أعلاه';
+        // ترتيب رئيس القسم: مراجعة → خطة تنزيل → تسجيلات فعلية
+        if (host && review && compose && finals) {
+          host.appendChild(review);
+          host.appendChild(compose);
+          host.appendChild(finals);
+        }
+        const jReview = document.getElementById('epJumpReview');
+        const jCompose = document.getElementById('epJumpCompose');
+        const jFinal = document.getElementById('epJumpFinal');
+        if (jump && jReview && jCompose && jFinal) {
+          jump.appendChild(jReview);
+          jump.appendChild(jCompose);
+          jump.appendChild(jFinal);
+        }
+      }
+    }
+
     async function loadStudentsAndCourses(){
       // للمشرف: حمّل فقط الطلبة المسندين إليه
       const auth = await fetchJSON('/auth/check').catch(()=>({ok:false,json:{}}));
@@ -631,6 +837,13 @@
           || currentRole === 'academic_vice_dean'
           || !['admin', 'admin_main', 'system_admin', 'head_of_department'].includes(currentRole || '');
       }
+      const finalSub = document.getElementById('finalRegsSubtitle');
+      if (finalSub) {
+        finalSub.textContent = isSupervisor
+          ? 'لطلبتك المسندين: نفّذ الإضافة أو الإسقاط أو تحسين المعدل من الزر المخصص.'
+          : 'للإضافة/الإسقاط استخدم «إضافة / إسقاط». «تعديل التسجيل» لإعادة بناء السلة كاملة عند الحاجة.';
+      }
+      applyEnrollmentRoleLayout();
 
       let s;
       if (isSupervisor) {
@@ -822,7 +1035,9 @@
         document.getElementById('planStatus').textContent = 'حالة الخطة: Approved';
         setComposeLockedForApproved(
           true,
-          'توجد خطة معتمدة لهذا الفصل. عدّل المقررات من قائمة «التسجيلات الفعلية النهائية».'
+          isSupervisor
+            ? 'توجد خطة معتمدة لهذا الفصل. نفّذ الإضافة/الإسقاط من قائمة «التسجيلات الفعلية النهائية».'
+            : 'توجد خطة معتمدة لهذا الفصل. عدّل المقررات من قائمة «التسجيلات الفعلية النهائية».'
         );
         return;
       }
@@ -863,7 +1078,9 @@
     async function saveDraft(){
       if (IS_VIEW_ONLY_ROLE || COMPOSE_LOCKED_APPROVED) {
         setPlanMsg('warning', COMPOSE_LOCKED_APPROVED
-          ? 'توجد خطة معتمدة. عدّل من قائمة التسجيلات الفعلية.'
+          ? (isSupervisor
+            ? 'توجد خطة معتمدة. استخدم «إضافة / إسقاط» من قائمة التسجيلات الفعلية.'
+            : 'توجد خطة معتمدة. عدّل من قائمة التسجيلات الفعلية.')
           : 'عرض فقط — لا يمكن حفظ الخطة.');
         return;
       }
@@ -916,7 +1133,9 @@
     async function submitPlan(){
       if (IS_VIEW_ONLY_ROLE || COMPOSE_LOCKED_APPROVED) {
         setPlanMsg('warning', COMPOSE_LOCKED_APPROVED
-          ? 'توجد خطة معتمدة. عدّل من قائمة التسجيلات الفعلية.'
+          ? (isSupervisor
+            ? 'توجد خطة معتمدة. استخدم «إضافة / إسقاط» من قائمة التسجيلات الفعلية.'
+            : 'توجد خطة معتمدة. عدّل من قائمة التسجيلات الفعلية.')
           : 'عرض فقط — لا يمكن إرسال الخطة.');
         return;
       }
@@ -1010,6 +1229,7 @@
         <span class="badge bg-warning text-dark">بمتطلبات ناقصة: ${nGap}</span>
         <span class="badge bg-danger">بإقرار طالب: ${nAck}</span>
       `;
+      setJumpCount('epJumpPendingCount', n);
     }
 
     function renderPendingCards(plans){
@@ -1396,6 +1616,7 @@
         <span class="badge bg-success">تسجيلات فعلية: ${n}</span>
         <span class="badge bg-secondary">إجمالي وحدات: ${unitsSum}</span>
       `;
+      setJumpCount('epJumpFinalCount', n);
     }
 
     function renderFinalCards(plans){
@@ -1427,17 +1648,24 @@
               <div class="mt-2 d-flex flex-wrap gap-1">${courseChips || '<span class="text-muted small">لا مقررات</span>'}</div>
             </div>
             <div class="d-flex flex-wrap gap-2">
-              ${IS_VIEW_ONLY_ROLE ? '' : `<button type="button" class="btn btn-sm btn-outline-primary" data-final-edit="${escPlain(p.student_id)}" data-name="${escPlain(name || '')}" data-sem="${escPlain(p.semester || '')}">تعديل التسجيل</button>`}
+              ${IS_VIEW_ONLY_ROLE ? '' : `<button type="button" class="btn btn-sm btn-success" data-final-adddrop="${escPlain(p.student_id)}" data-name="${escPlain(name || '')}" data-sem="${escPlain(p.semester || '')}" title="إضافة أو إسقاط أو تحسين معدل ضمن النوافذ الرسمية">إضافة / إسقاط</button>`}
+              ${(!IS_VIEW_ONLY_ROLE && !isSupervisor) ? `<button type="button" class="btn btn-sm btn-outline-secondary" data-final-edit="${escPlain(p.student_id)}" data-name="${escPlain(name || '')}" data-sem="${escPlain(p.semester || '')}" title="إعادة بناء سلة التسجيل كاملة (تجديد/جديد)">تعديل التسجيل</button>` : ''}
               <button type="button" class="btn btn-sm btn-outline-secondary" data-final-html="${escPlain(p.student_id)}" data-sem="${escPlain(p.semester || '')}">طباعة من المستعرض</button>
-              <button type="button" class="btn btn-sm btn-success" data-final-word="${escPlain(p.student_id)}" data-sem="${escPlain(p.semester || '')}">تحميل Word</button>
+              <button type="button" class="btn btn-sm btn-outline-success" data-final-word="${escPlain(p.student_id)}" data-sem="${escPlain(p.semester || '')}">تحميل Word</button>
             </div>
           </div>
         `;
         item.appendChild(body);
         container.appendChild(item);
+        const addDropBtn = body.querySelector('button[data-final-adddrop]');
         const editBtn = body.querySelector('button[data-final-edit]');
         const htmlBtn = body.querySelector('button[data-final-html]');
         const wordBtn = body.querySelector('button[data-final-word]');
+        if (addDropBtn) {
+          addDropBtn.addEventListener('click', () => {
+            openSupervisorAddDrop(addDropBtn.dataset.finalAdddrop, addDropBtn.dataset.name || '', addDropBtn.dataset.sem || '');
+          });
+        }
         if (editBtn) {
           editBtn.addEventListener('click', () => {
             openSupervisorEditRegistration(editBtn.dataset.finalEdit, editBtn.dataset.name || '', editBtn.dataset.sem || '');
@@ -1606,6 +1834,264 @@
       fillSupEditAddSelect();
       fillSupEditImproveSelect();
       if (sel) sel.value = '';
+    }
+
+    let supAdState = {
+      studentId: '',
+      studentName: '',
+      semester: '',
+      registered: [],
+      eligible: [],
+      completed: [],
+      offeringsPublished: false,
+      unitsMap: {},
+    };
+
+    function setSupAdMsg(kind, text){
+      const el = document.getElementById('supAdMsg');
+      if (!el) return;
+      if (!text) { el.innerHTML = ''; return; }
+      const cls = kind === 'success' ? 'success' : (kind === 'warning' ? 'warning' : 'danger');
+      el.innerHTML = `<div class="alert alert-${cls} py-2 mb-0">${escPlain(text)}</div>`;
+    }
+
+    function currentSupAdAction(){
+      const el = document.querySelector('input[name="supAdAction"]:checked');
+      return el ? el.value : 'drop';
+    }
+
+    function syncSupAdActionUi(){
+      const act = currentSupAdAction();
+      const dropBox = document.getElementById('supAdDropBox');
+      const addBox = document.getElementById('supAdAddBox');
+      const improveBox = document.getElementById('supAdImproveBox');
+      if (dropBox) dropBox.classList.toggle('d-none', act !== 'drop');
+      if (addBox) addBox.classList.toggle('d-none', act !== 'add');
+      if (improveBox) improveBox.classList.toggle('d-none', act !== 'improve');
+      const reasonEl = document.getElementById('supAdReason');
+      if (reasonEl && act === 'improve' && !(reasonEl.value || '').trim()) {
+        reasonEl.placeholder = 'مثال: تحسين المعدل بإعادة دراسة المقرر…';
+      }
+    }
+
+    function fillSupAdSelects(){
+      const dropSel = document.getElementById('supAdDropSelect');
+      const addSel = document.getElementById('supAdAddSelect');
+      const improveSel = document.getElementById('supAdImproveSelect');
+      const improveHint = document.getElementById('supAdImproveHint');
+      const regSet = new Set(supAdState.registered || []);
+      if (dropSel) {
+        const regs = (supAdState.registered || []).slice().sort((a,b)=>a.localeCompare(b,'ar'));
+        dropSel.innerHTML = regs.length
+          ? regs.map(cn => {
+              const u = Number(supAdState.unitsMap[cn] || 0);
+              return `<option value="${escPlain(cn)}">${escPlain(cn)}${u ? ' — ' + u + ' و' : ''}</option>`;
+            }).join('')
+          : '<option value="">لا مقررات مسجّلة</option>';
+      }
+      if (addSel) {
+        const opts = (supAdState.eligible || [])
+          .filter(c => c && c.course_name && !regSet.has(c.course_name))
+          .sort((a,b)=>String(a.course_name).localeCompare(String(b.course_name),'ar'));
+        addSel.innerHTML = opts.length
+          ? opts.map(c => {
+              const u = Number(c.units || supAdState.unitsMap[c.course_name] || 0);
+              const code = c.course_code ? ` (${c.course_code})` : '';
+              return `<option value="${escPlain(c.course_name)}">${escPlain(c.course_name)}${escPlain(code)}${u ? ' — ' + u + ' و' : ''}</option>`;
+            }).join('')
+          : '<option value="">لا مقررات متاحة للإضافة</option>';
+      }
+      if (improveSel) {
+        const completed = Array.isArray(supAdState.completed) ? supAdState.completed : [];
+        const opts = completed
+          .filter(c => c && c.course_name && !regSet.has(c.course_name))
+          .sort((a,b)=>String(a.course_name).localeCompare(String(b.course_name),'ar'));
+        if (!supAdState.offeringsPublished) {
+          improveSel.innerHTML = '<option value="">عرض المقررات غير معتمد بعد</option>';
+          improveSel.disabled = true;
+          if (improveHint) improveHint.textContent = 'يتطلب اعتماد عرض الفصل أولاً قبل إضافة مقررات للتحسين.';
+        } else if (!opts.length) {
+          improveSel.innerHTML = '<option value="">لا مقررات متاحة للتحسين</option>';
+          improveSel.disabled = true;
+          if (improveHint) {
+            improveHint.textContent = completed.length
+              ? 'كل المقررات الناجحة مسجّلة حالياً أو غير متاحة.'
+              : 'لا مقررات ناجحة متاحة لتحسين المعدل.';
+          }
+        } else {
+          improveSel.disabled = false;
+          if (improveHint) {
+            improveHint.textContent = opts.length + ' مقرر متاح للتحسين — يُحتسب الأعلى في المعدل التراكمي.';
+          }
+          improveSel.innerHTML = '<option value="">اختر مقرراً للتحسين…</option>' + opts.map(c => {
+            const u = Number(c.units || supAdState.unitsMap[c.course_name] || 0);
+            const code = c.course_code ? ` (${c.course_code})` : '';
+            const g = (c.grade != null && c.grade !== '') ? ` — درجة ${c.grade}` : '';
+            return `<option value="${escPlain(c.course_name)}">${escPlain(c.course_name)}${escPlain(code)}${u ? ' — ' + u + ' و' : ''}${escPlain(g)}</option>`;
+          }).join('');
+        }
+      }
+      const total = (supAdState.registered || []).reduce((s, cn) => s + Number(supAdState.unitsMap[cn] || 0), 0);
+      const hint = document.getElementById('supAdUnitsHint');
+      if (hint) hint.textContent = 'الوحدات الحالية: ' + total + ' (المدى المسموح بعد التنفيذ: 12–19)';
+    }
+
+    async function openSupervisorAddDrop(studentId, studentName, semester){
+      const sid = String(studentId || '').trim();
+      if (!sid) return;
+      setSupAdMsg('', '');
+      const reasonEl = document.getElementById('supAdReason');
+      if (reasonEl) reasonEl.value = '';
+      const dropRadio = document.getElementById('supAdDrop');
+      if (dropRadio) dropRadio.checked = true;
+      syncSupAdActionUi();
+      supAdState = {
+        studentId: sid,
+        studentName: studentName || '',
+        semester: semester || '',
+        registered: [],
+        eligible: [],
+        completed: [],
+        offeringsPublished: false,
+        unitsMap: {},
+      };
+      const label = document.getElementById('supAdStudentLabel');
+      if (label) label.textContent = `${studentName || 'طالب'} — ${sid}`;
+      const modalEl = document.getElementById('supAddDropModal');
+      bootstrap.Modal.getOrCreateInstance(modalEl).show();
+      try {
+        const [regRes, eligRes] = await Promise.all([
+          fetchJSON('/students/get_registrations?student_id=' + encodeURIComponent(sid)),
+          fetchJSON('/students/eligible_courses?student_id=' + encodeURIComponent(sid)),
+        ]);
+        const unitsMap = {};
+        let registered = [];
+        if (regRes.ok && Array.isArray(regRes.json)) {
+          registered = regRes.json.map(r => {
+            const cn = (typeof r === 'string') ? r : (r.course_name || r.course || '');
+            if (typeof r === 'object' && r.units != null) unitsMap[cn] = Number(r.units || 0);
+            return String(cn || '').trim();
+          }).filter(Boolean);
+        } else if (regRes.ok && Array.isArray(regRes.json?.registrations)) {
+          registered = regRes.json.registrations.map(r => {
+            const cn = (typeof r === 'string') ? r : (r.course_name || '');
+            if (typeof r === 'object' && r.units != null) unitsMap[cn] = Number(r.units || 0);
+            return String(cn || '').trim();
+          }).filter(Boolean);
+        }
+        const seen = new Set();
+        registered = registered.filter(cn => { if (seen.has(cn)) return false; seen.add(cn); return true; });
+        let eligible = [];
+        let completed = [];
+        let offeringsPublished = false;
+        if (eligRes.ok) {
+          eligible = Array.isArray(eligRes.json?.eligible) ? eligRes.json.eligible : [];
+          completed = Array.isArray(eligRes.json?.completed) ? eligRes.json.completed : [];
+          offeringsPublished = eligRes.json?.offerings_published === true;
+          (eligRes.json?.eligible || []).forEach(c => {
+            if (c && c.course_name && c.units != null) unitsMap[c.course_name] = Number(c.units || 0);
+          });
+          completed.forEach(c => {
+            if (c && c.course_name && c.units != null) unitsMap[c.course_name] = Number(c.units || 0);
+          });
+        }
+        const cached = (finalPlansCache || []).find(p => String(p.student_id) === sid);
+        if (cached && Array.isArray(cached.courses) && !registered.length) {
+          registered = cached.courses.slice();
+        }
+        if (cached && cached.units_map && typeof cached.units_map === 'object') {
+          Object.keys(cached.units_map).forEach(k => { unitsMap[k] = Number(cached.units_map[k] || 0); });
+        }
+        (COURSES || []).forEach(c => {
+          if (c && c.course_name && unitsMap[c.course_name] == null && c.units != null) {
+            unitsMap[c.course_name] = Number(c.units || 0);
+          }
+        });
+        if (!eligible.length && Array.isArray(COURSES) && COURSES.length) {
+          eligible = COURSES.map(c => ({ course_name: c.course_name, course_code: c.course_code || '', units: c.units || 0 }));
+        }
+        supAdState.registered = registered;
+        supAdState.eligible = eligible;
+        supAdState.completed = completed;
+        supAdState.offeringsPublished = offeringsPublished;
+        supAdState.unitsMap = unitsMap;
+        fillSupAdSelects();
+        if (!eligRes.ok) setSupAdMsg('warning', 'تعذر تحميل المقررات المتاحة بالكامل.');
+      } catch (e) {
+        console.error(e);
+        setSupAdMsg('danger', 'فشل تحميل بيانات التسجيل.');
+      }
+    }
+
+    async function executeSupervisorAddDrop(){
+      const sid = supAdState.studentId;
+      if (!sid) return;
+      const mode = currentSupAdAction();
+      const isImprove = mode === 'improve';
+      const apiAction = mode === 'drop' ? 'drop' : 'add';
+      let courseName = '';
+      if (mode === 'drop') courseName = (document.getElementById('supAdDropSelect')?.value || '').trim();
+      else if (mode === 'add') courseName = (document.getElementById('supAdAddSelect')?.value || '').trim();
+      else courseName = (document.getElementById('supAdImproveSelect')?.value || '').trim();
+      let reason = (document.getElementById('supAdReason')?.value || '').trim();
+      if (!courseName) {
+        const msg = mode === 'drop'
+          ? 'اختر مقرراً للإسقاط.'
+          : (mode === 'improve' ? 'اختر مقرراً لتحسين المعدل.' : 'اختر مقرراً للإضافة.');
+        setSupAdMsg('warning', msg);
+        return;
+      }
+      if (isImprove && !supAdState.offeringsPublished) {
+        setSupAdMsg('warning', 'لا يمكن إضافة تحسين المعدل قبل اعتماد عرض المقررات.');
+        return;
+      }
+      if (!reason) {
+        if (isImprove) reason = 'تحسين المعدل بإعادة دراسة المقرر';
+        else {
+          setSupAdMsg('warning', 'سبب العملية مطلوب.');
+          return;
+        }
+      } else if (isImprove && !/تحسين/.test(reason)) {
+        reason = 'تحسين المعدل — ' + reason;
+      }
+      const btn = document.getElementById('btnSupAdExecute');
+      const prev = btn ? btn.textContent : '';
+      if (btn) { btn.disabled = true; btn.textContent = 'جارٍ التنفيذ...'; }
+      setSupAdMsg('', '');
+      try {
+        const res = await fetchJSON('/registration_requests/supervisor_execute', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(window.csrfHeaders ? window.csrfHeaders() : {}),
+          },
+          body: JSON.stringify({
+            student_id: sid,
+            course_name: courseName,
+            action: apiAction,
+            purpose: isImprove ? 'improve' : '',
+            reason: reason,
+            term: supAdState.semester || '',
+          }),
+        });
+        if (!res.ok) {
+          setSupAdMsg('danger', res.json?.message || ('فشل التنفيذ (' + res.status + ')'));
+          return;
+        }
+        setSupAdMsg('success', res.json?.message || 'تم التنفيذ.');
+        setFinalMsg('success', res.json?.message || 'تم تحديث التسجيل.');
+        try { await loadFinalPlans(); } catch (e) {}
+        setTimeout(() => {
+          const modalEl = document.getElementById('supAddDropModal');
+          const modal = bootstrap.Modal.getInstance(modalEl);
+          if (modal) modal.hide();
+        }, 700);
+      } catch (e) {
+        console.error(e);
+        setSupAdMsg('danger', 'خطأ في الاتصال أثناء التنفيذ.');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = prev || 'تنفيذ'; }
+      }
     }
 
     async function openSupervisorEditRegistration(studentId, studentName, semester){
@@ -1955,6 +2441,10 @@
       });
       document.getElementById('btnSupEditAddImprove')?.addEventListener('click', addSupEditImproveCourse);
       document.getElementById('btnSupEditSave')?.addEventListener('click', saveSupervisorEditRegistration);
+      document.querySelectorAll('input[name="supAdAction"]').forEach(el => {
+        el.addEventListener('change', syncSupAdActionUi);
+      });
+      document.getElementById('btnSupAdExecute')?.addEventListener('click', executeSupervisorAddDrop);
       await loadPending();
       if (currentRole !== 'student') {
         await loadFinalPlans();

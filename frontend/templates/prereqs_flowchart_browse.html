@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>خريطة تسلسل المقررات</title>
+  <link href="/static/vendor/bootstrap/bootstrap.rtl.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css">
+  <style>
+    .cat-browse { --cb-ink:#0f2744; --cb-muted:#5b6b7c; --cb-line:#d7dee8; --cb-accent:#003366; }
+    .cat-browse .page-subtitle { color: var(--cb-muted); }
+    .cat-browse-subnav a.active { background: var(--cb-accent); color:#fff !important; border-color: var(--cb-accent); }
+    .cat-browse-hero {
+      border: 1px solid var(--cb-line); border-radius: .85rem;
+      background: linear-gradient(135deg, #f7fafc 0%, #eef4fa 55%, #e8eef6 100%);
+      padding: 1rem 1.15rem; margin-bottom: 1rem;
+    }
+    .flow-img{ width:100%; border:1px solid rgba(15,23,42,.10); border-radius:12px; background:#fff; min-height:280px; }
+    .legend-dot{ width:.7rem; height:.7rem; border-radius:50%; display:inline-block; }
+    .cat-stat {
+      display:inline-flex; align-items:center; gap:.35rem;
+      padding:.28rem .7rem; border-radius:.45rem; background:#fff;
+      border:1px solid var(--cb-line); font-size:.78rem; color:var(--cb-ink); font-weight:700;
+    }
+  </style>
+</head>
+<body>
+  {% include "base_nav.html" %}
+  <main class="container-main container-1100 theme-formal cat-browse">
+    <div class="cat-browse-hero">
+      <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+        <div>
+          <h1 class="page-title h4 mb-1">خريطة تسلسل المقررات</h1>
+          <p class="page-subtitle mb-2 mb-md-3">تتبع الأسهم لمعرفة ما يسبق المقرر وما يعتمد عليه — استعراض بصري بلا تعديل</p>
+          {% set active = 'map' %}
+          {% include "partials/catalog_browse_subnav.html" %}
+          <div class="d-flex flex-wrap gap-1 mt-1">
+            <span class="cat-stat"><span class="legend-dot" style="background:#16a34a"></span> منجز</span>
+            <span class="cat-stat"><span class="legend-dot" style="background:#2563eb"></span> متاح</span>
+            <span class="cat-stat"><span class="legend-dot" style="background:#94a3b8"></span> مغلق / غير متاح</span>
+          </div>
+        </div>
+        <button type="button" class="btn btn-outline-info btn-sm" onclick="PageGuide.open()">دليل الاستخدام</button>
+      </div>
+    </div>
+
+    <span data-hint="هذه خريطة تسلسل المقررات — تابع الأسهم لمعرفة المتطلبات السابقة وما يعتمد عليها." data-hint-id="prereqs_flow" data-hint-icon="🗺️" data-for-role="student"></span>
+
+    <div class="card shadow-sm mb-3">
+      <div class="card-header bg-white py-2"><strong>استكشاف الخريطة</strong></div>
+      <div class="card-body">
+        <div class="row g-2 align-items-end">
+          <div class="col-12 col-md-5">
+            <label class="form-label mb-1 small">ركّز على مقرر</label>
+            <select id="focusCourse" class="form-select form-select-sm">
+              <option value="">— عرض كامل الخطة —</option>
+            </select>
+          </div>
+          <div class="col-6 col-md-3">
+            <label class="form-label mb-1 small">الاتجاه</label>
+            <select id="direction" class="form-select form-select-sm">
+              <option value="both">قبل وبعد</option>
+              <option value="prereqs">المتطلبات فقط</option>
+              <option value="dependents">ما بعده فقط</option>
+            </select>
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label mb-1 small">العمق</label>
+            <select id="depth" class="form-select form-select-sm">
+              <option value="1">1</option>
+              <option value="2" selected>2</option>
+              <option value="3">3</option>
+              <option value="4">4</option>
+              <option value="5">5</option>
+            </select>
+          </div>
+          <div class="col-12 col-md-2 d-grid">
+            <button id="btnRefresh" class="btn btn-primary btn-sm">تحديث</button>
+          </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2 mt-3">
+          <button id="btnDownloadPDF" class="btn btn-outline-danger btn-sm">تصدير PDF</button>
+          <button id="btnDownloadPPT" class="btn btn-outline-success btn-sm">تصدير PowerPoint</button>
+          <div class="small text-muted align-self-center ms-auto">للخرائط الكبيرة: اختر مقرراً + عمق 2 أو 3.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card shadow-sm">
+      <div class="card-header bg-white py-2"><strong>الرسم</strong></div>
+      <div class="card-body">
+        <img id="flowImg" class="flow-img" alt="خريطة تسلسل المقررات"/>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    async function fetchJSON(url){
+      const r = await fetch(url);
+      const j = await r.json().catch(()=>null);
+      return {ok:r.ok, json:j};
+    }
+    function qs(){
+      const course = (document.getElementById('focusCourse')?.value || '').trim();
+      const direction = (document.getElementById('direction')?.value || 'both').trim();
+      const depth = (document.getElementById('depth')?.value || '2').trim();
+      const p = new URLSearchParams();
+      if (course) p.set('course', course);
+      p.set('direction', direction);
+      p.set('depth', depth);
+      return p.toString();
+    }
+    function refreshImage(){
+      const img = document.getElementById('flowImg');
+      const q = qs();
+      img.src = '/courses/prereqs/flowchart/png?' + (q ? (q + '&') : '') + 'cb=' + Date.now();
+    }
+    async function loadCourses(){
+      const r = await fetchJSON('/courses/list');
+      const arr = Array.isArray(r.json) ? r.json : [];
+      const sel = document.getElementById('focusCourse');
+      if (!sel) return;
+      const first = sel.options[0];
+      sel.innerHTML = '';
+      sel.appendChild(first);
+      const params = new URLSearchParams(window.location.search);
+      const pre = (params.get('course') || '').trim();
+      arr.forEach(c=>{
+        const name = (c.course_name || '').trim();
+        if (!name) return;
+        const code = (c.course_code || '').trim();
+        const opt = document.createElement('option');
+        opt.value = name;
+        opt.textContent = code ? (name + ' — ' + code) : name;
+        if (pre && pre === name) opt.selected = true;
+        sel.appendChild(opt);
+      });
+    }
+    document.getElementById('btnRefresh')?.addEventListener('click', refreshImage);
+    document.getElementById('btnDownloadPDF')?.addEventListener('click', ()=> window.open('/courses/prereqs/flowchart/pdf?' + qs(), '_blank'));
+    document.getElementById('btnDownloadPPT')?.addEventListener('click', ()=> window.open('/courses/prereqs/flowchart/pptx?' + qs(), '_blank'));
+    document.getElementById('focusCourse')?.addEventListener('change', refreshImage);
+    (async function init(){
+      await loadCourses();
+      refreshImage();
+    })();
+  </script>
+</body>
+</html>

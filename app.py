@@ -1049,17 +1049,40 @@ def my_registrations_page():
     return render_template("student_registrations.html")
 
 
+def _catalog_browse_ui() -> bool:
+    """طالب/أستاذ/مشرف (أو وضع تدريس لرئيس القسم) → واجهة استعراض وليس إدارة."""
+    from backend.core.capability_gates import session_has_capability
+
+    role = _normalize_role((session.get("user_role") or "").strip())
+    if role in ("student", "instructor", "supervisor"):
+        return True
+    am = (session.get(SESSION_ACTIVE_MODE) or "").strip().lower()
+    if role == "head_of_department" and am in ("instructor", "supervisor", "teaching"):
+        return True
+    return not session_has_capability("can_manage_courses_edit")
+
+
 @app.route("/prereqs_form")
 @login_required
-@role_required("admin", "admin_main", "system_admin", "college_dean", "academic_vice_dean", "head_of_department", "supervisor")
+@role_required(
+    "admin", "admin_main", "system_admin", "college_dean", "academic_vice_dean",
+    "head_of_department", "supervisor", "instructor", "student",
+)
 def prereqs_form():
+    if _catalog_browse_ui():
+        return render_template("prereqs_browse.html")
     return render_template("prereqs_form.html")
 
 
 @app.route("/prereqs_flowchart")
 @login_required
-@role_required("admin", "admin_main", "system_admin", "college_dean", "academic_vice_dean", "head_of_department", "supervisor")
+@role_required(
+    "admin", "admin_main", "system_admin", "college_dean", "academic_vice_dean",
+    "head_of_department", "supervisor", "instructor", "student",
+)
 def prereqs_flowchart_page():
+    if _catalog_browse_ui():
+        return render_template("prereqs_flowchart_browse.html")
     return render_template("prereqs_flowchart.html")
 
 # ملاحظة: قالب صفحة الطلبة في مشروعك محفوظ باسم students_form.html
@@ -1077,8 +1100,13 @@ def graduates_page():
 
 @app.route("/courses_form")
 @login_required
-@role_required("admin", "admin_main", "system_admin", "college_dean", "academic_vice_dean", "head_of_department", "supervisor", "instructor")
+@role_required(
+    "admin", "admin_main", "system_admin", "college_dean", "academic_vice_dean",
+    "head_of_department", "supervisor", "instructor", "student",
+)
 def courses_form():
+    if _catalog_browse_ui():
+        return render_template("courses_browse.html")
     return render_template("courses_form.html")
 
 
@@ -1127,24 +1155,56 @@ def schedule_teaching_groups_page():
     return render_template("teaching_groups_setup.html")
 
 
+def _exams_browse_ui() -> bool:
+    """أستاذ (أو رئيس قسم في وضع التدريس) → عرض جدول القسم فقط بلا إدارة."""
+    role = _normalize_role((session.get("user_role") or "").strip())
+    if role in ("instructor", "supervisor"):
+        return True
+    if role == "head_of_department":
+        am = (session.get(SESSION_ACTIVE_MODE) or "").strip().lower()
+        return am in ("instructor", "teaching")
+    return False
+
+
+def _exams_browse_type_arg(default: str = "midterm") -> str:
+    t = (request.args.get("type") or default or "midterm").strip().lower()
+    return t if t in ("midterm", "final") else "midterm"
+
+
+@app.route("/exams/department")
+@login_required
+def exams_department_schedule():
+    """جدول امتحانات القسم (استعراض للأستاذ) — جزئي ونهائي في صفحة واحدةحدة."""
+    if not _exams_browse_ui():
+        return redirect(f"/exams/{'finals' if _exams_browse_type_arg() == 'final' else 'midterms'}")
+    return render_template(
+        "exams_browse.html",
+        initial_exam_type=_exams_browse_type_arg("midterm"),
+    )
+
+
 @app.route("/exams/midterms")
 @login_required
 def exams_midterms():
+    if _exams_browse_ui():
+        return redirect("/exams/department?type=midterm")
     return render_template("exams_schedule.html", initial_exam_type="midterm")
 
 
 @app.route("/exams/finals")
 @login_required
 def exams_finals():
+    if _exams_browse_ui():
+        return redirect("/exams/department?type=final")
     return render_template("exams_schedule.html", initial_exam_type="final")
 
 
 @app.route("/exams/schedule")
 @login_required
 def exams_schedule_unified():
-    t = (request.args.get("type") or "midterm").strip().lower()
-    if t not in ("midterm", "final"):
-        t = "midterm"
+    t = _exams_browse_type_arg("midterm")
+    if _exams_browse_ui():
+        return redirect(f"/exams/department?type={t}")
     return render_template("exams_schedule.html", initial_exam_type=t)
 
 
@@ -1581,7 +1641,12 @@ def course_page_view():
     """صفحة المقرر (أهداف/مخرجات/مفردات/مواد) — أستاذ أو رئيس قسم."""
     role = (session.get("user_role") or "").strip()
     if role == "student":
-        return redirect(url_for("my_course_page"))
+        # احتفظ بمعاملات المقرر/المجموعة عند التحويل لصفحة الطالب
+        qs = request.query_string.decode("utf-8", errors="ignore") if request.query_string else ""
+        target = url_for("my_course_page")
+        if qs:
+            target = f"{target}?{qs}"
+        return redirect(target)
     if role in ("instructor", "head_of_department") or role in _COLLEGE_LEADERSHIP:
         return render_template("course_page_instructor.html", active_page="my_courses")
     return redirect(url_for("transcript_page"))

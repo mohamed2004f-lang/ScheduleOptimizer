@@ -6,6 +6,11 @@ import json
 import uuid
 from typing import Any
 
+from backend.core.assistant_page_help import (
+    format_page_help_bullets,
+    list_page_help_topics,
+    match_page_help,
+)
 from backend.core.quality_assistant_catalog import (
     ASSISTANT_MODES,
     ESCALATION_TARGETS,
@@ -690,45 +695,78 @@ def _run_system_help(
     topic: str,
     notes: str,
     history: list[dict[str, str]] | None = None,
+    page_path: str = "",
 ) -> dict[str, Any]:
-    """دردشة مساعدة استخدام المنظومة — خطوات وروابط صفحات."""
+    """دردشة مساعدة استخدام المنظومة — دور الصفحة/عملها/استخدامها/مشاكلها."""
     hist = normalize_chat_history(history or [])
-    # إن كان السؤال قصيراً جداً واستُخدم سياق سابق، ألحق آخر سؤال مستخدم
     q = (notes or topic or "").strip()
     if not q and hist:
         for h in reversed(hist):
             if h["role"] == "user":
                 q = h["text"]
                 break
-    matched = None
-    if topic and not notes:
-        # اختيار موضوع سريع بالرمز أو العنوان
+
+    topic_code = ""
+    if topic:
         tcode = topic.strip().lower()
+        topic_code = tcode
         for t in SYSTEM_USAGE_TOPICS:
             if t.get("code") == tcode or (t.get("label_ar") or "") == topic.strip():
-                matched = t
+                topic_code = str(t.get("code") or tcode)
                 break
-    if matched is None:
-        matched = match_system_usage_topic(q) or match_system_usage_topic(topic)
 
-    if not q and matched is None:
+    # مسار الصفحة الحالية من الزر العائم إن لم يُذكر سؤال واضح عن صفحة أخرى
+    path_hint = (page_path or "").strip()
+    ask_about_page = any(
+        k in (q or "").lower()
+        for k in (
+            "هذه الصفحة",
+            "الصفحة دي",
+            "ما دور",
+            "ما عمل",
+            "كيف أستخدم",
+            "كيف استخدم",
+            "مشاكل",
+            "مشكلة",
+        )
+    )
+
+    matched = match_system_usage_topic(
+        q,
+        mode=mode,
+        page_path=path_hint if (ask_about_page or not q) else "",
+        topic_code=topic_code,
+    )
+    if matched is None and path_hint and not q:
+        matched = match_system_usage_topic("", mode=mode, page_path=path_hint)
+    if matched is None:
+        matched = match_system_usage_topic(topic, mode=mode, topic_code=topic_code)
+
+    role_pages = list_page_help_topics(mode)
+
+    if not q and matched is None and not path_hint:
         bullets = [
             *history_context_block(hist),
-            "اكتب سؤالاً مثل: «كيف أفتح أرشيف القسم؟» أو اختر موضوعاً سريعاً من الأزرار.",
+            "اسأل عن أي صفحة لديك: ما دورها؟ ما عملها؟ كيف تعمل؟ كيف تستخدمها؟ وما مشاكلها؟",
+            "أو اضغط موضوعاً سريعاً أدناه (حسب دورك).",
             "",
-            "مواضيع جاهزة:",
+            "صفحات دورك:",
         ]
-        for t in SYSTEM_USAGE_TOPICS:
+        for t in role_pages[:14]:
             bullets.append(f"• {t.get('label_ar')}")
+        if not role_pages:
+            for t in SYSTEM_USAGE_TOPICS:
+                bullets.append(f"• {t.get('label_ar')}")
         return _reply(
             mode,
             "system_help",
-            "مساعدة استخدام المنظومة — اختر موضوعاً أو اكتب سؤالك.",
+            "مساعدة صفحات دورك — اختر صفحة أو اكتب سؤالك.",
             bullets=bullets,
             system_usage_topics=[
-                {"code": t["code"], "label_ar": t["label_ar"]} for t in SYSTEM_USAGE_TOPICS
-            ],
-            knowledge_tag="مساعدة استخدام",
+                {"code": t["code"], "label_ar": t["label_ar"]} for t in role_pages
+            ]
+            or [{"code": t["code"], "label_ar": t["label_ar"]} for t in SYSTEM_USAGE_TOPICS],
+            knowledge_tag="مساعدة صفحات الدور",
             history_used=len(hist),
             links=[
                 {"href": "/academic_quality/assistant", "label_ar": "المساعد"},
@@ -737,7 +775,6 @@ def _run_system_help(
         )
 
     if matched is None:
-        # استرجاع خفيف من المكتبة إن وُجدت وثائق استخدام
         lib_bits: list[str] = []
         try:
             from backend.services.quality_knowledge import retrieve_knowledge
@@ -749,29 +786,59 @@ def _run_system_help(
                 lib_bits.append(f"• {h.get('title_ar')}: {(h.get('excerpt') or '')[:240]}")
         except Exception:
             lib_bits = []
+        page_hints = [f"• {t.get('label_ar')}" for t in role_pages[:8]]
         return _reply(
             mode,
             "system_help",
-            "لم أطابق صفحة محددة — جرّب كلمات أوضح أو اختر موضوعاً سريعاً.",
+            "لم أطابق صفحة محددة لدورك — جرّب اسم الصفحة أو اختر موضوعاً سريعاً.",
             bullets=[
                 *history_context_block(hist),
                 f"سؤالك: {q or topic}",
                 "",
+                "صفحات متاحة لوضعك:",
+                *(page_hints or ["• لا صفحات مخصّصة — استخدم المواضيع العامة."]),
+                "",
                 "اقتراحات عامة:",
-                "• للجودة والاعتماد: لوحة الجودة ← خريطة الاعتماد ← الأرشيف.",
-                "• للاستبيانات: إدارة البنود أو مركز التعبئة.",
-                "• لمخرجات المقرر: مقرراتي ← تقييم CLO ← تقرير الإغلاق.",
+                "• الأستاذ: مقرراتي ← CLO ← تقرير الإغلاق.",
+                "• رئيس القسم: طلبات التسجيل ← مخرجات القسم ← أرشيف القسم.",
+                "• القيادة: لوحة الجودة ← أرشيف الكلية ← التقويم/إغلاق الفصل.",
                 "",
                 "من مكتبة المعرفة:",
                 *(lib_bits or ["• لا مقاطع مطابقة حالياً."]),
             ],
-            knowledge_tag="مساعدة استخدام",
+            knowledge_tag="مساعدة صفحات الدور",
             history_used=len(hist),
             links=[
                 {"href": "/academic_quality/dashboard", "label_ar": "لوحة الجودة"},
                 {"href": "/academic_quality/glossary", "label_ar": "المصطلحات"},
                 {"href": "/academic_quality/assistant/knowledge", "label_ar": "مكتبة المعرفة"},
             ],
+        )
+
+    if matched.get("rich_page_help"):
+        page = match_page_help(
+            q,
+            mode=mode,
+            page_path=path_hint if ask_about_page else "",
+            topic_code=str(matched.get("code") or ""),
+        ) or matched
+        bullets = [
+            *history_context_block(hist),
+            *format_page_help_bullets(
+                page if isinstance(page, dict) else matched,
+                question=q or matched.get("label_ar") or "",
+            ),
+        ]
+        return _reply(
+            mode,
+            "system_help",
+            f"دليل الصفحة: {matched.get('label_ar')}",
+            bullets=bullets,
+            matched_topic=matched.get("code"),
+            page_guide_key=matched.get("page_guide_key"),
+            knowledge_tag="دليل صفحة حسب الدور",
+            history_used=len(hist),
+            links=list(matched.get("links") or []),
         )
 
     steps = [f"{i + 1}) {s}" for i, s in enumerate(matched.get("steps_ar") or [])]
@@ -789,6 +856,7 @@ def _run_system_help(
             "ملاحظة: هذه إرشادات استخدام — ليست اعتماد امتثال.",
         ],
         matched_topic=matched.get("code"),
+        page_guide_key=matched.get("page_guide_key"),
         knowledge_tag="مساعدة استخدام",
         history_used=len(hist),
         links=list(matched.get("links") or []),
@@ -827,11 +895,16 @@ def _run_discuss(
             "رابط",
             "استخدام المنظومة",
             "كيف أستخدم",
+            "كيف استخدم",
             "كيف افتح",
             "كيف أفتح",
+            "ما دور",
+            "ما عمل",
+            "مشاكل",
+            "مشكلة",
         )
     )
-    if q and usage_nav and match_system_usage_topic(q):
+    if q and usage_nav and match_system_usage_topic(q, mode=mode):
         return _run_system_help(conn, mode=mode, topic=topic, notes=notes)
 
     if not q:
@@ -1017,12 +1090,14 @@ def run_quality_assistant(
     notes: str = "",
     actor: str = "",
     history: list[dict[str, str]] | None = None,
+    page_path: str = "",
 ) -> dict[str, Any]:
     mode_l = (mode or "").strip()
     if mode_l not in ASSISTANT_MODES:
         raise ValueError("وضع المساعد غير معروف")
     intent_l = (intent or "help").strip().lower()
     hist = normalize_chat_history(history or [])
+    page_path_l = (page_path or "").strip()[:260]
     ctx = build_context(conn, mode=mode_l, semester=semester, department_id=department_id)
     sem = ctx["semester"]
     dept_name = (ctx.get("department") or {}).get("name_ar") or "القسم"
@@ -1097,7 +1172,7 @@ def run_quality_assistant(
             history_used=len(hist),
         )
 
-    if intent_l in ("system_help", "usage_help", "how_to"):
+    if intent_l in ("system_help", "usage_help", "how_to", "page_help"):
         return _finalize_assistant_result(
             conn,
             _run_system_help(
@@ -1106,12 +1181,14 @@ def run_quality_assistant(
                 topic=topic,
                 notes=notes,
                 history=hist,
+                page_path=page_path_l,
             ),
             mode=mode_l,
             intent=intent_l,
             department_id=department_id,
             actor=actor,
             notes=notes,
+            page_path=page_path_l,
             enhance_llm=False,
         )
 
@@ -2159,7 +2236,7 @@ def assistant_bootstrap_payload(
     )
     return {
         "status": "ok",
-        "catalog": catalog_for_client(),
+        "catalog": catalog_for_client(mode),
         "allowed_modes": modes,
         "active_mode": mode,
         "discussion_guides": ROLE_DISCUSSION_GUIDE,

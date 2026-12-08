@@ -3,13 +3,55 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>كتالوج الأقسام والخطط — المرحلة 1</title>
+  <title>كتالوج الأقسام والخطط</title>
   <link href="/static/vendor/bootstrap/bootstrap.rtl.min.css" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
+  <style>
+    .catalog-sticky-table thead th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: #f8f9fa;
+      box-shadow: 0 1px 0 #dee2e6;
+    }
+    .catalog-plan-toolbar .form-select,
+    .catalog-plan-toolbar .form-control { max-width: 100%; }
+    #pcProgSelect { min-width: min(100%, 22rem); }
+    #pcTableWrap { max-height: min(70vh, 720px); overflow: auto; }
+    #tblPc { table-layout: auto; }
+    #tblPc td, #tblPc th { vertical-align: middle; }
+    #tblPc td.pc-title-cell {
+      min-width: 12rem;
+      max-width: 28rem;
+      white-space: normal;
+      line-height: 1.35;
+    }
+    #tblPc code { direction: ltr; unicode-bidi: isolate; }
+    #tblPc tr.pc-scope-college_general { background-color: rgba(255, 193, 7, 0.08); }
+    #tblPc tr.pc-scope-pre_track { background-color: rgba(13, 110, 253, 0.05); }
+    #tblPc tr.pc-scope-track { background-color: rgba(25, 135, 84, 0.07); }
+    #tblPc tr.pc-scope-elective { background-color: rgba(108, 117, 125, 0.08); }
+    #tblPc tr.pc-level-sep td {
+      background: #eef2f6;
+      font-size: 0.78rem;
+      color: #495057;
+      padding-top: 0.35rem;
+      padding-bottom: 0.35rem;
+    }
+    #pcClassifySummary .pc-kpi {
+      cursor: pointer;
+      transition: box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+    #pcClassifySummary .pc-kpi:hover,
+    #pcClassifySummary .pc-kpi.is-active {
+      border-color: var(--bs-primary) !important;
+      box-shadow: 0 0 0 0.15rem rgba(13, 110, 253, 0.2);
+    }
+  </style>
 </head>
 <body>
   {% include "base_nav.html" %}
-  <main class="container-main container-1100">
+  <main class="container-main container-1400">
     <div class="page-header mb-3">
       <div>
         <h1 class="page-title">كتالوج الأقسام والخطط</h1>
@@ -68,8 +110,8 @@
         <button type="button" class="btn btn-sm btn-outline-primary" id="btnDepRefresh">تحديث</button>
       </div>
       <div class="card-body">
-        <div class="table-responsive"><table class="table table-sm" id="tblDep"><thead><tr>
-          <th>id</th><th>code</th><th>اسم عربي</th><th>اسم إنجليزي</th><th>نشط</th><th></th>
+        <div class="table-responsive"><table class="table table-sm table-hover align-middle" id="tblDep"><thead><tr>
+          <th>الرقم</th><th>الرمز</th><th>الاسم بالعربية</th><th>الاسم بالإنجليزية</th><th>الحالة</th><th></th>
         </tr></thead><tbody></tbody></table></div>
         <div class="row g-2 align-items-end border-top pt-2">
           <div class="col-md-2"><label class="form-label small">id (تعديل)</label><input class="form-control form-control-sm" id="depId"></div>
@@ -97,8 +139,8 @@
         <p class="small text-muted mb-2" id="trackProgramsNote">
           اختر <strong>قسم</strong> من القائمة أعلاه لعرض قوالب الشعب المناسبة (ميكانيك: PWR/MFG/DES — مدني: STR/GEO/WTR — …).
         </p>
-        <div class="table-responsive"><table class="table table-sm" id="tblProg"><thead><tr>
-          <th>id</th><th>dept</th><th>code</th><th>name_ar</th><th>نوع</th><th>شعبة</th><th>وحدات</th><th>نشط</th><th class="col-prog-actions"></th>
+        <div class="table-responsive"><table class="table table-sm table-hover align-middle" id="tblProg"><thead><tr>
+          <th>الرقم</th><th>القسم</th><th>الرمز</th><th>اسم البرنامج</th><th>النوع</th><th>الشعبة</th><th>وحدات التخرج</th><th>الحالة</th><th class="col-prog-actions"></th>
         </tr></thead><tbody></tbody></table></div>
         <div id="progEditForm" class="row g-2 align-items-end border-top pt-2 small">
           <div class="col-md-2"><label class="form-label small">id</label><input class="form-control form-control-sm" id="progId"></div>
@@ -289,9 +331,10 @@
     <div class="card mb-3" id="cardProgramCourses">
       <div class="card-header d-flex flex-wrap gap-2 align-items-center justify-content-between">
         <strong>مقررات الخطة</strong>
-        <div class="d-flex gap-2">
-          <select class="form-select form-select-sm so-min-16rem d-none" id="pcProgSelect"></select>
-          <input type="number" class="form-control form-control-sm so-w-7rem" id="pcProgFilter" placeholder="program_id">
+        <div class="d-flex flex-wrap gap-2 align-items-center catalog-plan-toolbar">
+          <label class="small text-muted mb-0" for="pcProgSelect">البرنامج</label>
+          <select class="form-select form-select-sm so-min-16rem" id="pcProgSelect" title="اختر خطة القسم أو الشعبة"></select>
+          <input type="number" class="form-control form-control-sm so-w-7rem" id="pcProgFilter" placeholder="program_id" title="رقم البرنامج (نسخ/لصق)" aria-label="program_id">
           <button type="button" class="btn btn-sm btn-outline-primary" id="btnPcRefresh">تحديث بُنود الخطة</button>
           <button type="button" class="btn btn-sm btn-outline-secondary" id="btnPcViewGrid">شبكة المستويات</button>
           <a class="btn btn-sm btn-outline-success" id="btnPcExportPlan" href="#" target="_blank" rel="noopener">Excel الخطة</a>
@@ -309,27 +352,27 @@
         <div id="pcUnitsSummary" class="alert alert-info py-2 small d-none mb-2"></div>
         <div id="pcClassifySummary" class="row g-2 mb-2 d-none">
           <div class="col-6 col-md-4 col-lg-2">
-            <div class="border rounded p-2 text-center small">
+            <div class="border rounded p-2 text-center small pc-kpi" data-pc-scope-filter="" title="عرض كل المقررات">
               <span class="text-muted d-block">مقررات</span>
               <span class="fw-bold d-block fs-5" id="pcStatTotal">0</span>
             </div>
           </div>
           <div class="col-6 col-md-4 col-lg-2">
-            <div class="border rounded p-2 text-center small bg-warning bg-opacity-10">
+            <div class="border rounded p-2 text-center small bg-warning bg-opacity-10 pc-kpi" data-pc-scope-filter="college_general" title="فلترة: اتجاه عام">
               <span class="text-muted d-block">اتجاه عام</span>
               <span class="fw-bold d-block fs-6" id="pcStatCollegeGen">0</span>
               <span class="text-muted fs-xs-72" id="pcStatCollegeGenUnits">0 و.</span>
             </div>
           </div>
           <div class="col-6 col-md-4 col-lg-2">
-            <div class="border rounded p-2 text-center small">
+            <div class="border rounded p-2 text-center small pc-kpi" data-pc-scope-filter="pre_track" title="فلترة: قبل الشعبة">
               <span class="text-muted d-block">قبل الشعبة</span>
               <span class="fw-bold d-block fs-6" id="pcStatPre">0</span>
               <span class="text-muted fs-xs-72" id="pcStatPreUnits">0 و.</span>
             </div>
           </div>
           <div class="col-6 col-md-4 col-lg-2">
-            <div class="border rounded p-2 text-center small">
+            <div class="border rounded p-2 text-center small pc-kpi" data-pc-scope-filter="track" title="فلترة: شعبة">
               <span class="text-muted d-block">شعبة</span>
               <span class="fw-bold d-block fs-6" id="pcStatTrack">0</span>
               <span class="text-muted fs-xs-72" id="pcStatTrackUnits">0 و.</span>
@@ -359,7 +402,7 @@
           </div>
           <ul id="catalogChangeLogList" class="mb-0 ps-3 text-muted so-scroll-6rem"></ul>
         </div>
-        <div class="d-flex flex-wrap gap-2 align-items-center mb-2 small border rounded p-2 bg-light">
+        <div class="d-flex flex-wrap gap-2 align-items-center mb-2 small border rounded p-2 bg-light catalog-plan-toolbar">
           <label class="mb-0"><input type="checkbox" id="pcSelectAll" class="form-check-input me-1"> تحديد الكل</label>
           <select id="pcBulkScope" class="form-select form-select-sm so-w-13rem">
             <option value="college_general">اتجاه عام (كلية)</option>
@@ -369,6 +412,7 @@
           </select>
           <button type="button" class="btn btn-sm btn-primary" id="btnPcBulkScope">تطبيق على المحدد</button>
           <button type="button" class="btn btn-sm btn-outline-primary" id="btnPcSuggestScope">اقتراح من المستوى</button>
+          <input type="search" class="form-control form-control-sm so-min-12rem" id="pcSearchText" placeholder="بحث بالرمز أو العنوان…" autocomplete="off">
           <select id="pcFilterScope" class="form-select form-select-sm so-w-11rem">
             <option value="">كل النطاقات</option>
             <option value="college_general">اتجاه عام فقط</option>
@@ -376,6 +420,16 @@
             <option value="track">شعبة</option>
             <option value="elective">اختياري</option>
           </select>
+          <select id="pcFilterLevel" class="form-select form-select-sm so-w-9rem">
+            <option value="">كل المستويات</option>
+            <option value="1">مستوى 1</option>
+            <option value="2">مستوى 2</option>
+            <option value="3">مستوى 3</option>
+            <option value="4">مستوى 4</option>
+            <option value="5">مستوى 5+</option>
+          </select>
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="btnPcClearFilters" title="مسح البحث والفلاتر">مسح الفلاتر</button>
+          <span class="text-muted" id="pcResultCount">0 مقرر</span>
         </div>
         <div id="pcLevelGridWrap" class="border rounded p-2 mb-2 bg-light d-none">
           <div class="d-flex justify-content-between align-items-center mb-2">
@@ -393,8 +447,16 @@
             <ul id="pcPrereqList" class="small text-muted mb-0 mt-1 ps-3"></ul>
           </div>
         </div>
-        <div class="table-responsive" id="pcTableWrap"><table class="table table-sm" id="tblPc"><thead><tr>
-          <th class="so-w-2rem"></th><th>id</th><th>رمز</th><th>عنوان</th><th>نطاق</th><th>نوع عام</th><th>مستوى</th><th></th></tr></thead><tbody></tbody></table></div>
+        <div class="table-responsive catalog-sticky-table" id="pcTableWrap"><table class="table table-sm table-hover align-middle mb-0" id="tblPc"><thead><tr>
+          <th class="so-w-2rem"></th>
+          <th>الرمز</th>
+          <th>اسم المقرر</th>
+          <th>الوحدات</th>
+          <th>النطاق</th>
+          <th>نوع عام</th>
+          <th>المستوى</th>
+          <th></th>
+        </tr></thead><tbody></tbody></table></div>
         <div class="row g-2 align-items-end border-top pt-2 small">
           <input type="hidden" id="pcId">
           <input type="hidden" id="pcProgId">
@@ -455,37 +517,72 @@
     <div class="card mb-3" id="cardPathwayRegs">
       <div class="card-header d-flex flex-wrap gap-2 align-items-center justify-content-between">
         <strong>بنود لائحة المسار الأكاديمي</strong>
-        <div class="d-flex gap-2 align-items-center flex-wrap">
-          <label class="small mb-0 text-muted" for="pathwayDeptSelect">قسم اللائحة:</label>
-          <select id="pathwayDeptSelect" class="form-select form-select-sm so-min-16rem"></select>
-          <button type="button" class="btn btn-sm btn-outline-primary" id="btnPathwayRegsRefresh">تحديث</button>
+        <div class="d-flex gap-2 align-items-center flex-wrap catalog-plan-toolbar">
+          <label class="small mb-0 text-muted" for="pathwayDeptSelect">قسم اللائحة</label>
+          <select id="pathwayDeptSelect" class="form-select form-select-sm so-min-16rem" title="قسم التشغيل لبنود اللائحة"></select>
+          <button type="button" class="btn btn-sm btn-outline-primary" id="btnPathwayRegsRefresh">تحديث اللائحة</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="btnJumpToPlanTab" title="الانتقال لتبويب الخطة">خطة البرنامج</button>
         </div>
       </div>
       <div class="card-body">
         <p class="small text-muted mb-2">
-          عتبات قابلة للتعديل لكل قسم: اتجاه عام 36 (مشترك)، وحدات التخرج (مثال: ميكانيكا 155، مدني 161)،
-          وما قبل الشعبة (= التخرج − 36)، ووحدات التخصص (0 حتى تفعيل الشعب).
+          عتبات قابلة للتعديل لكل قسم: اتجاه عام 36 (مشترك ضمن هدف التخرج)،
+          وحدات التخرج (ميكانيكا 155 / مدني 161 / كهرباء·طاقات 160)،
+          وما قبل الشعبة (= التخرج − 36)، ووحدات التخصص بعد تفعيل الشعب.
         </p>
+        <div id="pathwayModeBanner" class="alert alert-secondary py-2 small d-none mb-2"></div>
+        <div id="pathwayComparePanel" class="row g-2 mb-2 d-none">
+          <div class="col-6 col-md-3">
+            <div class="border rounded p-2 text-center small bg-light">
+              <span class="text-muted d-block">هدف التخرج (لائحة)</span>
+              <span class="fw-bold d-block fs-5" id="pwStatGradReg">—</span>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="border rounded p-2 text-center small">
+              <span class="text-muted d-block">وحدات الخطة النشطة</span>
+              <span class="fw-bold d-block fs-5" id="pwStatPlanUnits">—</span>
+              <span class="text-muted fs-xs-72" id="pwStatPlanProg">—</span>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="border rounded p-2 text-center small bg-warning bg-opacity-10">
+              <span class="text-muted d-block">اتجاه عام</span>
+              <span class="fw-bold d-block fs-6" id="pwStatGen">—</span>
+              <span class="text-muted fs-xs-72" id="pwStatGenDetail">لائحة / خطة</span>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="border rounded p-2 text-center small" id="pwSyncStatusCard">
+              <span class="text-muted d-block">مزامنة البرنامج</span>
+              <span class="fw-bold d-block fs-6" id="pwStatSync">—</span>
+              <span class="text-muted fs-xs-72" id="pwStatSyncDetail">min_total_units</span>
+            </div>
+          </div>
+        </div>
         <div id="pathwaySyncAlert" class="alert alert-warning py-2 small d-none mb-2"></div>
-        <div class="d-flex flex-wrap gap-2 mb-2">
-          <button type="button" class="btn btn-sm btn-outline-secondary" id="btnSyncGradUnits">
-            مزامنة وحدات التخرج مع البرنامج
+        <div class="d-flex flex-wrap gap-2 mb-3">
+          <button type="button" class="btn btn-sm btn-outline-success" id="btnSyncGradUnits">
+            مزامنة وحدات التخرج مع البرنامج النشط
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-info" id="btnPathwayRefreshCompare">
+            تحديث مقارنة الخطة
           </button>
         </div>
         <h6 class="small fw-semibold text-muted">بنود الكلية / الاتجاه العام <span class="text-muted fw-normal">(الإدارة: قابلة للتعديل)</span></h6>
-        <div class="table-responsive mb-3">
-          <table class="table table-sm table-bordered">
+        <div class="table-responsive mb-3 catalog-sticky-table">
+          <table class="table table-sm table-hover table-bordered align-middle mb-0" id="tblPathwayCollege">
             <thead class="table-light"><tr>
-              <th>البند</th><th>القيمة</th><th>ملاحظة</th><th></th>
+              <th>البند</th><th class="text-center so-w-7rem">القيمة</th><th>التصنيف / الملاحظة</th><th class="so-w-5rem"></th>
             </tr></thead>
             <tbody id="pathwayCollegeBody"><tr><td colspan="4" class="text-muted small">—</td></tr></tbody>
           </table>
         </div>
         <h6 class="small fw-semibold text-muted">بنود قسم التشغيل</h6>
-        <div class="table-responsive mb-2">
-          <table class="table table-sm table-bordered">
+        <div class="table-responsive mb-2 catalog-sticky-table">
+          <table class="table table-sm table-hover table-bordered align-middle mb-0" id="tblPathwayDept">
             <thead class="table-light"><tr>
-              <th>البند</th><th>القيمة</th><th>تصنيف</th><th></th>
+              <th>البند</th><th class="text-center so-w-7rem">القيمة</th><th>التصنيف / الملاحظة</th><th class="so-w-5rem"></th>
             </tr></thead>
             <tbody id="pathwayDeptBody"><tr><td colspan="4" class="text-muted small">—</td></tr></tbody>
           </table>
@@ -497,7 +594,7 @@
           <div class="row g-2 align-items-end">
             <div class="col-md-2" id="pathwayRegKeyWrap">
               <label class="form-label small">مفتاح (إنجليزي)</label>
-              <input class="form-control form-control-sm" id="pathwayRegKey" placeholder="custom_rule_1">
+              <input class="form-control form-control-sm" id="pathwayRegKey" placeholder="custom_rule_1" dir="ltr">
             </div>
             <div class="col-md-3">
               <label class="form-label small">العنوان</label>
@@ -505,7 +602,7 @@
             </div>
             <div class="col-md-2">
               <label class="form-label small">القيمة الرقمية</label>
-              <input type="number" step="any" class="form-control form-control-sm" id="pathwayRegValue">
+              <input type="number" step="any" class="form-control form-control-sm" id="pathwayRegValue" dir="ltr">
             </div>
             <div class="col-md-2">
               <label class="form-label small">التصنيف</label>
@@ -561,9 +658,41 @@
         const hit = items.find(p => (p.code || '').toUpperCase() === baseCode.toUpperCase());
         if (hit) return hit;
       }
-      return items.find(p => p.is_base_program && !(p.track_group || '').trim())
-        || items.find(p => !(p.track_group || '').trim())
+      const noTrack = items.filter(p => !(p.track_group || '').trim());
+      const isFoundation = (p) => {
+        const c = String(p.code || '').toUpperCase();
+        return c === 'PROG_U1' || c.startsWith('PROG_U');
+      };
+      const majors = noTrack.filter(p => !isFoundation(p));
+      const preferCodes = ['MECH', 'CIVIL', 'ELECT', 'ELEC', 'RENEW'];
+      for (const code of preferCodes) {
+        const hit = majors.find(p => String(p.code || '').toUpperCase() === code);
+        if (hit) return hit;
+      }
+      return majors.find(p => p.is_base_program)
+        || majors[0]
+        || noTrack.find(p => p.is_base_program)
+        || noTrack[0]
         || items[0];
+    }
+
+    function syncPcKpiActive() {
+      const scope = (document.getElementById('pcFilterScope') || {}).value || '';
+      document.querySelectorAll('#pcClassifySummary .pc-kpi').forEach(el => {
+        const f = el.getAttribute('data-pc-scope-filter');
+        el.classList.toggle('is-active', String(f || '') === String(scope));
+      });
+    }
+
+    function clearPcFilters() {
+      const search = document.getElementById('pcSearchText');
+      const scope = document.getElementById('pcFilterScope');
+      const level = document.getElementById('pcFilterLevel');
+      if (search) search.value = '';
+      if (scope) scope.value = '';
+      if (level) level.value = '';
+      renderPcTable();
+      syncPcKpiActive();
     }
 
     let PROG_TEMPLATE_PRESETS = {};
@@ -1469,32 +1598,80 @@
       if (btnNew) btnNew.style.display = IS_CM_TECH ? '' : 'none';
     }
 
+    function _pcDisplayUnits(x) {
+      if (x == null) return 0;
+      if (x.display_units != null && x.display_units !== '') return Number(x.display_units) || 0;
+      if (x.units_override != null && x.units_override !== '') return Number(x.units_override) || 0;
+      return Number(x.master_default_units || 0) || 0;
+    }
+
     function renderPcTable() {
       const filter = (document.getElementById('pcFilterScope') || {}).value || '';
+      const levelFilter = (document.getElementById('pcFilterLevel') || {}).value || '';
+      const q = ((document.getElementById('pcSearchText') || {}).value || '').trim().toLowerCase();
       const tbody = document.querySelector('#tblPc tbody');
       tbody.innerHTML = '';
-      const list = PC_ITEMS.filter(x => !filter || (x.requirement_scope || 'dept_common') === filter);
+      const list = PC_ITEMS.filter(x => {
+        if (filter && (x.requirement_scope || 'dept_common') !== filter) return false;
+        const lv = Number(x.level_no || 0);
+        if (levelFilter === '5') {
+          if (lv < 5) return false;
+        } else if (levelFilter) {
+          if (lv !== Number(levelFilter)) return false;
+        }
+        if (q) {
+          const hay = `${x.course_code || ''} ${x.master_title_ar || ''} ${x.id || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+      const countEl = document.getElementById('pcResultCount');
+      if (countEl) {
+        countEl.textContent = list.length === PC_ITEMS.length
+          ? (list.length + ' مقرر')
+          : (list.length + ' من ' + PC_ITEMS.length + ' مقرر');
+      }
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-3">لا مقررات مطابقة للفلاتر الحالية</td></tr>';
+        syncPcKpiActive();
+        return;
+      }
+      let lastLevel = null;
       list.forEach(x => {
         const enc = encodeURIComponent(JSON.stringify(x));
         const sc = x.requirement_scope || 'dept_common';
-        const gc = x.college_general_component || '';
+        const units = _pcDisplayUnits(x);
+        const title = escHtml(x.master_title_ar || '—');
+        const lv = x.level_no != null ? Number(x.level_no) : null;
+        if (lv != null && lv !== lastLevel) {
+          lastLevel = lv;
+          const levelUnits = list
+            .filter(r => Number(r.level_no) === lv)
+            .reduce((s, r) => s + _pcDisplayUnits(r), 0);
+          const levelCount = list.filter(r => Number(r.level_no) === lv).length;
+          tbody.insertAdjacentHTML(
+            'beforeend',
+            `<tr class="pc-level-sep"><td colspan="8">المستوى ${lv} — ${levelCount} مقرر · ${levelUnits} وحدة</td></tr>`
+          );
+        }
         const gcCell = sc === 'college_general'
           ? `<select class="form-select form-select-sm pc-inline-gc so-min-7rem" data-id="${x.id}">${GENERAL_COMPONENT_OPTIONS}</select>`
           : '<span class="text-muted">—</span>';
-        tbody.insertAdjacentHTML('beforeend', `<tr data-pc-id="${x.id}" data-scope="${sc}">
+        tbody.insertAdjacentHTML('beforeend', `<tr class="pc-scope-${escHtml(sc)}" data-pc-id="${x.id}" data-scope="${sc}">
           <td><input type="checkbox" class="form-check-input pc-row-cb" value="${x.id}"></td>
-          <td>${x.id}</td>
-          <td><code>${x.course_code}</code>${sharedCatalogBadge(x)}</td>
-          <td class="small">${(x.master_title_ar||'').slice(0,40)}</td>
+          <td><code dir="ltr">${escHtml(x.course_code || '')}</code>${sharedCatalogBadge(x)}</td>
+          <td class="small pc-title-cell">${title}</td>
+          <td dir="ltr" class="text-center fw-semibold">${units}</td>
           <td><select class="form-select form-select-sm pc-inline-scope so-min-9rem" data-id="${x.id}">${SCOPE_OPTIONS}</select></td>
           <td>${gcCell}</td>
-          <td>${x.level_no}</td>
+          <td class="text-center">${x.level_no != null ? x.level_no : '—'}</td>
           <td class="text-nowrap">
             <button type="button" class="btn btn-sm btn-link p-0 btn-plo-pc" data-id="${x.id}" title="ربط مخرجات التعلم">مخرجات</button>
             <button type="button" class="btn btn-sm btn-link p-0 btn-edit-pc" data-payload="${enc}">تحرير</button>
             <button type="button" class="btn btn-sm btn-link text-danger p-0 btn-del-pc" data-id="${x.id}">حذف</button>
           </td></tr>`);
       });
+      syncPcKpiActive();
       tbody.querySelectorAll('.pc-inline-scope').forEach(sel => {
         const id = sel.dataset.id;
         const row = PC_ITEMS.find(r => String(r.id) === String(id));
@@ -1571,17 +1748,28 @@
       try {
         const m = await apiGet('/college/catalog/pathway_meta');
         const el = document.getElementById('pathwayCohortAlert');
-        if (!el) return;
+        const modeEl = document.getElementById('pathwayModeBanner');
         const y = m.college_pathway_cohort_from_join_year;
-        if (y) {
-          el.className = 'alert alert-info py-2 small mb-2';
-          el.innerHTML = 'دفعات مسار الكلية: من سنة الالتحاق <strong>' + y +
-            '</strong> → برنامج ' + (m.college_general_program_code || 'PROG_U1');
-        } else {
-          el.className = 'alert alert-secondary py-2 small mb-2';
-          el.innerHTML = 'الوضع: طلاب القسم الحاليون (dept_only). لتفعيل دفعات الاتجاه العام: عيّن «دفعات مسار الكلية» في تبويب اللائحة.';
+        const modeNote = m.operating_mode_note_ar || '';
+        const modeLabel = ((m.operating_modes || []).find(x => x.value === m.operating_mode) || {}).label
+          || m.operating_mode || '';
+        if (el) {
+          if (y) {
+            el.className = 'alert alert-info py-2 small mb-2';
+            el.innerHTML = 'دفعات مسار الكلية: من سنة الالتحاق <strong>' + y +
+              '</strong> → برنامج ' + (m.college_general_program_code || 'PROG_U1');
+          } else {
+            el.className = 'alert alert-secondary py-2 small mb-2';
+            el.innerHTML = 'الوضع: طلاب القسم الحاليون (dept_only). لتفعيل دفعات الاتجاه العام: عيّن «دفعات مسار الكلية» في تبويب اللائحة.';
+          }
+          el.classList.remove('d-none');
         }
-        el.classList.remove('d-none');
+        if (modeEl) {
+          modeEl.className = 'alert alert-info py-2 small mb-2';
+          modeEl.innerHTML = '<strong>وضع التشغيل:</strong> ' + escHtml(modeLabel) +
+            (modeNote ? '<div class="mt-1 text-muted">' + escHtml(modeNote) + '</div>' : '');
+          modeEl.classList.remove('d-none');
+        }
       } catch (_e) { /* optional */ }
     }
 
@@ -1687,7 +1875,23 @@
     document.getElementById('pcSelectAll').addEventListener('change', e => {
       document.querySelectorAll('.pc-row-cb').forEach(cb => { cb.checked = e.target.checked; });
     });
-    document.getElementById('pcFilterScope').addEventListener('change', () => renderPcTable());
+    document.getElementById('pcFilterScope').addEventListener('change', () => {
+      renderPcTable();
+      syncPcKpiActive();
+    });
+    document.getElementById('pcFilterLevel')?.addEventListener('change', () => renderPcTable());
+    document.getElementById('pcSearchText')?.addEventListener('input', () => renderPcTable());
+    document.getElementById('btnPcClearFilters')?.addEventListener('click', () => clearPcFilters());
+    document.getElementById('pcClassifySummary')?.addEventListener('click', (ev) => {
+      const kpi = ev.target.closest('.pc-kpi');
+      if (!kpi) return;
+      const scopeSel = document.getElementById('pcFilterScope');
+      if (!scopeSel) return;
+      const next = kpi.getAttribute('data-pc-scope-filter') || '';
+      scopeSel.value = next;
+      renderPcTable();
+      syncPcKpiActive();
+    });
     document.getElementById('btnPcViewGrid').addEventListener('click', async () => {
       showPcGridView(true);
       await renderPcLevelGrid();
@@ -1802,8 +2006,8 @@
       if(!sel || !inpFilter || !inpEdit) return;
       sel.innerHTML = '';
       if(!Array.isArray(items) || !items.length){
-        sel.style.display = 'none';
-        inpFilter.style.display = '';
+        sel.innerHTML = '<option value="">لا برامج متاحة</option>';
+        sel.disabled = true;
         updateActiveProgramBar();
         return;
       }
@@ -1829,8 +2033,7 @@
       }
       const inactive = items.filter(p => !base.includes(p) && !tracks.includes(p) && !tracksPending.includes(p));
       inactive.forEach(p => sel.insertAdjacentHTML('beforeend', optLine(p)));
-      sel.style.display = '';
-      inpFilter.style.display = 'none';
+      sel.disabled = false;
       const preferred = pickPreferredBaseProgram(items);
       const pick = preferred || items[0];
       if (pick) {
@@ -1847,6 +2050,12 @@
         const v = sel.value || '';
         inpFilter.value = v;
         inpEdit.value = v;
+        const rec = activeProgramRecord();
+        if (rec && rec.department_id) {
+          PATHWAY_DEPT_ID = rec.department_id;
+          const pwSel = document.getElementById('pathwayDeptSelect');
+          if (pwSel) pwSel.value = String(rec.department_id);
+        }
         updateActiveProgramBar();
         loadMasterChoices();
         if (typeof loadPc === 'function') loadPc();
@@ -2160,41 +2369,125 @@
 
     document.getElementById('btnDepRefresh').onclick = loadDepartments;
 
+    function pathwayCategoryBadge(item) {
+      const cat = item.category || '';
+      const label = escHtml(item.category_label || cat || '—');
+      const map = {
+        college_general: 'bg-warning text-dark',
+        graduation: 'bg-primary',
+        dept_track: 'bg-success',
+        other: 'bg-secondary',
+      };
+      return `<span class="badge ${map[cat] || 'bg-secondary'}">${label}</span>`;
+    }
+
     function renderPathwayRow(item, editable) {
       const val = item.value_number != null ? item.value_number : (item.value_text || '—');
-      const desc = (item.description || '').slice(0, 80);
+      const desc = escHtml((item.description || '').slice(0, 120));
       const editBtn = editable
         ? `<button type="button" class="btn btn-sm btn-link p-0 btn-edit-pathway-reg" data-payload="${encodeURIComponent(JSON.stringify(item))}">تعديل</button>`
         : '<span class="text-muted small">للاطلاع</span>';
       return `<tr>
-        <td><div class="fw-semibold small">${item.title || item.rule_key}</div>
-          <div class="text-muted fs-xs-72">${item.rule_key || ''}</div></td>
-        <td><strong>${val}</strong></td>
-        <td class="small">${item.category_label || item.category || ''}${desc ? '<br><span class="text-muted">' + desc + '</span>' : ''}</td>
+        <td>
+          <div class="fw-semibold small">${escHtml(item.title || item.rule_key || '')}</div>
+          <code class="text-muted fs-xs-72" dir="ltr">${escHtml(item.rule_key || '')}</code>
+        </td>
+        <td class="text-center" dir="ltr"><strong>${escHtml(String(val))}</strong></td>
+        <td class="small">${pathwayCategoryBadge(item)}${desc ? '<div class="text-muted mt-1">' + desc + '</div>' : ''}</td>
         <td>${editBtn}</td></tr>`;
+    }
+
+    function renderPathwayCompare(summary) {
+      const panel = document.getElementById('pathwayComparePanel');
+      if (!panel) return;
+      if (!summary) {
+        panel.classList.add('d-none');
+        return;
+      }
+      panel.classList.remove('d-none');
+      const prog = summary.program || {};
+      const regGrad = summary.regulation_graduation_units;
+      const planUnits = summary.plan_units_total;
+      const regGen = summary.regulation_college_general_units;
+      const planGen = summary.college_general_units_in_plan;
+      const setTxt = (id, v) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = (v == null || v === '') ? '—' : String(v);
+      };
+      setTxt('pwStatGradReg', regGrad != null ? regGrad : '—');
+      setTxt('pwStatPlanUnits', planUnits != null ? planUnits : '—');
+      setTxt('pwStatPlanProg', (prog.code || '') + (prog.name_ar ? ' — ' + prog.name_ar : ''));
+      setTxt('pwStatGen', (planGen != null ? planGen : '—') + ' / ' + (regGen != null ? regGen : '—'));
+      const genOk = summary.college_general_units_ok;
+      const genDetail = document.getElementById('pwStatGenDetail');
+      if (genDetail) {
+        genDetail.textContent = genOk === false ? 'غير مطابق للائحة' : 'خطة / لائحة';
+        genDetail.className = 'fs-xs-72 ' + (genOk === false ? 'text-danger' : 'text-muted');
+      }
+      const syncOk = !!summary.units_in_sync;
+      const planOk = summary.plan_units_vs_graduation_ok;
+      const syncEl = document.getElementById('pwStatSync');
+      const syncDetail = document.getElementById('pwStatSyncDetail');
+      const syncCard = document.getElementById('pwSyncStatusCard');
+      if (syncEl) syncEl.textContent = syncOk ? 'متزامن' : 'يحتاج مزامنة';
+      if (syncDetail) {
+        syncDetail.textContent = 'برنامج ' + (prog.min_total_units ?? '—') +
+          (planOk === false ? ' · الخطة ≠ الهدف' : ' · الخطة مطابقة');
+      }
+      if (syncCard) {
+        syncCard.classList.toggle('border-success', syncOk && planOk !== false);
+        syncCard.classList.toggle('border-warning', !syncOk || planOk === false);
+      }
+    }
+
+    async function refreshPathwayCompare(pid) {
+      const programId = pid || (document.getElementById('pcProgFilter') || {}).value.trim();
+      if (!programId) {
+        renderPathwayCompare(null);
+        return null;
+      }
+      try {
+        const s = await apiGet('/college/catalog/program_courses/classification_summary?program_id=' + encodeURIComponent(programId));
+        renderPathwayCompare(s);
+        return s;
+      } catch (_e) {
+        renderPathwayCompare(null);
+        return null;
+      }
     }
 
     async function updatePathwaySyncAlert(pid) {
       const el = document.getElementById('pathwaySyncAlert');
-      if (!pid || !el) return;
-      try {
-        const s = await apiGet('/college/catalog/program_courses/classification_summary?program_id=' + encodeURIComponent(pid));
-        const prog = s.program || {};
-        const reg = s.regulation_graduation_units;
-        if (reg == null) {
-          el.classList.add('d-none');
-          return;
-        }
-        const cur = prog.min_total_units;
-        if (s.units_in_sync) {
-          el.classList.add('d-none');
-        } else {
-          el.classList.remove('d-none');
-          el.innerHTML = 'وحدات التخرج في البرنامج: <strong>' + (cur ?? '—') + '</strong> — في اللائحة: <strong>' + reg + '</strong>. استخدم «مزامنة وحدات التخرج».';
-        }
-      } catch (e) {
+      if (!el) return;
+      const s = await refreshPathwayCompare(pid);
+      if (!pid || !s) {
         el.classList.add('d-none');
+        return;
       }
+      const prog = s.program || {};
+      const reg = s.regulation_graduation_units;
+      if (reg == null) {
+        el.classList.add('d-none');
+        return;
+      }
+      const cur = prog.min_total_units;
+      const issues = [];
+      if (!s.units_in_sync) {
+        issues.push('وحدات التخرج في البرنامج: <strong>' + (cur ?? '—') + '</strong> — في اللائحة: <strong>' + reg + '</strong>');
+      }
+      if (s.plan_units_vs_graduation_ok === false) {
+        issues.push('مجموع وحدات الخطة (<strong>' + (s.plan_units_total ?? '—') + '</strong>) لا يساوي هدف التخرج');
+      }
+      if (s.college_general_units_ok === false) {
+        issues.push('وحدات الاتجاه العام في الخطة غير مطابقة للائحة');
+      }
+      if (!issues.length) {
+        el.classList.add('d-none');
+        return;
+      }
+      el.classList.remove('d-none');
+      el.className = 'alert alert-warning py-2 small mb-2';
+      el.innerHTML = issues.join(' · ') + ' — استخدم «مزامنة وحدات التخرج» أو راجع مقررات الخطة.';
     }
 
     async function loadPathwayRegulations() {
@@ -2238,13 +2531,31 @@
 
     document.getElementById('btnSyncGradUnits').addEventListener('click', async () => {
       const pid = document.getElementById('pcProgFilter').value.trim();
-      if (!pid) { msg('حدد program_id في مقررات الخطة أولاً.', 'warning'); return; }
+      if (!pid) { msg('حدد برنامجاً نشطاً في تبويب «خطة البرنامج والشعب» أولاً.', 'warning'); return; }
       if (!confirm('مزامنة وحدات التخرج للبرنامج #' + pid + ' من بند اللائحة؟')) return;
       const r = await apiPost('/college/catalog/program/sync_graduation_units', { program_id: +pid });
       appendCatalogChange('مزامنة وحدات التخرج → ' + (r.min_total_units ?? '—') + ' وحدة');
       msg('تمت المزامنة: ' + (r.min_total_units ?? '') + ' وحدة.', 'success');
       await updatePathwaySyncAlert(pid);
       await loadPcClassificationSummary(pid);
+    });
+    document.getElementById('btnPathwayRefreshCompare')?.addEventListener('click', async () => {
+      const pid = (document.getElementById('pcProgFilter') || {}).value.trim();
+      await updatePathwaySyncAlert(pid);
+      msg(pid ? 'تم تحديث مقارنة الخطة واللائحة.' : 'لا برنامج نشط للمقارنة.', pid ? 'success' : 'warning');
+    });
+    document.getElementById('btnJumpToPlanTab')?.addEventListener('click', () => {
+      const btn = document.getElementById('catalogTabBtnPlan');
+      if (btn && bootstrap?.Tab) bootstrap.Tab.getOrCreateInstance(btn).show();
+      location.hash = 'catalog-plan';
+    });
+    document.getElementById('catalogTabBtnPathway')?.addEventListener('shown.bs.tab', async () => {
+      await loadPathwayRegulations();
+      await loadPathwayMetaBanner();
+    });
+    document.getElementById('catalogTabBtnPlan')?.addEventListener('shown.bs.tab', async () => {
+      const pid = (document.getElementById('pcProgFilter') || {}).value.trim();
+      if (pid && !(PC_ITEMS || []).length) await loadPc();
     });
 
     function clearPathwayRegForm() {

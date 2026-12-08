@@ -7,13 +7,77 @@
   <link href="/static/vendor/bootstrap/bootstrap.rtl.min.css" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
   <style>
-    .da-row-meta { font-size: .78rem; color: var(--bs-secondary-color); }
+    .da-page .form-label,
+    .da-page .term-year-picker .form-label {
+      color: #1a1a1a !important;
+      font-weight: 700;
+    }
+    .da-page .da-check-title {
+      color: #0f2744 !important;
+      font-weight: 700;
+      font-size: .9rem;
+    }
+    .da-page .table > thead.table-light > tr > th {
+      color: #1a1a1a !important;
+      background-color: #eef2f6 !important;
+      font-weight: 700;
+    }
+    .da-meta-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: .25rem;
+      padding: .15rem .55rem;
+      border-radius: .35rem;
+      background: #eef2f7;
+      font-size: .75rem;
+      color: #1a1a1a;
+    }
+    .da-filter-bar {
+      background: #f4f7fb;
+      border: 1px solid #e2e8f0;
+      border-radius: .5rem;
+      padding: .75rem 1rem;
+    }
+    .da-check-item {
+      border: 1px solid #e2e8f0;
+      border-inline-start-width: 3px;
+      border-radius: .4rem;
+      padding: .55rem .65rem;
+      background: #fff;
+      height: 100%;
+    }
+    .da-check-item.is-ok { border-inline-start-color: #198754; }
+    .da-check-item.is-gap { border-inline-start-color: #ffc107; background: #fffdf5; }
+    .da-row-meta { font-size: .78rem; color: #5c6b7a; }
     .da-actions .btn { white-space: nowrap; }
+    .da-kpi {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .5rem;
+      margin-bottom: .75rem;
+    }
+    .da-kpi .da-kpi-item {
+      min-width: 7.5rem;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: .4rem;
+      padding: .45rem .7rem;
+    }
+    .da-kpi .da-kpi-val {
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: #003366;
+      line-height: 1.1;
+    }
+    .da-kpi .da-kpi-lbl {
+      font-size: .72rem;
+      color: #5c6b7a;
+    }
   </style>
 </head>
 <body>
   {% include "base_nav.html" %}
-  <main class="container-main container-1100 theme-formal mt-4">
+  <main class="container-main container-1400 theme-formal mt-4 da-page">
     {% if page_error %}
     <div class="alert alert-danger">{{ page_error }}</div>
     {% endif %}
@@ -21,10 +85,21 @@
 
     {% set qa_crumb_title = 'أرشيف القسم' %}
     {% include 'partials/quality_breadcrumb.html' %}
-    <div class="page-header d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+    <div class="page-header d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
       <div>
         <h1 class="page-title h4 mb-1"><i class="fa-solid fa-folder-open text-primary"></i> أرشيف القسم</h1>
-        <p class="page-subtitle mb-0">محاضر وقرارات ومراسلات — القائمة أولاً، والإضافة عند الحاجة</p>
+        <p class="page-subtitle mb-1">محاضر وقرارات ومراسلات — القائمة أولاً، والإضافة عند الحاجة</p>
+        <div class="d-flex flex-wrap gap-1">
+          <span class="da-meta-chip">القسم: <strong>{{ department_name_ar or '—' }}</strong></span>
+          <span class="da-meta-chip">الفصل: <strong dir="ltr">{{ semester or '—' }}</strong></span>
+          <span class="da-meta-chip">السجلات: <strong>{{ items|length }}</strong></span>
+          {% if checklist %}
+          <span class="da-meta-chip">
+            {% if checklist.complete %}<span class="badge bg-success">مكتمل</span>
+            {% else %}<span class="badge bg-warning text-dark">نواقص</span>{% endif %}
+          </span>
+          {% endif %}
+        </div>
       </div>
       <div class="d-flex flex-wrap gap-2">
         <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="collapse" data-bs-target="#panelCreate" aria-expanded="false">إضافة سجل</button>
@@ -40,41 +115,62 @@
       </div>
     </div>
 
-    <form class="row g-2 align-items-end mb-3" method="get" action="/academic_quality/archive">
+    <form class="da-filter-bar row g-2 align-items-end mb-3" method="get" action="/academic_quality/archive">
       <div class="col-md-4">
-        <label class="form-label small">القسم</label>
-        <select class="form-select form-select-sm" name="department_id" {% if scoped_locked %}disabled{% endif %}>
+        <label class="form-label small mb-1" for="daDeptSelect">القسم</label>
+        <select class="form-select form-select-sm" id="daDeptSelect" name="department_id" {% if scoped_locked %}disabled{% endif %}>
           {% for d in departments %}
           <option value="{{ d.id }}" {% if department_id == d.id %}selected{% endif %}>{{ d.name_ar }} ({{ d.code }})</option>
           {% endfor %}
         </select>
         {% if scoped_locked %}<input type="hidden" name="department_id" value="{{ department_id }}">{% endif %}
       </div>
-      <div class="col-md-4">
-        <label class="form-label small">الفصل</label>
+      <div class="col-md-5">
         {% set typ_id = 'daTermPicker' %}
         {% set typ_season_id = 'daSeason' %}
         {% set typ_year_id = 'daYear' %}
+        {% set typ_show_labels = true %}
         {% include "partials/term_year_picker.html" %}
         <input type="hidden" class="form-control form-control-sm" name="semester" id="daSemester" value="{{ semester }}">
       </div>
       <div class="col-md-2">
+        <label class="form-label small mb-1 d-block">&nbsp;</label>
         <button class="btn btn-primary btn-sm w-100" type="submit">عرض</button>
       </div>
     </form>
 
     {% if checklist %}
+    {% set da_ok = checklist.rows|selectattr('ok')|list|length %}
+    {% set da_gap = checklist.rows|rejectattr('ok')|list|length %}
+    <div class="da-kpi">
+      <div class="da-kpi-item">
+        <div class="da-kpi-val">{{ items|length }}</div>
+        <div class="da-kpi-lbl">إجمالي السجلات</div>
+      </div>
+      <div class="da-kpi-item">
+        <div class="da-kpi-val text-success">{{ da_ok }}</div>
+        <div class="da-kpi-lbl">أنواع مكتملة</div>
+      </div>
+      <div class="da-kpi-item">
+        <div class="da-kpi-val {% if da_gap %}text-warning{% endif %}">{{ da_gap }}</div>
+        <div class="da-kpi-lbl">أنواع بناقص</div>
+      </div>
+      <div class="da-kpi-item">
+        <div class="da-kpi-val">{{ checklist.open_notes|default(0) }}</div>
+        <div class="da-kpi-lbl">ملاحظات مفتوحة</div>
+      </div>
+    </div>
     <div class="card shadow-sm mb-3">
       <div class="card-body py-2">
         <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-1">
-          <strong class="small">قائمة التحقق الفصلية</strong>
+          <strong class="small" style="color:#0f2744">قائمة التحقق الفصلية</strong>
           <span class="badge {% if checklist.complete %}bg-success{% else %}bg-warning text-dark{% endif %}">{{ checklist.summary_ar }}</span>
         </div>
         <div class="row g-2 small">
           {% for row in checklist.rows %}
           <div class="col-md">
-            <div class="border rounded p-2 h-100">
-              <div class="fw-semibold">{{ row.title_ar }}</div>
+            <div class="da-check-item {% if row.ok %}is-ok{% else %}is-gap{% endif %}">
+              <div class="da-check-title">{{ row.title_ar }}</div>
               <div class="text-muted">{{ row.count }} سند — {{ row.hint_ar }}</div>
             </div>
           </div>
@@ -163,14 +259,16 @@
         <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between">
           <div class="d-flex flex-wrap gap-2 align-items-center flex-grow-1">
             <strong class="me-1">سجلات {{ department_name_ar or '' }}</strong>
-            <input id="daSearch" class="form-control form-control-sm so-max-220" placeholder="بحث في العنوان أو الرقم…">
+            <input id="daSearch" class="form-control form-control-sm so-max-220" placeholder="بحث في العنوان أو الرقم أو الوسوم…">
             <select id="daTypeFilter" class="form-select form-select-sm so-max-180">
               <option value="">كل الأنواع</option>
               {% for t in record_types %}
               <option value="{{ t.code }}">{{ t.title_ar }}</option>
               {% endfor %}
             </select>
-            <span id="daCount" class="small text-muted">{{ items|length }} عنصر</span>
+            <button type="button" class="btn btn-sm btn-light border" id="daFilterTermClosure" title="تصفية سجلات وسم إغلاق الفصل">وسم إغلاق الفصل</button>
+            <a class="btn btn-sm btn-warning text-dark" href="/academic_quality/term_closure" title="لوحة إغلاق الفصل مع لقطة الشاشة الإلزامية">إغلاق الفصل</a>
+            <span id="daCount" class="small" style="color:#e8eef5">{{ items|length }} عنصر</span>
           </div>
         </div>
       </div>
@@ -188,11 +286,11 @@
             </thead>
             <tbody>
               {% for it in items %}
-              <tr class="da-row" data-type="{{ it.record_type }}" data-q="{{ (it.title_ar ~ ' ' ~ (it.ref_number or '') ~ ' ' ~ (it.party_ar or ''))|e }}">
+              <tr class="da-row" data-type="{{ it.record_type }}" data-tags="{{ (it.tags or '')|e }}" data-q="{{ (it.title_ar ~ ' ' ~ (it.ref_number or '') ~ ' ' ~ (it.party_ar or '') ~ ' ' ~ (it.tags or ''))|e }}">
                 <td class="small">{{ it.record_type_label_ar }}</td>
                 <td>
                   <div class="fw-semibold small">{{ it.title_ar }}</div>
-                  <div class="da-row-meta">{{ it.ref_number or '—' }}{% if it.party_ar %} · {{ it.party_ar }}{% endif %}</div>
+                  <div class="da-row-meta">{{ it.ref_number or '—' }}{% if it.party_ar %} · {{ it.party_ar }}{% endif %}{% if it.tags %} · <span class="text-muted">{{ it.tags }}</span>{% endif %}</div>
                 </td>
                 <td class="small" dir="ltr">{{ it.doc_date or '—' }}</td>
                 <td class="small">
@@ -319,6 +417,7 @@
       document.getElementById('assistantHint').textContent = msg || '';
     }
 
+    let termClosureOnly = false;
     function filterRows() {
       const q = (document.getElementById('daSearch').value || '').trim().toLowerCase();
       const typeF = document.getElementById('daTypeFilter').value;
@@ -326,8 +425,10 @@
       document.querySelectorAll('#daTable .da-row').forEach(function (tr) {
         const okType = !typeF || tr.getAttribute('data-type') === typeF;
         const blob = (tr.getAttribute('data-q') || '').toLowerCase();
+        const tags = (tr.getAttribute('data-tags') || '').toLowerCase();
         const okQ = !q || blob.indexOf(q) !== -1;
-        const show = okType && okQ;
+        const okTc = !termClosureOnly || tags.indexOf('term_closure') !== -1 || blob.indexOf('إغلاق الفصل') !== -1;
+        const show = okType && okQ && okTc;
         tr.classList.toggle('d-none', !show);
         if (show) n += 1;
       });
@@ -335,6 +436,12 @@
     }
     document.getElementById('daSearch')?.addEventListener('input', filterRows);
     document.getElementById('daTypeFilter')?.addEventListener('change', filterRows);
+    document.getElementById('daFilterTermClosure')?.addEventListener('click', function () {
+      termClosureOnly = !termClosureOnly;
+      this.classList.toggle('btn-secondary', termClosureOnly);
+      this.classList.toggle('btn-outline-secondary', !termClosureOnly);
+      filterRows();
+    });
 
     async function assist(body) {
       const r = await fetch('/academic_quality/api/archive/assistant', {

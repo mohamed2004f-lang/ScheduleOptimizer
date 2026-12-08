@@ -6,22 +6,68 @@
   <title>صفحة المقرر</title>
   <link href="/static/vendor/bootstrap/bootstrap.rtl.min.css" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
+  <style>
+    .cp-meta-chip{display:inline-flex;align-items:center;gap:.25rem;padding:.15rem .55rem;border-radius:.35rem;background:#eef2f7;font-size:.75rem;margin-left:.25rem;}
+    [data-bs-theme="dark"] .cp-meta-chip{background:#2b3035;}
+    .cp-readiness{border:1px solid #dee2e6;border-radius:.5rem;padding:.75rem .9rem;background:#f8fafc;margin-bottom:1rem;}
+    .cp-readiness.ready{border-color:#198754;background:rgba(25,135,84,.06);}
+    .cp-rd-chip{display:inline-flex;align-items:center;gap:.25rem;padding:.2rem .55rem;border-radius:1rem;font-size:.72rem;font-weight:600;border:1px solid transparent;}
+    .cp-rd-chip.ok{background:#d1e7dd;border-color:#198754;color:#0f5132;}
+    .cp-rd-chip.warn{background:#fff3cd;border-color:#ffc107;color:#664d03;}
+    .cp-rd-chip.bad{background:#f8d7da;border-color:#dc3545;color:#842029;}
+    .cp-rd-chip.muted{background:#e9ecef;border-color:#adb5bd;color:#6c757d;}
+    #cpKpi .border{min-height:4.25rem;}
+    #cpTabs .nav-link{font-size:.9rem;}
+  </style>
 </head>
 <body>
 {% include "base_nav.html" %}
-<main class="container-main container-1100 theme-formal">
+<main class="container-main container-1400 theme-formal">
   <div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2">
     <div>
       <h1 class="page-title">صفحة المقرر</h1>
-      <p class="page-subtitle" id="pageSub">أهداف · مخرجات · ربط · مفردات · خطة أسبوعية · تقييم · مواد</p>
+      <p class="page-subtitle mb-1" id="pageSub">أهداف · مخرجات · ربط · مفردات · خطة أسبوعية · تقييم · مواد</p>
+      <div id="cpMetaBar" class="small text-muted d-none">
+        <span class="cp-meta-chip">الفصل: <strong id="cpMetaSemester">—</strong></span>
+        <span class="cp-meta-chip">المجموعة: <code id="cpMetaGroup" dir="ltr">—</code></span>
+        <span class="cp-meta-chip d-none" id="cpMetaKindWrap">النوع: <span id="cpMetaKind">—</span></span>
+      </div>
     </div>
     <div class="d-flex gap-2 flex-wrap">
+      <a class="btn btn-outline-info btn-sm d-none" id="linkDelivery" href="/course_delivery_page">تقرير المقرر</a>
       <a class="btn btn-outline-primary btn-sm" href="/instructor_library">مكتبي</a>
       <a class="btn btn-outline-secondary btn-sm" href="/my_courses">← مقرراتي</a>
     </div>
   </div>
   <div id="loadMsg" class="text-muted small">جاري التحميل…</div>
   <div id="mainPanel" class="d-none">
+    <div id="cpKpi" class="row g-2 mb-3">
+      <div class="col-6 col-md-3">
+        <div class="border rounded p-2 text-center small bg-light">
+          <span class="text-muted d-block">جاهزية المحتوى</span>
+          <span class="fw-bold d-block fs-5" id="cpStatPct">—</span>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="border rounded p-2 text-center small">
+          <span class="text-muted d-block">المفردات</span>
+          <span class="fw-bold d-block fs-6" id="cpStatTopics">—</span>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="border rounded p-2 text-center small">
+          <span class="text-muted d-block">خطة التقييم</span>
+          <span class="fw-bold d-block fs-6" id="cpStatAssess">—</span>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="border rounded p-2 text-center small">
+          <span class="text-muted d-block">مواد منشورة</span>
+          <span class="fw-bold d-block fs-6" id="cpStatMats">—</span>
+        </div>
+      </div>
+    </div>
+    <div id="cpReadiness" class="cp-readiness d-none"></div>
     <ul class="nav nav-tabs mb-3" id="cpTabs">
       <li class="nav-item"><button class="nav-link active" data-tab="overview" type="button">نظرة المقرر</button></li>
       <li class="nav-item"><button class="nav-link" data-tab="links" type="button">ربط المخرجات</button></li>
@@ -304,12 +350,14 @@
 <script>
 (function(){
   const params = new URLSearchParams(location.search);
-  const courseName = params.get('course_name') || '';
+  let courseName = params.get('course_name') || '';
   const tgid = params.get('teaching_group_id') || '';
   const sectionId = params.get('section_id') || '';
+  const TAB_IDS = ['overview','links','weekly','assess','materials','contact'];
   const state = {
     catalog: null, section: null, assessmentSchema: null, assessmentPlan: null,
-    programContext: null, weekly: null, weeksDraft: [], groupLinks: []
+    programContext: null, weekly: null, weeksDraft: [], groupLinks: [],
+    readiness: null, softHints: [], semester: '', canWriteSection: true
   };
 
   function toast(msg, ok){
@@ -362,9 +410,87 @@
   }
   function esc(s){ return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
+  function statusChipClass(st) {
+    if (st === 'locked') return 'ok';
+    if (st === 'draft') return 'warn';
+    return 'bad';
+  }
+  function statusChipLabel(st) {
+    if (st === 'locked') return 'مثبت';
+    if (st === 'draft') return 'مسودة';
+    return 'فارغ';
+  }
+
+  function renderReadiness() {
+    const rd = state.readiness || {};
+    const box = document.getElementById('cpReadiness');
+    const pct = Number(rd.pct || 0);
+    document.getElementById('cpStatPct').textContent = (rd.pct != null ? pct + '%' : '—');
+    document.getElementById('cpStatTopics').textContent = statusChipLabel(rd.topics_status || 'empty');
+    document.getElementById('cpStatAssess').textContent = rd.assessment_ok
+      ? '100% ✓'
+      : ((Number(rd.assessment_total || 0) || 0) + '%');
+    document.getElementById('cpStatMats').textContent = String(Number(rd.materials_published || 0));
+
+    if (!box) return;
+    const chip = (label, st, okFlag) => {
+      const cls = okFlag === true ? 'ok' : (okFlag === false ? 'bad' : statusChipClass(st));
+      const txt = okFlag === true ? '✓' : (okFlag === false ? '—' : statusChipLabel(st));
+      return '<span class="cp-rd-chip ' + cls + '">' + esc(label) + ': ' + esc(txt) + '</span>';
+    };
+    const blockers = (rd.blockers || []).slice(0, 4);
+    const hints = (state.softHints || []).slice(0, 3);
+    box.classList.toggle('ready', !!rd.ready);
+    box.classList.remove('d-none');
+    box.innerHTML =
+      '<div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">' +
+      '<div><strong class="small">جاهزية صفحة المقرر</strong>' +
+      '<div class="small text-muted">أكمل البنود ثم انشر مادة للطلاب — التقرير يعتمد على المفردات والتقييم</div></div>' +
+      '<span class="badge bg-' + (rd.ready ? 'success' : (rd.ready_core ? 'info text-dark' : 'secondary')) + '">' +
+      (rd.ready ? 'جاهز' : (rd.ready_core ? 'محتوى ✓' : (pct + '%'))) + '</span></div>' +
+      '<div class="d-flex flex-wrap gap-1 mb-2">' +
+      chip('أهداف', rd.objectives_status) +
+      chip('مخرجات', rd.outcomes_status) +
+      chip('مفردات', rd.topics_status) +
+      '<span class="cp-rd-chip ' + (rd.assessment_ok ? 'ok' : (Number(rd.assessment_total || 0) > 0 ? 'warn' : 'bad')) +
+      '">تقييم: ' + (rd.assessment_ok ? '100%' : (Number(rd.assessment_total || 0) + '%')) + '</span>' +
+      '<span class="cp-rd-chip ' + (rd.has_materials ? 'ok' : 'bad') + '">نشر: ' +
+      (rd.has_materials ? ('×' + Number(rd.materials_published || 0)) : 'لا') + '</span>' +
+      '</div>' +
+      (blockers.length
+        ? ('<ul class="small text-muted mb-1 pe-3">' + blockers.map(b => '<li>' + esc(b) + '</li>').join('') + '</ul>')
+        : '<div class="small text-success mb-1">المحتوى الأساسي مكتمل.</div>') +
+      (hints.length
+        ? ('<ul class="small text-muted mb-0 pe-3">' + hints.map(h => '<li>' + esc(h) + '</li>').join('') + '</ul>')
+        : '');
+  }
+
+  function applyMeta(j) {
+    const bar = document.getElementById('cpMetaBar');
+    const sem = j.semester || state.semester || '';
+    state.semester = sem;
+    document.getElementById('cpMetaSemester').textContent = sem || '—';
+    const tg = j.teaching_group || {};
+    const gLabel = tg.group_code || (tgid ? ('#' + tgid) : '—');
+    document.getElementById('cpMetaGroup').textContent = gLabel;
+    const kind = (j.catalog && j.catalog.ownership_kind_label) || (j.catalog && j.catalog.ownership_kind) || '';
+    const kindWrap = document.getElementById('cpMetaKindWrap');
+    if (kind) {
+      document.getElementById('cpMetaKind').textContent = kind;
+      kindWrap.classList.remove('d-none');
+    }
+    bar.classList.remove('d-none');
+    const del = document.getElementById('linkDelivery');
+    if (del && tgid) {
+      del.href = '/course_delivery_page?teaching_group_id=' + encodeURIComponent(tgid);
+      del.classList.remove('d-none');
+    }
+  }
+
   function applyCatalog(cat){
     state.catalog = cat;
-    document.getElementById('pageSub').textContent = courseName;
+    document.getElementById('pageSub').textContent = courseName || '—';
+    document.title = (courseName ? (courseName + ' — ') : '') + 'صفحة المقرر';
     ['objectives','outcomes','topics'].forEach(f => {
       const st = (cat.field_status || {})[f] || 'empty';
       const b = statusBadge(st);
@@ -385,6 +511,7 @@
     });
     renderOutcomeLinks();
     renderWeeklyUI();
+    renderReadiness();
   }
 
   function renderOutcomeLinks() {
@@ -569,11 +696,12 @@
   }
 
   async function load(){
-    if (!courseName) {
-      document.getElementById('loadMsg').textContent = 'حدّد course_name في الرابط';
+    if (!courseName && !tgid) {
+      document.getElementById('loadMsg').textContent = 'حدّد course_name أو teaching_group_id في الرابط';
       return;
     }
-    const q = new URLSearchParams({course_name: courseName});
+    const q = new URLSearchParams();
+    if (courseName) q.set('course_name', courseName);
     if (tgid) q.set('teaching_group_id', tgid);
     if (sectionId) q.set('section_id', sectionId);
     const r = await fetch('/course_pages/section?' + q.toString(), {credentials:'include'});
@@ -582,19 +710,48 @@
       document.getElementById('loadMsg').textContent = j.message || 'تعذر التحميل';
       return;
     }
+    if (j.course_name) courseName = j.course_name;
     document.getElementById('loadMsg').classList.add('d-none');
     document.getElementById('mainPanel').classList.remove('d-none');
     state.programContext = j.program_context || {};
     state.weekly = j.weekly_plan || { my_plan: null, peer_plans: [] };
     state.weeksDraft = ((state.weekly.my_plan && state.weekly.my_plan.weeks) || []).map(w => ({...w}));
-    applyCatalog(j.catalog);
+    state.readiness = j.readiness || null;
+    state.softHints = j.soft_hints || [];
+    state.canWriteSection = j.can_write_section !== false;
+    applyMeta(j);
+    applyCatalog(j.catalog || {});
     state.section = j.section || {};
     state.assessmentSchema = j.assessment_schema || null;
     state.assessmentPlan = j.assessment_plan || emptyPlan();
     document.getElementById('referencesText').value = state.section.references_text || '';
     renderAssessmentPicker();
+    activateTab(hashTab() || 'overview', false);
     await loadMaterials();
     await loadLibraryPicker();
+  }
+
+  function hashTab() {
+    const h = (location.hash || '').replace(/^#/, '').trim();
+    return TAB_IDS.indexOf(h) >= 0 ? h : '';
+  }
+  function activateTab(tab, pushHash) {
+    const t = TAB_IDS.indexOf(tab) >= 0 ? tab : 'overview';
+    document.querySelectorAll('#cpTabs .nav-link').forEach(b => {
+      b.classList.toggle('active', b.getAttribute('data-tab') === t);
+    });
+    TAB_IDS.forEach(id => {
+      const el = document.getElementById('tab-' + id);
+      if (el) el.classList.toggle('d-none', id !== t);
+    });
+    if (pushHash !== false) {
+      const next = '#' + t;
+      if (location.hash !== next) history.replaceState(null, '', next);
+    }
+    if (t === 'links') renderOutcomeLinks();
+    if (t === 'weekly') renderWeeklyUI();
+    if (t === 'materials') loadLibraryPicker();
+    if (t === 'contact') loadContactTab();
   }
 
   function emptyPlan() {
@@ -701,6 +858,23 @@
     state.assessmentPlan = j.assessment_plan || plan;
     updateWeightSum();
     toast('تم حفظ طرق التقييم (المجموع 100%)', true);
+    refreshSectionMeta();
+  }
+
+  async function refreshSectionMeta() {
+    try {
+      const q = new URLSearchParams();
+      if (courseName) q.set('course_name', courseName);
+      if (tgid) q.set('teaching_group_id', tgid);
+      if (sectionId) q.set('section_id', sectionId);
+      const r = await fetch('/course_pages/section?' + q.toString(), {credentials:'include'});
+      const j = await r.json();
+      if (!r.ok || j.status !== 'ok') return;
+      state.readiness = j.readiness || null;
+      state.softHints = j.soft_hints || [];
+      if (j.assessment_plan) state.assessmentPlan = j.assessment_plan;
+      renderReadiness();
+    } catch (_) { /* optional */ }
   }
 
   async function saveField(field, finalize){
@@ -714,6 +888,7 @@
     if (!r.ok || j.status !== 'ok') return toast(j.message || 'فشل الحفظ', false);
     applyCatalog(j.catalog);
     toast(finalize ? 'تم الحفظ والقفل' : 'تم حفظ المسودة', true);
+    refreshSectionMeta();
   }
 
   async function sendChangeRequest(field){
@@ -842,6 +1017,7 @@
     if (!r.ok) return toast(j.message || 'فشل النشر', false);
     toast('تم النشر', true);
     loadMaterials();
+    refreshSectionMeta();
   });
 
   document.querySelectorAll('[data-save]').forEach(btn => {
@@ -858,18 +1034,11 @@
   });
 
   document.querySelectorAll('#cpTabs [data-tab]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('#cpTabs .nav-link').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      ['overview','links','weekly','assess','materials','contact'].forEach(t => {
-        const el = document.getElementById('tab-'+t);
-        if (el) el.classList.toggle('d-none', t !== btn.getAttribute('data-tab'));
-      });
-      if (btn.getAttribute('data-tab') === 'links') renderOutcomeLinks();
-      if (btn.getAttribute('data-tab') === 'weekly') renderWeeklyUI();
-      if (btn.getAttribute('data-tab') === 'materials') loadLibraryPicker();
-      if (btn.getAttribute('data-tab') === 'contact') loadContactTab();
-    });
+    btn.addEventListener('click', () => activateTab(btn.getAttribute('data-tab'), true));
+  });
+  window.addEventListener('hashchange', () => {
+    const t = hashTab();
+    if (t) activateTab(t, false);
   });
 
   document.getElementById('matLibId')?.addEventListener('change', () => {

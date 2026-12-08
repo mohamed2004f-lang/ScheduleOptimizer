@@ -42,6 +42,53 @@ def normalize_term_label(semester: str | None, conn=None) -> str:
     return collapsed
 
 
+def resolve_survey_semester_label(conn, semester: str | None) -> str:
+    """
+    اختيار تسمية الفصل التي توجد لها بيانات فعلية (إجابات/تقييم مقرر/إغلاق).
+    يحوّل ربيع 2025/2026 → ربيع 25-26 إن كانت البيانات محفوظة بالصيغة القصيرة.
+    """
+    from backend.database.database import table_exists
+    from backend.services.term_engine import semester_label_aliases, semester_labels_equivalent
+
+    collapsed = normalize_term_label(semester, conn)
+    if not collapsed:
+        return collapsed
+    aliases = semester_label_aliases(collapsed) or [collapsed]
+    cur = conn.cursor()
+    checks: list[tuple[str, str]] = []
+    if table_exists(conn, "survey_responses"):
+        checks.append(
+            (
+                "SELECT semester FROM survey_responses WHERE semester = ? AND status = 'submitted' LIMIT 1",
+                "survey_responses",
+            )
+        )
+    if table_exists(conn, "course_evaluations"):
+        checks.append(
+            (
+                "SELECT semester FROM course_evaluations WHERE semester = ? LIMIT 1",
+                "course_evaluations",
+            )
+        )
+    if table_exists(conn, "survey_semester_closures"):
+        checks.append(
+            (
+                "SELECT semester FROM survey_semester_closures WHERE semester = ? LIMIT 1",
+                "survey_semester_closures",
+            )
+        )
+    for alias in aliases:
+        for sql, _name in checks:
+            row = cur.execute(sql, (alias,)).fetchone()
+            if row:
+                found = str(row[0] if not hasattr(row, "keys") else row["semester"])
+                return found or alias
+    # لا بيانات بعد: إن طُلب فصل مكافئ للتشغيل الحالي أعد صيغة التشغيل
+    if semester_labels_equivalent(collapsed, term_label_from_conn(conn)):
+        return term_label_from_conn(conn)
+    return collapsed
+
+
 def _row_val(row, idx: int = 0, key: str | None = None):
     if row is None:
         return None
@@ -67,8 +114,12 @@ def _legacy_eval_avg_sql() -> str:
 
 
 def _avg_eval_score(conn, cur, semester: str, department_id: int | None = None) -> float:
+    from backend.services.term_engine import semester_label_aliases
+
+    aliases = semester_label_aliases(semester) or [semester]
+    ph = ",".join("?" for _ in aliases)
     dept_sql = ""
-    params: list[Any] = [semester]
+    params: list[Any] = [*aliases]
     if department_id is not None:
         dept_sql = """
             AND EXISTS (
@@ -92,7 +143,7 @@ def _avg_eval_score(conn, cur, semester: str, department_id: int | None = None) 
                 )
             )
             FROM course_evaluations e
-            WHERE e.semester = ? {dept_sql}
+            WHERE e.semester IN ({ph}) {dept_sql}
             """,
             tuple(params),
         ).fetchone()
@@ -101,7 +152,7 @@ def _avg_eval_score(conn, cur, semester: str, department_id: int | None = None) 
             f"""
             SELECT AVG({_legacy_eval_avg_sql()})
             FROM course_evaluations e
-            WHERE e.semester = ? {dept_sql}
+            WHERE e.semester IN ({ph}) {dept_sql}
             """,
             tuple(params),
         ).fetchone()

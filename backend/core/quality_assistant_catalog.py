@@ -240,9 +240,31 @@ SYSTEM_USAGE_TOPICS: list[dict[str, Any]] = [
 ]
 
 
-def match_system_usage_topic(query: str = "") -> dict[str, Any] | None:
-    """مطابقة سؤال المستخدم بموضوع مساعدة استخدام المنظومة."""
+def match_system_usage_topic(
+    query: str = "",
+    *,
+    mode: str = "",
+    page_path: str = "",
+    topic_code: str = "",
+) -> dict[str, Any] | None:
+    """مطابقة سؤال المستخدم بموضوع مساعدة — صفحات الدور أولاً ثم المواضيع العامة."""
+    from backend.core.assistant_page_help import match_page_help, page_help_as_usage_topic
     from backend.core.quality_guide_packs import system_usage_topics_with_guide_keys
+
+    page = match_page_help(
+        query,
+        mode=mode,
+        page_path=page_path,
+        topic_code=topic_code,
+    )
+    if page is not None:
+        return page_help_as_usage_topic(page)
+
+    code = (topic_code or "").strip().lower()
+    if code:
+        for topic in system_usage_topics_with_guide_keys():
+            if str(topic.get("code") or "").lower() == code:
+                return topic
 
     q = (query or "").strip().lower()
     if not q:
@@ -264,7 +286,8 @@ def match_system_usage_topic(query: str = "") -> dict[str, Any] | None:
     return best if best_score > 0 else None
 
 
-def list_system_usage_topics() -> list[dict[str, Any]]:
+def list_system_usage_topics(mode: str = "") -> list[dict[str, Any]]:
+    from backend.core.assistant_page_help import list_page_help_topics
     from backend.core.auth import (
         can_access_accreditation_workspace,
         filter_accreditation_href_items,
@@ -273,8 +296,36 @@ def list_system_usage_topics() -> list[dict[str, Any]]:
 
     allow_accred = can_access_accreditation_workspace()
     out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+
+    # صفحات الدور أولاً (دليل غني: دور/عمل/استخدام/مشاكل)
+    for t in list_page_help_topics(mode):
+        code = str(t.get("code") or "")
+        if not code or code in seen:
+            continue
+        if code == "accreditation_map" and not allow_accred:
+            continue
+        links = filter_accreditation_href_items(list(t.get("links") or []))
+        seen.add(code)
+        out.append(
+            {
+                "code": code,
+                "label_ar": t["label_ar"],
+                "links": links,
+                "page_guide_key": t.get("page_guide_key"),
+                "steps_ar": list(t.get("steps_ar") or []),
+                "role_ar": t.get("role_ar"),
+                "purpose_ar": t.get("purpose_ar"),
+                "how_works_ar": t.get("how_works_ar"),
+                "problems_ar": list(t.get("problems_ar") or []),
+                "rich_page_help": True,
+            }
+        )
+
     for t in system_usage_topics_with_guide_keys():
         code = str(t.get("code") or "")
+        if not code or code in seen:
+            continue
         if code == "accreditation_map" and not allow_accred:
             continue
         links = filter_accreditation_href_items(list(t.get("links") or []))
@@ -282,9 +333,9 @@ def list_system_usage_topics() -> list[dict[str, Any]]:
             "/academic_quality/accreditation/" in str((x or {}).get("href") or "")
             for x in (t.get("links") or [])
         ):
-            # موضوع صار بلا روابط مفيدة بعد القفل — أخفه إن كان فقط للاعتماد
             if code in ("accreditation_map",):
                 continue
+        seen.add(code)
         out.append(
             {
                 "code": code,
@@ -302,53 +353,83 @@ ROLE_DISCUSSION_GUIDE: dict[str, dict[str, Any]] = {
         "how_ar": [
             "اكتب سؤالك في الدردشة ثم اضغط إرسال، أو اختر موضوعاً سريعاً.",
             "اسأل عن صياغة CLO، ربطها بـ PLO، أو تفسير بند استبيان ضعيف.",
+            "لتبويب مساعدة المنظومة: اسأل عن مقرراتي أو مسودات الدرجات أو دور أي صفحة لديك.",
             "إن احتجت تصعيداً: استخدم موضوع «مسودة رفع لرئيس القسم».",
         ],
         "example_prompts_ar": [
             "كيف أصوغ CLO لقياس مهارة التصميم في مقرري؟",
             "بند «وضوح التقييم» ضعيف — ماذا أقترح لتحسينه؟",
         ],
+        "usage_examples_ar": [
+            "ما دور صفحة مقرراتي وكيف أستخدمها؟",
+            "مسودات الدرجات لا تظهر للطلاب — ما الحل؟",
+            "كيف أدخل تقييم CLO من مقرراتي؟",
+        ],
     },
     "head_of_department": {
         "how_ar": [
             "اختر قسمك ثم ناقش فجوات PROG أو صياغة رسالة البرنامج.",
             "حمّل حزمة مراجع قسمك واستخدمها أثناء النقاش مع اللجنة.",
+            "لتبويب مساعدة المنظومة: اسأل عن طلبات التسجيل أو أرشيف القسم أو لوحة المخرجات.",
             "اطلب موجزاً للجلسة أو صفّد لوكيل الشؤون / اللجنة.",
         ],
         "example_prompts_ar": [
             "هل رسالة برنامج الميكانيكا واضحة بما يكفي للمقارنة مع ABET؟",
             "ما أهم 3 نواقص أرشيف يجب معالجتها قبل إغلاق الفصل؟",
         ],
+        "usage_examples_ar": [
+            "ما دور صفحة طلبات التسجيل وكيف أوافق عليها؟",
+            "أرشيف القسم: كيف أرفع محضراً؟",
+            "لوحة مخرجات القسم فارغة — ما السبب؟",
+        ],
     },
     "academic_vice_dean": {
         "how_ar": [
             "اسأل عن المتابعة عبر الأقسام: إغلاق، استبيانات، تنبيهات أرشيف.",
+            "لتبويب مساعدة المنظومة: اسأل عن لوحة الجودة أو أرشيف الكلية أو إغلاق الفصل.",
             "اطلب موجزاً تنفيذياً للعميد أو بنوداً لأجندة اللجنة.",
         ],
         "example_prompts_ar": [
             "أي أقسام تحتاج تدخل تشغيلي هذا الفصل؟",
             "صِغ فقرة موجزة للعميد عن مخاطر الجودة الحالية.",
         ],
+        "usage_examples_ar": [
+            "ما دور لوحة الجودة الأكاديمية؟",
+            "كيف أستخدم أرشيف الكلية؟",
+            "إغلاق الفصل عالق — ما المشاكل الشائعة؟",
+        ],
     },
     "quality_committee": {
         "how_ar": [
             "استخدم المناقشة لطرح أسئلة معيارية (رسالة، مخرجات، شواهد).",
             "اربط النقاش بحزمة المراجع العالمية للقسم المختار.",
+            "لتبويب مساعدة المنظومة: اسأل عن خريطة الاعتماد أو هوية الكلية.",
             "اطلب مسودة محضر أو خطة تحسين بعد الاتفاق البشري.",
         ],
         "example_prompts_ar": [
             "ناقش نقاط القوة والضعف في مخرجات التصميم للقسم المدني.",
             "ما الأسئلة التي نطرحها على رئيس القسم قبل اعتماد التوصية؟",
         ],
+        "usage_examples_ar": [
+            "كيف تعمل خريطة الاعتماد والشواهد؟",
+            "ما دور صفحة هوية الكلية؟",
+            "نتائج الاستبيانات: كيف أقرأها للجنة؟",
+        ],
     },
     "college_dean": {
         "how_ar": [
             "اطلب موجزاً تنفيذياً ومخاطر دون الغرق في تفاصيل CLO.",
+            "لتبويب مساعدة المنظومة: اسأل عن أرشيف الكلية أو الدعوات الخارجية أو التحليلات.",
             "اسأل: ماذا أطلب من اللجنة قبل اتخاذ قرار موارد؟",
         ],
         "example_prompts_ar": [
             "لخّص جاهزية الكلية التشغيلية هذا الفصل في 5 نقاط.",
             "ما البنود التي تستحق قرار عمادة الآن؟",
+        ],
+        "usage_examples_ar": [
+            "ما دور أرشيف الكلية وكيف أشارك وثيقة؟",
+            "كيف أنشئ دعوة استبيان خارجي؟",
+            "لوحة التحليلات تختلف عن لوحة القسم — لماذا؟",
         ],
     },
 }
@@ -1150,9 +1231,10 @@ def intents_for_mode(mode: str) -> list[dict[str, str]]:
     return out
 
 
-def catalog_for_client() -> dict[str, Any]:
+def catalog_for_client(mode: str = "") -> dict[str, Any]:
     modes = []
     for code, meta in ASSISTANT_MODES.items():
+        mode_usage = list_system_usage_topics(code)
         modes.append(
             {
                 "code": code,
@@ -1161,6 +1243,8 @@ def catalog_for_client() -> dict[str, Any]:
                 "lens_ar": meta["lens_ar"],
                 "phase": meta["phase"],
                 "intents": intents_for_mode(code),
+                "usage_topics": mode_usage,
+                "role_page_topics": [t for t in mode_usage if t.get("rich_page_help")],
             }
         )
     refs = [
@@ -1175,6 +1259,8 @@ def catalog_for_client() -> dict[str, Any]:
         }
         for r in APPROVED_GLOBAL_REFERENCES
     ]
+    usage = list_system_usage_topics(mode)
+    page_topics = [t for t in usage if t.get("rich_page_help")]
     return {
         "modes": modes,
         "policy_ar": POLICY_BANNER_AR,
@@ -1182,11 +1268,12 @@ def catalog_for_client() -> dict[str, Any]:
             {"code": k, "label_ar": v["label_ar"]} for k, v in ESCALATION_TARGETS.items()
         ],
         "approved_global_references": refs,
-        "system_usage_topics": list_system_usage_topics(),
+        "system_usage_topics": usage,
+        "role_page_topics": page_topics,
         "reference_disclaimer_ar": _REF_DISCLAIMER_AR,
         "suggestion_only": True,
         "topic_label_ar": "موضوع",
-        "version": 3,
+        "version": 4,
     }
 
 

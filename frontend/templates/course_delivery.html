@@ -6,14 +6,46 @@
   <title>تقرير مقرر دراسي</title>
   <link href="/static/vendor/bootstrap/bootstrap.rtl.min.css" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
+  <style>
+    .cd-sticky-actions {
+      position: sticky;
+      bottom: 0;
+      z-index: 5;
+      background: rgba(255,255,255,.96);
+      border-top: 1px solid #dee2e6;
+      padding: .75rem 0;
+      margin-top: 1rem;
+    }
+    #reportEditor table thead th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: #f8f9fa;
+    }
+    #reportEditorWrap { max-height: min(50vh, 480px); overflow: auto; }
+    .cd-pct-ok { color: #198754; font-weight: 600; }
+    .cd-pct-mid { color: #fd7e14; font-weight: 600; }
+    .cd-pct-low { color: #dc3545; font-weight: 600; }
+    #cdKpi .border { min-height: 4.5rem; }
+    #cdMetaBar code { direction: ltr; unicode-bidi: isolate; }
+  </style>
 </head>
 <body>
   {% include "base_nav.html" %}
-  <main class="container-main container-1100 theme-formal">
+  <main class="container-main container-1400 theme-formal">
     <div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2">
       <div>
-        <h1 class="page-title">تقرير مقرر دراسي (جودة)</h1>
-        <p class="page-subtitle" id="pageSub">من صفحة المقرر + نسب إنجاز + إضافات خارج المقرر + توصيات</p>
+        <h1 class="page-title">تقرير مقرر دراسي</h1>
+        <p class="page-subtitle mb-1" id="pageSub">نسب إنجاز المفردات · إضافات خارج المقرر · توصيات الجودة</p>
+        <div id="cdMetaBar" class="small text-muted d-none">
+          <span id="cdMetaCourse" class="fw-semibold text-body"></span>
+          <span class="mx-1">·</span>
+          <span>مجموعة <code id="cdMetaTgid">—</code></span>
+          <span class="mx-1">·</span>
+          <span>الفصل <strong id="cdMetaSemester">—</strong></span>
+          <span class="mx-1">·</span>
+          <span id="cdMetaStatusBadge"></span>
+        </div>
       </div>
       <div class="d-flex gap-2 flex-wrap">
         <a id="linkCoursePage" class="btn btn-outline-success btn-sm" href="/course_page">صفحة المقرر</a>
@@ -24,6 +56,32 @@
     <div id="loadMsg" class="text-muted small">جاري التحميل…</div>
 
     <div id="mainPanel" class="d-none">
+      <div id="cdKpi" class="row g-2 mb-3">
+        <div class="col-6 col-md-3">
+          <div class="border rounded p-2 text-center small bg-light">
+            <span class="text-muted d-block">نسبة الإنجاز</span>
+            <span class="fw-bold d-block fs-5" id="cdStatOverall">—</span>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="border rounded p-2 text-center small">
+            <span class="text-muted d-block" id="cdStatMinLabel">حد المتابعة</span>
+            <span class="fw-bold d-block fs-5" id="cdStatMin">—</span>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="border rounded p-2 text-center small bg-warning bg-opacity-10">
+            <span class="text-muted d-block">غير منجزة (&lt; 100%)</span>
+            <span class="fw-bold d-block fs-5" id="cdStatGaps">0</span>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="border rounded p-2 text-center small" id="cdGateCard">
+            <span class="text-muted d-block">إدخال الدرجات</span>
+            <span class="fw-bold d-block fs-6" id="cdStatGate">—</span>
+          </div>
+        </div>
+      </div>
       <div class="alert alert-light border small mb-3" id="sourceAlert">
         المصدر: <strong>صفحة المقرر</strong> (أهداف · مخرجات · مفردات · طرق التقييم · مراجع).
         هنا تدخل نسب الإنجاز، والمفردات خارج المقرر مع السبب، وتوصياتك.
@@ -61,13 +119,23 @@
       </ul>
 
       <div class="card mb-3">
-        <div class="card-header fw-semibold">2 — نسب إنجاز المفردات الرسمية</div>
+        <div class="card-header fw-semibold d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <span>2 — نسب إنجاز المفردات الرسمية</span>
+          <span class="small fw-normal text-muted" id="overallLine"></span>
+        </div>
         <div class="card-body">
-          <p class="small">النسبة الكلية = متوسط نسب المفردات. أي مفردة أقل من <strong>50%</strong> تُعدّ غير منجزة وتحتاج سبباً.</p>
-          <p id="overallLine" class="fw-semibold"></p>
-          <div id="reportEditor"></div>
+          <p class="small mb-2" id="cdTopicsRuleHint">
+            المطلوب إنجاز <strong>جميع</strong> المفردات. أي مفردة أقل من <strong>100%</strong> تُعدّ غير منجزة وتحتاج سبباً من الأستاذ.
+            التقرير الجزئي: حد متابعة إداري <strong>40%</strong>. التقرير النهائي: تُعرض النسبة كما هي دون حد متابعة.
+          </p>
+          <div class="progress mb-2" style="height: .6rem;" id="cdOverallBarWrap">
+            <div class="progress-bar" id="cdOverallBar" role="progressbar" style="width: 0%"></div>
+          </div>
+          <div id="reportEditorWrap" class="table-responsive">
+            <div id="reportEditor"></div>
+          </div>
           <div id="incompleteWrap" class="mt-3 d-none">
-            <h6 class="fw-semibold text-danger">ما لم يُنجز (&lt; 50%)</h6>
+            <h6 class="fw-semibold text-danger">مفردات غير منجزة بالكامل (&lt; 100%)</h6>
             <ul id="incompleteList" class="small mb-0"></ul>
           </div>
         </div>
@@ -106,19 +174,20 @@
         <label class="form-label small">تبرير انخفاض النسبة عن حد المتابعة (لعلم رئيس القسم)</label>
         <textarea id="belowReason" class="form-control form-control-sm" rows="2"></textarea>
       </div>
-      <div class="d-flex gap-2 flex-wrap mt-3 mb-4">
+      <div class="cd-sticky-actions d-flex gap-2 flex-wrap align-items-center mb-2">
         <button type="button" class="btn btn-sm btn-primary" id="btnSaveReport">حفظ التقرير</button>
         <button type="button" class="btn btn-sm btn-success" id="btnSubmitReport">إرسال التقرير</button>
         <a id="previewReportLink" class="btn btn-sm btn-info text-white" href="#" target="_blank"
            title="معاينة في المتصفح — للطباعة أو حفظ PDF بجودة عربية أفضل">
-          <i class="fa-solid fa-display"></i> معاينة / طباعة
+          معاينة / طباعة
         </a>
         <a id="pdfReportLink" class="btn btn-sm btn-outline-danger d-none" href="#"
            title="PDF — للطباعة والأرشفة">
-          <i class="fa-solid fa-file-pdf"></i> PDF
+          PDF
         </a>
         <a id="gradeDraftLink" class="btn btn-sm btn-outline-primary d-none" href="/grade_drafts">→ مسودات الدرجات</a>
-        <span id="lockHint" class="small text-muted align-self-center"></span>
+        <span id="lockHint" class="small text-muted"></span>
+        <span id="saveHint" class="small text-muted"></span>
       </div>
     </div>
   </main>
@@ -127,9 +196,112 @@
     const tgid = Number(params.get('teaching_group_id') || '0');
     const courseParam = (params.get('course_name') || '').trim();
     const phaseParam = (params.get('phase') || '').trim();
-    let state = { courseName: courseParam, tgid, baseline: null, phase: phaseParam === 'final' ? 'final' : 'partial', report: null, policy: {}, coursePage: null };
+    let state = {
+      courseName: courseParam,
+      tgid,
+      baseline: null,
+      phase: phaseParam === 'final' ? 'final' : 'partial',
+      report: null,
+      policy: {},
+      coursePage: null,
+      semester: '',
+      gate: null,
+    };
 
     function esc(s) { return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'); }
+
+    function reportStatusAr(st) {
+      const m = {
+        missing: 'غير موجود',
+        draft: 'مسودة',
+        auto_approved: 'مُرسل',
+        gate_pending: 'متابعة القسم',
+        gate_approved: 'موافق عليه',
+        gate_rejected: 'مرفوض',
+        submitted: 'مُرسل',
+      };
+      return m[st] || st || '—';
+    }
+
+    function statusBadgeHtml(st) {
+      const map = {
+        draft: 'bg-secondary',
+        auto_approved: 'bg-success',
+        submitted: 'bg-success',
+        gate_pending: 'bg-warning text-dark',
+        gate_approved: 'bg-primary',
+        gate_rejected: 'bg-danger',
+      };
+      return '<span class="badge ' + (map[st] || 'bg-light text-dark border') + '">' + esc(reportStatusAr(st)) + '</span>';
+    }
+
+    function incompleteThreshold() {
+      const t = Number(state.policy.incomplete_threshold);
+      return Number.isFinite(t) ? t : 100;
+    }
+
+    function followMinForPhase() {
+      if (state.phase === 'final') {
+        const v = Number(state.policy.final_min_pct);
+        return Number.isFinite(v) ? v : 0;
+      }
+      const v = Number(state.policy.partial_min_pct);
+      return Number.isFinite(v) ? v : 40;
+    }
+
+    function pctClass(pct) {
+      if (pct == null || isNaN(pct)) return 'cd-pct-low';
+      if (pct >= incompleteThreshold()) return 'cd-pct-ok';
+      if (pct >= 40) return 'cd-pct-mid';
+      return 'cd-pct-low';
+    }
+
+    function updateMetaBar() {
+      const bar = document.getElementById('cdMetaBar');
+      if (!bar) return;
+      bar.classList.remove('d-none');
+      const courseEl = document.getElementById('cdMetaCourse');
+      const tgEl = document.getElementById('cdMetaTgid');
+      const semEl = document.getElementById('cdMetaSemester');
+      const stEl = document.getElementById('cdMetaStatusBadge');
+      if (courseEl) courseEl.textContent = state.courseName || '—';
+      if (tgEl) tgEl.textContent = state.tgid ? ('#' + state.tgid) : '—';
+      if (semEl) semEl.textContent = state.semester || '—';
+      if (stEl) stEl.innerHTML = statusBadgeHtml((state.report && state.report.status) || 'draft');
+    }
+
+    function updateKpi(overall, minPct, gaps, gateUnlocked, gateReason) {
+      const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v); };
+      set('cdStatOverall', overall != null ? (overall + '%') : '—');
+      const minLabel = document.getElementById('cdStatMinLabel');
+      if (minPct != null && Number(minPct) > 0) {
+        if (minLabel) minLabel.textContent = 'حد المتابعة';
+        set('cdStatMin', minPct + '%');
+      } else {
+        if (minLabel) minLabel.textContent = 'حد المتابعة';
+        set('cdStatMin', 'بدون حد');
+      }
+      set('cdStatGaps', gaps != null ? gaps : 0);
+      const gateEl = document.getElementById('cdStatGate');
+      const gateCard = document.getElementById('cdGateCard');
+      if (gateEl) gateEl.textContent = gateUnlocked ? 'مفتوح' : 'مقفل';
+      if (gateCard) {
+        gateCard.classList.toggle('border-success', !!gateUnlocked);
+        gateCard.classList.toggle('border-warning', !gateUnlocked);
+        gateCard.title = gateReason || '';
+      }
+      const bar = document.getElementById('cdOverallBar');
+      if (bar) {
+        const w = Math.max(0, Math.min(100, Number(overall) || 0));
+        bar.style.width = w + '%';
+        const thr = incompleteThreshold();
+        let cls = 'bg-danger';
+        if (w >= thr) cls = 'bg-success';
+        else if (minPct > 0 && w >= minPct) cls = 'bg-warning';
+        else if (minPct <= 0 && w >= 40) cls = 'bg-warning';
+        bar.className = 'progress-bar ' + cls;
+      }
+    }
 
     function listHtml(items, field) {
       if (!items || !items.length) return '<span class="text-muted">لا بيانات في صفحة المقرر</span>';
@@ -221,7 +393,8 @@
 
     function updateIncompleteHint() {
       const items = collectReportItems();
-      const low = items.filter(x => x.completion_pct != null && x.completion_pct < 50);
+      const thr = incompleteThreshold();
+      const low = items.filter(x => x.completion_pct == null || x.completion_pct < thr);
       const wrap = document.getElementById('incompleteWrap');
       const list = document.getElementById('incompleteList');
       if (!low.length) { wrap.classList.add('d-none'); return; }
@@ -230,7 +403,8 @@
       const titles = {};
       (bl && bl.topics || []).forEach(t => { titles[t.id] = t.topic_title; });
       list.innerHTML = low.map(it =>
-        '<li>' + esc(titles[it.topic_id] || ('#' + it.topic_id)) + ' — ' + it.completion_pct + '%' +
+        '<li>' + esc(titles[it.topic_id] || ('#' + it.topic_id)) + ' — ' +
+        (it.completion_pct == null ? 'بلا نسبة' : (it.completion_pct + '%')) +
         (it.incomplete_reason ? (' — ' + esc(it.incomplete_reason)) : ' <span class="text-danger">(سبب مطلوب)</span>') + '</li>'
       ).join('');
     }
@@ -249,14 +423,18 @@
       const items = (state.report && state.report.items) || [];
       const map = {};
       items.forEach(it => { map[it.topic_id] = it; });
-      el.innerHTML = '<table class="table table-sm"><thead><tr><th>المفرد</th><th>نسبة %</th><th>سبب إن &lt; 50%</th></tr></thead><tbody>' +
-        bl.topics.map(t => {
+      el.innerHTML = '<table class="table table-sm table-hover align-middle mb-0"><thead class="table-light"><tr>' +
+        '<th>#</th><th>المفرد</th><th class="text-center so-w-7rem">نسبة %</th><th>سبب إن لم تُنجز (إلزامي إن &lt; 100%)</th></tr></thead><tbody>' +
+        bl.topics.map((t, idx) => {
           const it = map[t.id] || {};
           const pct = it.completion_pct != null ? it.completion_pct : '';
           const reason = it.incomplete_reason || '';
-          return '<tr data-topic-id="' + t.id + '"><td>' + esc(t.topic_title) + '</td>' +
-            '<td class="so-max-6rem"><input type="number" min="0" max="100" step="1" class="form-control form-control-sm inp-pct" value="' + pct + '"></td>' +
-            '<td><input class="form-control form-control-sm inp-reason" placeholder="إلزامي إن النسبة &lt; 50" value="' + esc(reason) + '"></td></tr>';
+          const cls = pctClass(pct === '' ? null : Number(pct));
+          return '<tr data-topic-id="' + t.id + '">' +
+            '<td class="text-muted small">' + (idx + 1) + '</td>' +
+            '<td class="small">' + esc(t.topic_title) + '</td>' +
+            '<td class="text-center so-max-7rem"><input type="number" min="0" max="100" step="1" class="form-control form-control-sm inp-pct text-center ' + cls + '" dir="ltr" value="' + pct + '"></td>' +
+            '<td><input class="form-control form-control-sm inp-reason" placeholder="إلزامي إذا النسبة أقل من 100%" value="' + esc(reason) + '"></td></tr>';
         }).join('') + '</tbody></table>';
       updateOverall();
       renderExtras();
@@ -267,6 +445,7 @@
       document.getElementById('booksHint').textContent = state.phase === 'final'
         ? 'التقرير النهائي: كتابان رسميان على الأقل مطلوبان للإرسال (نوع + عنوان + تاريخ إصدار).'
         : 'يمكن حفظ المراجع الآن؛ الإلزام (كتابان) عند إرسال التقرير النهائي.';
+      updateMetaBar();
     }
 
     function collectReportItems() {
@@ -356,10 +535,28 @@
       const items = collectReportItems();
       const pcts = items.map(x => x.completion_pct).filter(x => x != null && !isNaN(x));
       const ov = pcts.length ? Math.round(pcts.reduce((a,b)=>a+b,0) / pcts.length * 10) / 10 : 0;
-      const min = state.phase === 'partial' ? (state.policy.partial_min_pct || 50) : (state.policy.final_min_pct || 80);
-      document.getElementById('overallLine').textContent = 'النسبة الكلية: ' + ov + '% — حد المتابعة: ' + min + '% (لا يفتح الدرجات)';
-      document.getElementById('belowReasonWrap').classList.toggle('d-none', ov >= min);
+      const min = followMinForPhase();
+      const thr = incompleteThreshold();
+      const gaps = items.filter(x => x.completion_pct == null || x.completion_pct < thr).length;
+      const line = document.getElementById('overallLine');
+      if (line) {
+        line.textContent = min > 0
+          ? ('الكلية: ' + ov + '% · حد المتابعة: ' + min + '% · مفردات: ' + items.length)
+          : ('الكلية: ' + ov + '% · بلا حد متابعة · مفردات: ' + items.length);
+      }
+      // تبرير حد المتابعة للجزئي فقط عندما تنخفض النسبة عن الحد
+      const needBelowReason = min > 0 && ov < min;
+      document.getElementById('belowReasonWrap').classList.toggle('d-none', !needBelowReason);
+      document.querySelectorAll('#reportEditor .inp-pct').forEach(inp => {
+        const v = inp.value === '' ? null : Number(inp.value);
+        inp.classList.remove('cd-pct-ok', 'cd-pct-mid', 'cd-pct-low');
+        const cls = pctClass(v);
+        if (cls) inp.classList.add(cls);
+      });
       updateIncompleteHint();
+      const gateUnlocked = !!(state.gate && state.gate.unlocked);
+      updateKpi(ov, min, gaps, gateUnlocked, (state.gate && state.gate.reason) || '');
+      updateMetaBar();
     }
 
     async function loadReport() {
@@ -367,14 +564,17 @@
       const r = await fetch('/course_delivery/report?teaching_group_id=' + tgid + '&phase=' + state.phase, { credentials: 'include' });
       const j = await r.json().catch(() => ({}));
       state.report = j.report;
+      state.semester = j.semester || state.semester || '';
       if (j.course_page) applyCoursePage(j.course_page);
       if (j.baseline && (j.baseline.status === 'approved' || (j.baseline.topics || []).length)) state.baseline = j.baseline;
       if (j.partial_min_pct != null) state.policy.partial_min_pct = j.partial_min_pct;
       if (j.final_min_pct != null) state.policy.final_min_pct = j.final_min_pct;
+      if (j.incomplete_threshold != null) state.policy.incomplete_threshold = j.incomplete_threshold;
       renderTopicsEditor();
       renderReportEditor();
       const gs = await fetch('/course_delivery/gate_status?teaching_group_id=' + tgid + '&phase=' + state.phase, { credentials: 'include' });
       const gj = await gs.json().catch(() => ({}));
+      state.gate = gj;
       const lk = document.getElementById('gradeDraftLink');
       const hint = document.getElementById('lockHint');
       if (gj.unlocked) {
@@ -385,6 +585,7 @@
         lk.classList.add('d-none');
         hint.textContent = gj.reason || 'إدخال الدرجات مغلق — بانتظار رئيس القسم.';
       }
+      updateOverall();
     }
 
     document.getElementById('btnAddTopic').onclick = () => {
@@ -471,6 +672,8 @@
       if (!r.ok) { alert(j.message || 'فشل'); return; }
       state.report = j.report;
       updateOverall();
+      const sh = document.getElementById('saveHint');
+      if (sh) sh.textContent = 'آخر حفظ: الآن';
       alert('تم حفظ التقرير');
     };
 
@@ -516,7 +719,8 @@
         document.getElementById('loadMsg').textContent = 'تعذر تحديد المقرر.';
         return;
       }
-      document.getElementById('pageSub').textContent = state.courseName + (tgid ? (' — مجموعة #' + tgid) : '');
+      document.getElementById('pageSub').textContent = 'نسب إنجاز · إضافات · توصيات — من مقرراتي';
+      updateMetaBar();
       const prev = document.getElementById('previewReportLink');
       const pdfL = document.getElementById('pdfReportLink');
       if (prev && tgid) {

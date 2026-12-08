@@ -6,10 +6,35 @@
   <title>سجل المقررات المشتركة</title>
   <link href="/static/vendor/bootstrap/bootstrap.rtl.min.css" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
+  <style>
+    .shared-sticky-table thead th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: #f8f9fa;
+      box-shadow: 0 1px 0 #dee2e6;
+    }
+    #scTableWrap { max-height: min(70vh, 720px); overflow: auto; }
+    #tbl td, #tbl th { vertical-align: middle; }
+    #tbl code { direction: ltr; unicode-bidi: isolate; }
+    #tbl td.sc-name-cell { min-width: 12rem; max-width: 26rem; white-space: normal; line-height: 1.35; }
+    #tbl tr.sc-type-unified { background-color: rgba(13, 110, 253, 0.05); }
+    #tbl tr.sc-type-multi_code { background-color: rgba(108, 117, 125, 0.07); }
+    #tbl tr.sc-type-subset { background-color: rgba(255, 193, 7, 0.08); }
+    #scKpi .sc-kpi {
+      cursor: pointer;
+      transition: box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+    #scKpi .sc-kpi:hover,
+    #scKpi .sc-kpi.is-active {
+      border-color: var(--bs-primary) !important;
+      box-shadow: 0 0 0 0.15rem rgba(13, 110, 253, 0.2);
+    }
+  </style>
 </head>
 <body>
   {% include "base_nav.html" %}
-  <main class="container-main">
+  <main class="container-main container-1400">
     <div class="page-header mb-3">
       <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
         <div>
@@ -23,6 +48,7 @@
         </div>
         <div class="d-flex flex-wrap gap-2">
           <a class="btn btn-outline-secondary btn-sm" href="/college_catalog_page">كتالوج الأقسام والخطط</a>
+          <a class="btn btn-outline-secondary btn-sm" href="/college_catalog_page#catalog-plan">خطة البرنامج</a>
           <a class="btn btn-outline-info btn-sm" href="/academic_quality/glossary">تمييز «كتالوج»</a>
         </div>
       </div>
@@ -30,19 +56,58 @@
 
     <div class="alert alert-info small">
       <strong>أنواع المشاركة:</strong>
-      <span class="badge bg-primary">unified</span> نفس الاسم والرمز — يظهر لكل الأقسام التخصصية &nbsp;
-      <span class="badge bg-secondary">multi_code</span> محتوى واحد — رمز/وحدات لكل قسم، ويظهر لكل التخصصات &nbsp;
-      <span class="badge bg-warning text-dark">subset</span> مشترك بين أقسام محددة فقط
+      <span class="badge bg-primary">موحّد</span> نفس الاسم والرمز — يظهر لكل الأقسام التخصصية &nbsp;
+      <span class="badge bg-secondary">رموز متعددة</span> محتوى واحد — رمز/وحدات لكل قسم &nbsp;
+      <span class="badge bg-warning text-dark">مجموعة محددة</span> مشترك بين أقسام مختارة فقط
       <div class="mt-1">
         عمود <strong>أقسام الظهور</strong>: للموحّد = كل التخصصات.
-        لـ multi_code / subset = عدد الأقسام المرتبطة فعلياً فقط.
-        عند اختلاف الرموز/الوحدات يظهر ملخص في عمودي الرمز والوحدات؛ التفاصيل عند <strong>تحرير</strong>.
+        لـ multi_code / subset = الأقسام المرتبطة فعلياً فقط.
+        عند اختلاف الرموز/الوحدات يظهر ملخص؛ التفاصيل عند <strong>تحرير</strong>.
+      </div>
+    </div>
+
+    <div id="scKpi" class="row g-2 mb-3">
+      <div class="col-6 col-md-4 col-lg-2">
+        <div class="border rounded p-2 text-center small sc-kpi is-active" data-sc-type="">
+          <span class="text-muted d-block">الكل</span>
+          <span class="fw-bold d-block fs-5" id="scStatTotal">0</span>
+        </div>
+      </div>
+      <div class="col-6 col-md-4 col-lg-2">
+        <div class="border rounded p-2 text-center small bg-primary bg-opacity-10 sc-kpi" data-sc-type="unified">
+          <span class="text-muted d-block">موحّد</span>
+          <span class="fw-bold d-block fs-5" id="scStatUnified">0</span>
+        </div>
+      </div>
+      <div class="col-6 col-md-4 col-lg-2">
+        <div class="border rounded p-2 text-center small sc-kpi" data-sc-type="multi_code">
+          <span class="text-muted d-block">رموز متعددة</span>
+          <span class="fw-bold d-block fs-5" id="scStatMulti">0</span>
+        </div>
+      </div>
+      <div class="col-6 col-md-4 col-lg-2">
+        <div class="border rounded p-2 text-center small bg-warning bg-opacity-10 sc-kpi" data-sc-type="subset">
+          <span class="text-muted d-block">مجموعة محددة</span>
+          <span class="fw-bold d-block fs-5" id="scStatSubset">0</span>
+        </div>
+      </div>
+      <div class="col-6 col-md-4 col-lg-2">
+        <div class="border rounded p-2 text-center small bg-success bg-opacity-10">
+          <span class="text-muted d-block">نشط</span>
+          <span class="fw-bold d-block fs-5" id="scStatActive">0</span>
+        </div>
+      </div>
+      <div class="col-6 col-md-4 col-lg-2">
+        <div class="border rounded p-2 text-center small bg-light">
+          <span class="text-muted d-block">أقسام تخصص</span>
+          <span class="fw-bold d-block fs-5" id="scStatDeps">0</span>
+        </div>
       </div>
     </div>
 
     <div id="adminTools" class="card mb-3 d-none">
-      <div class="card-body">
-        <div class="d-flex flex-wrap gap-2 mb-2">
+      <div class="card-body py-2">
+        <div class="d-flex flex-wrap gap-2 align-items-center mb-1">
           <button type="button" class="btn btn-primary btn-sm" id="btnNew">مقرر مشترك جديد</button>
           <a class="btn btn-outline-secondary btn-sm" href="/college/catalog/shared_catalog/import/template">تحميل قالب Excel</a>
           <label class="btn btn-outline-primary btn-sm mb-0">
@@ -53,27 +118,47 @@
         <div id="msg" class="small"></div>
       </div>
     </div>
+    <div id="viewOnlyMsg" class="small text-muted mb-2 d-none"></div>
 
     <div class="card mb-3">
-      <div class="card-header d-flex justify-content-between align-items-center">
+      <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
         <strong>السجل</strong>
-        <button type="button" class="btn btn-sm btn-outline-secondary" id="btnRefresh">تحديث</button>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+          <input type="search" class="form-control form-control-sm so-min-12rem" id="scSearchText" placeholder="بحث بالاسم أو الرمز…" autocomplete="off">
+          <select id="scFilterType" class="form-select form-select-sm so-w-11rem">
+            <option value="">كل الأنواع</option>
+            <option value="unified">موحّد</option>
+            <option value="multi_code">رموز متعددة</option>
+            <option value="subset">مجموعة محددة</option>
+          </select>
+          <select id="scFilterActive" class="form-select form-select-sm so-w-9rem">
+            <option value="">كل الحالات</option>
+            <option value="1">نشط فقط</option>
+            <option value="0">موقوف فقط</option>
+          </select>
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="btnScClearFilters">مسح الفلاتر</button>
+          <span class="text-muted small" id="scResultCount">0 مقرر</span>
+          <button type="button" class="btn btn-sm btn-outline-primary" id="btnRefresh">تحديث</button>
+        </div>
       </div>
-      <div class="card-body table-responsive">
-        <table class="table table-sm table-hover" id="tbl">
-          <thead class="table-light">
-            <tr>
-              <th>الاسم الرسمي</th>
-              <th>الرمز</th>
-              <th>النوع</th>
-              <th>و.</th>
-              <th title="عدد أقسام التخصص التي يظهر لها المقرر">أقسام الظهور</th>
-              <th>حالة</th>
-              <th class="admin-col d-none">إجراء</th>
-            </tr>
-          </thead>
-          <tbody></tbody>
-        </table>
+      <div class="card-body p-0">
+        <div class="table-responsive shared-sticky-table" id="scTableWrap">
+          <table class="table table-sm table-hover align-middle mb-0" id="tbl">
+            <thead class="table-light">
+              <tr>
+                <th>الاسم الرسمي</th>
+                <th>الرمز</th>
+                <th>نوع المشاركة</th>
+                <th class="text-center">الوحدات</th>
+                <th title="عدد أقسام التخصص التي يظهر لها المقرر">أقسام الظهور</th>
+                <th>نطاق الخطة</th>
+                <th>الحالة</th>
+                <th class="admin-col d-none">إجراء</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
       </div>
     </div>
 
@@ -85,9 +170,9 @@
           <div class="col-md-3">
             <label class="form-label small">نوع المشاركة</label>
             <select class="form-select form-select-sm" id="fShareType">
-              <option value="unified">unified — موحّد GS</option>
-              <option value="multi_code">multi_code — رمز ووحدات لكل قسم</option>
-              <option value="subset">subset — أقسام محددة</option>
+              <option value="unified">موحّد — نفس الرمز لكل الأقسام</option>
+              <option value="multi_code">رموز متعددة — رمز/وحدات لكل قسم</option>
+              <option value="subset">مجموعة محددة — أقسام مختارة</option>
             </select>
           </div>
           <div class="col-md-4">
@@ -100,18 +185,19 @@
           </div>
           <div class="col-md-2">
             <label class="form-label small">الرمز المرجعي</label>
-            <input class="form-control form-control-sm" id="fCode">
+            <input class="form-control form-control-sm" id="fCode" dir="ltr">
           </div>
           <div class="col-md-1">
             <label class="form-label small">وحدات مرجعية</label>
-            <input class="form-control form-control-sm" id="fUnits" type="number" min="0" value="3">
+            <input class="form-control form-control-sm" id="fUnits" type="number" min="0" value="3" dir="ltr">
           </div>
           <div class="col-md-2">
             <label class="form-label small">نطاق الخطة</label>
             <select class="form-select form-select-sm" id="fScope">
-              <option value="pre_track">pre_track</option>
-              <option value="dept_common">dept_common</option>
-              <option value="track">track</option>
+              <option value="college_general">اتجاه عام</option>
+              <option value="pre_track">قبل الشعبة</option>
+              <option value="dept_common">مشترك قسم (قديم)</option>
+              <option value="track">شعبة</option>
             </select>
           </div>
         </div>
@@ -147,6 +233,19 @@
 
     function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'); }
 
+    const SCOPE_LABELS = {
+      college_general: 'اتجاه عام',
+      pre_track: 'قبل الشعبة',
+      dept_common: 'مشترك قسم',
+      track: 'شعبة',
+      elective: 'اختياري',
+    };
+    const TYPE_BADGE = {
+      unified: 'bg-primary',
+      multi_code: 'bg-secondary',
+      subset: 'bg-warning text-dark',
+    };
+
     async function apiGet(url){
       const r = await fetch(url, { credentials: 'include' });
       return r.json().catch(()=>({}));
@@ -162,7 +261,77 @@
     }
 
     function showMsg(html, cls='text-muted'){
-      document.getElementById('msg').innerHTML = `<div class="${cls}">${html}</div>`;
+      const box = document.getElementById('msg');
+      if (box) box.innerHTML = `<div class="${cls}">${html}</div>`;
+      const vo = document.getElementById('viewOnlyMsg');
+      if (vo && !IS_ADMIN) {
+        vo.classList.remove('d-none');
+        vo.innerHTML = html;
+      }
+    }
+
+    function updateScKpi(){
+      const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v); };
+      set('scStatTotal', ITEMS.length);
+      set('scStatUnified', ITEMS.filter(x => x.share_type === 'unified').length);
+      set('scStatMulti', ITEMS.filter(x => x.share_type === 'multi_code').length);
+      set('scStatSubset', ITEMS.filter(x => x.share_type === 'subset').length);
+      set('scStatActive', ITEMS.filter(x => x.is_active).length);
+      set('scStatDeps', DEPS.length);
+      syncScKpiActive();
+    }
+
+    function syncScKpiActive(){
+      const t = (document.getElementById('scFilterType') || {}).value || '';
+      document.querySelectorAll('#scKpi .sc-kpi').forEach(el => {
+        el.classList.toggle('is-active', String(el.getAttribute('data-sc-type') || '') === String(t));
+      });
+    }
+
+    function clearScFilters(){
+      const s = document.getElementById('scSearchText');
+      const t = document.getElementById('scFilterType');
+      const a = document.getElementById('scFilterActive');
+      if (s) s.value = '';
+      if (t) t.value = '';
+      if (a) a.value = '';
+      renderTable();
+    }
+
+    function filteredItems(){
+      const q = ((document.getElementById('scSearchText') || {}).value || '').trim().toLowerCase();
+      const type = (document.getElementById('scFilterType') || {}).value || '';
+      const active = (document.getElementById('scFilterActive') || {}).value || '';
+      return ITEMS.filter(it => {
+        if (type && it.share_type !== type) return false;
+        if (active === '1' && !it.is_active) return false;
+        if (active === '0' && it.is_active) return false;
+        if (q) {
+          const hay = [
+            it.canonical_course_name,
+            it.canonical_course_code,
+            it.codes_summary,
+            it.share_type_label,
+            it.notes,
+            ...(it.departments || []).map(d => `${d.department_code||''} ${d.plan_course_code||''}`),
+          ].join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function deptChips(it){
+      const deps = (it.departments || []).filter(d => d.is_active !== false);
+      if (it.share_type === 'unified') {
+        return `<span class="text-muted small">${esc(it.department_count_label || ('كل التخصصات (' + (it.department_count||0) + ')'))}</span>`;
+      }
+      if (!deps.length) return `<span class="text-muted">0</span>`;
+      const chips = deps.slice(0, 4).map(d =>
+        `<span class="badge bg-light text-dark border me-1" title="${esc(d.plan_course_code || '')}">${esc(d.department_code || d.department_name || '')}</span>`
+      ).join('');
+      const more = deps.length > 4 ? `<span class="text-muted small">+${deps.length - 4}</span>` : '';
+      return `<div>${chips}${more}</div><div class="text-muted small">${deps.length} قسم</div>`;
     }
 
     function toggleDeptSection(){
@@ -297,20 +466,41 @@
     function renderTable(){
       const tb = document.querySelector('#tbl tbody');
       tb.innerHTML = '';
-      ITEMS.forEach(it => {
+      const list = filteredItems();
+      const countEl = document.getElementById('scResultCount');
+      if (countEl) {
+        countEl.textContent = list.length === ITEMS.length
+          ? (list.length + ' مقرر')
+          : (list.length + ' من ' + ITEMS.length + ' مقرر');
+      }
+      syncScKpiActive();
+      if (!list.length) {
+        tb.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-3">لا مقررات مطابقة للفلاتر الحالية</td></tr>';
+        return;
+      }
+      list.forEach(it => {
         const tr = document.createElement('tr');
-        const active = it.is_active ? '<span class="badge bg-success">نشط</span>' : '<span class="badge bg-secondary">موقوف</span>';
+        tr.className = 'sc-type-' + esc(it.share_type || '');
+        const active = it.is_active
+          ? '<span class="badge bg-success">نشط</span>'
+          : '<span class="badge bg-secondary">موقوف</span>';
+        const typeCls = TYPE_BADGE[it.share_type] || 'bg-light text-dark border';
+        const scope = SCOPE_LABELS[it.requirement_scope] || it.requirement_scope || '—';
         tr.innerHTML = `
-          <td>${esc(it.canonical_course_name)}</td>
+          <td class="small sc-name-cell">${esc(it.canonical_course_name)}</td>
           <td>${renderCodeCell(it)}</td>
-          <td><span class="badge bg-light text-dark border">${esc(it.share_type_label||it.share_type)}</span></td>
-          <td class="text-center">${renderUnitsCell(it)}</td>
-          <td title="${esc(it.department_count_label||'')}">${it.department_count||0}</td>
+          <td><span class="badge ${typeCls}">${esc(it.share_type_label||it.share_type)}</span></td>
+          <td class="text-center" dir="ltr">${renderUnitsCell(it)}</td>
+          <td title="${esc(it.department_count_label||'')}">${deptChips(it)}</td>
+          <td class="small">${esc(scope)}</td>
           <td>${active}</td>
           <td class="admin-col d-none text-nowrap">
-            <button class="btn btn-sm btn-outline-primary btn-edit" data-id="${it.id}">تحرير</button>
-            ${it.is_active ? `<button class="btn btn-sm btn-outline-warning btn-off" data-id="${it.id}">إيقاف</button>` : ''}
-            <button class="btn btn-sm btn-outline-danger btn-del" data-id="${it.id}" data-name="${esc(it.canonical_course_name)}">حذف</button>
+            <button type="button" class="btn btn-sm btn-link p-0 btn-edit" data-id="${it.id}">تحرير</button>
+            <button type="button" class="btn btn-sm btn-link p-0 btn-sync" data-id="${it.id}" title="إعادة مزامنة للخطط">مزامنة</button>
+            ${it.is_active
+              ? `<button type="button" class="btn btn-sm btn-link text-warning p-0 btn-off" data-id="${it.id}">إيقاف</button>`
+              : `<button type="button" class="btn btn-sm btn-link text-success p-0 btn-on" data-id="${it.id}">تفعيل</button>`}
+            <button type="button" class="btn btn-sm btn-link text-danger p-0 btn-del" data-id="${it.id}" data-name="${esc(it.canonical_course_name)}">حذف</button>
           </td>`;
         tb.appendChild(tr);
       });
@@ -318,7 +508,9 @@
         document.querySelectorAll('.admin-col').forEach(el => el.classList.remove('d-none'));
       }
       tb.querySelectorAll('.btn-edit').forEach(b => b.onclick = () => openEdit(parseInt(b.dataset.id,10)));
+      tb.querySelectorAll('.btn-sync').forEach(b => b.onclick = () => syncEntry(parseInt(b.dataset.id,10)));
       tb.querySelectorAll('.btn-off').forEach(b => b.onclick = () => setActive(parseInt(b.dataset.id,10), false));
+      tb.querySelectorAll('.btn-on').forEach(b => b.onclick = () => setActive(parseInt(b.dataset.id,10), true));
       tb.querySelectorAll('.btn-del').forEach(b => b.onclick = () => deleteEntry(parseInt(b.dataset.id,10), b.dataset.name || ''));
     }
 
@@ -414,7 +606,15 @@
       DEPS = dr.departments || [];
       COURSE_NAME_OPTIONS = nr.options || [];
       rebuildCourseNameDatalist();
+      updateScKpi();
       renderTable();
+    }
+
+    async function syncEntry(id){
+      if (!IS_ADMIN) return;
+      const { ok, data } = await apiPost('/college/catalog/shared_catalog/sync/' + id, {});
+      showMsg(ok ? 'تمت المزامنة مع الخطط.' : esc(data.message || 'فشل المزامنة'), ok ? 'text-success' : 'text-danger');
+      if (ok) await load();
     }
 
     function openEdit(id){
@@ -525,6 +725,18 @@
     document.getElementById('btnSave').onclick = saveEntry;
     document.getElementById('btnCancel').onclick = () => document.getElementById('editCard').classList.add('d-none');
     document.getElementById('btnRefresh').onclick = load;
+    document.getElementById('scSearchText')?.addEventListener('input', () => renderTable());
+    document.getElementById('scFilterType')?.addEventListener('change', () => renderTable());
+    document.getElementById('scFilterActive')?.addEventListener('change', () => renderTable());
+    document.getElementById('btnScClearFilters')?.addEventListener('click', () => clearScFilters());
+    document.getElementById('scKpi')?.addEventListener('click', (ev) => {
+      const kpi = ev.target.closest('.sc-kpi');
+      if (!kpi) return;
+      const sel = document.getElementById('scFilterType');
+      if (!sel) return;
+      sel.value = kpi.getAttribute('data-sc-type') || '';
+      renderTable();
+    });
     const fNameEl = document.getElementById('fName');
     if (fNameEl) {
       fNameEl.addEventListener('change', () => applySelectedCourseName({ seedOwnerDept: true }));

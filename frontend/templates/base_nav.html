@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/css/theme-mechanical-engineering.css">
-<link rel="stylesheet" href="/static/css/ui-consistency.css?v=20261207banner">
+<link rel="stylesheet" href="/static/css/ui-consistency.css?v=20261208roles">
 <link rel="stylesheet" href="/static/css/page-guide.css">
 <link rel="stylesheet" href="/static/css/page-hints.css">
 <link rel="stylesheet" href="/static/css/term-help.css">
@@ -30,7 +30,7 @@
 <script nonce="{{ csp_nonce }}" src="/static/js/schedule-stage-grid.js?v=20261207daymerge"></script>
 <script nonce="{{ csp_nonce }}" src="/static/js/guide-catalog.js"></script>
 <script nonce="{{ csp_nonce }}" src="/static/js/page-guide.js"></script>
-<script nonce="{{ csp_nonce }}" src="/static/js/quality-assistant-fab.js" defer></script>
+<script nonce="{{ csp_nonce }}" src="/static/js/quality-assistant-fab.js?v=20260328pages" defer></script>
 <script nonce="{{ csp_nonce }}" src="/static/js/page-hints.js"></script>
 <script nonce="{{ csp_nonce }}" src="/static/js/term-help.js"></script>
 
@@ -46,39 +46,16 @@
 <!-- top banner with logo and small subtitle -->
 <header class="app-topbar">
   <div class="container-fluid">
-    <div id="mfaSoftNagBanner" class="alert alert-warning py-2 px-3 mb-2 d-none" role="status">
-      <div class="fw-semibold mb-1">تذكير أمني مهم — المصادقة الثنائية (2FA)</div>
-      <div class="small mb-1">
-        حماية حسابك الأكاديمي وبيانات الطلبة والجداول تبدأ بتفعيل التحقق بخطوتين.
-        لا يُحجب دخول الأساتذة حالياً، لكن يُوصى بشدة بالإعداد فوراً.
-      </div>
-      <div class="small mb-1">
-        1) ثبّت على الجوال
-        <span dir="ltr">Google Authenticator</span>
-        أو
-        <span dir="ltr">Microsoft Authenticator</span>
-        من متجر التطبيقات.
-        2) افتح صفحة الإعداد وامسح رمز QR ثم أدخل الرمز المكوّن من 6 أرقام.
-      </div>
-      <a href="/mfa/setup" class="alert-link fw-semibold">بدء الإعداد الآن ← /mfa/setup</a>
-    </div>
-    <div id="scheduleChangeBanner" class="alert alert-warning py-2 px-3 mb-2 d-none rounded-10">
-      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <div>
-          <strong>تنبيه</strong>: تم تعديل الجدول الدراسي بعد اعتماده.
-          <span class="small so-banner-meta">تاريخ آخر تعديل: <span id="scheduleUpdatedAt">—</span></span>
-        </div>
-        <a href="/schedule_form" class="btn btn-sm btn-outline-dark">عرض الجدول</a>
-      </div>
-    </div>
     <div class="app-topbar-inner">
-      <a class="app-brand" href="/">
+      <a class="app-brand" href="/" title="الصفحة الرئيسية">
         <!-- college logo (1x + 2x) -->
         <img
           src="/static/images/mech_logo_small.png"
           srcset="/static/images/mech_logo_small@2x.png 2x"
           alt="شعار كلية الهندسة — جامعة درنة"
-          class="app-logo">
+          class="app-logo"
+          width="50"
+          height="50">
         <div class="app-brand-title">
           <p class="t1">{{ (ui_context.university_name_ar if ui_context else 'جامعة درنة') }}</p>
           <p class="t2">{{ (ui_context.college_name_ar if ui_context else 'كلية الهندسة') }}</p>
@@ -87,10 +64,35 @@
 
       <!-- إجراءات الشريط العلوي -->
       <div class="app-actions">
-        <a class="btn-topbar-notify position-relative" id="navNotificationsTop" href="/notifications_center" title="الإشعارات" aria-label="الإشعارات">
-          <i class="fa-regular fa-bell" aria-hidden="true"></i>
-          <span class="badge rounded-pill bg-danger position-absolute top-0 start-100 translate-middle d-none so-fs-65" id="navNotificationsBadge">0</span>
-        </a>
+        <div class="dropdown" id="navNotificationsWrap">
+          <button type="button"
+            class="btn-topbar-notify position-relative"
+            id="navNotificationsTop"
+            data-bs-toggle="dropdown"
+            data-bs-auto-close="outside"
+            aria-expanded="false"
+            aria-haspopup="true"
+            title="الإشعارات"
+            aria-label="فتح الإشعارات">
+            <i class="fa-regular fa-bell" aria-hidden="true"></i>
+            <span class="badge rounded-pill bg-danger position-absolute top-0 start-100 translate-middle d-none so-fs-65" id="navNotificationsBadge">0</span>
+          </button>
+          <div class="dropdown-menu dropdown-menu-end so-notif-panel p-0" aria-labelledby="navNotificationsTop">
+            <div class="so-notif-panel__head">
+              <span class="fw-bold">الإشعارات</span>
+              <button type="button" class="btn btn-link btn-sm p-0 so-notif-panel__markall" id="navNotificationsMarkAll">
+                <span class="so-notif-panel__markall-full">تعيين الكل مقروءاً</span>
+                <span class="so-notif-panel__markall-short">مقروء الكل</span>
+              </button>
+            </div>
+            <div class="so-notif-panel__list" id="navNotificationsList" role="list">
+              <div class="so-notif-panel__empty text-muted small">جاري التحميل…</div>
+            </div>
+            <div class="so-notif-panel__foot">
+              <a class="so-notif-panel__all" href="/notifications_center">فتح مركز الإشعارات</a>
+            </div>
+          </div>
+        </div>
         <button type="button" class="btn-theme-toggle" id="themeToggleBtn" aria-label="تبديل الوضع الليلي" title="الوضع الليلي">
           <i class="fa-solid fa-moon" aria-hidden="true"></i>
         </button>
@@ -128,6 +130,32 @@
     </div>
   </div>
 </header>
+
+<!-- تنبيهات تشغيلية أسفل الهوية — لا تزاحم الشعار أو أزرار الحساب -->
+<div id="appSystemAlerts" class="app-system-alerts is-empty" hidden aria-live="polite">
+  <div class="container-fluid">
+    <div id="mfaSoftNagBanner" class="app-system-alert app-system-alert--mfa d-none" role="status">
+      <div class="app-system-alert__body">
+        <div class="fw-semibold">تذكير أمني — المصادقة الثنائية (2FA)</div>
+        <div class="small mb-0">
+          يُوصى بتفعيل التحقق بخطوتين لحماية الحساب.
+          ثبّت
+          <span dir="ltr">Authenticator</span>
+          ثم أكمل الإعداد من الرابط.
+        </div>
+      </div>
+      <a href="/mfa/setup" class="btn btn-sm btn-outline-dark flex-shrink-0">بدء الإعداد</a>
+    </div>
+    <div id="scheduleChangeBanner" class="app-system-alert app-system-alert--schedule d-none" role="status">
+      <div class="app-system-alert__body min-w-0">
+        <span class="fw-semibold">تنبيه الجدول:</span>
+        تم تعديله بعد الاعتماد.
+        <span class="small so-banner-meta">آخر تعديل: <span id="scheduleUpdatedAt" dir="ltr">—</span></span>
+      </div>
+      <a id="scheduleChangeBannerLink" href="/my_schedule" class="btn btn-sm btn-outline-dark flex-shrink-0">عرض الجدول</a>
+    </div>
+  </div>
+</div>
 
 {% if ui_context and ui_context.actor_display_ar %}
 <div class="container-fluid py-1 border-bottom border-secondary border-opacity-10 bg-light">
@@ -228,8 +256,8 @@
           </a>
         </li>
         <li class="nav-item d-none" id="navSupervisorPortalWrap">
-          <a class="nav-link" id="navSupervisorPortal" href="/enrollment_plans" title="الإشراف وتسجيل المقررات">
-            <i class="fa-solid fa-user-tie ms-1"></i> الإشراف وتسجيل المقررات
+          <a class="nav-link" id="navSupervisorPortal" href="/enrollment_plans" title="تنزيل وإضافة وإسقاط المقررات">
+            <i class="fa-solid fa-right-left ms-1"></i> تنزيل وإضافة وإسقاط المقررات
           </a>
         </li>
         <li class="nav-item d-none" id="navSupervisorSurveysWrap">
@@ -277,6 +305,16 @@
           <a class="nav-link" id="navInstructorGradeDrafts" href="/grade_drafts">
             <i class="fa-solid fa-file-pen ms-1"></i> مسودات الدرجات
           </a>
+        </li>
+        <li class="nav-item dropdown {% if not nis %}d-none{% endif %}" id="navInsCatalogWrap">
+          <a class="nav-link dropdown-toggle" href="#" id="insCatalogMenu" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <i class="fa-solid fa-book-open ms-1"></i> خطة المقررات
+          </a>
+          <ul class="dropdown-menu" aria-labelledby="insCatalogMenu">
+            <li><a class="dropdown-item" id="navInsCoursesCatalog" href="/courses_form">دليل المقررات</a></li>
+            <li><a class="dropdown-item" id="navInsPrereqs" href="/prereqs_form">سلسلة المتطلبات</a></li>
+            <li><a class="dropdown-item" id="navInsPrereqsMap" href="/prereqs_flowchart">خريطة التسلسل</a></li>
+          </ul>
         </li>
         <!-- شريط الأستاذ الموسّع — سطر 1: تشغيل المقرر -->
         <li class="nav-item {% if not nis %}d-none{% endif %}" id="navInsLibraryWrap">
@@ -326,14 +364,9 @@
             <i class="fa-regular fa-calendar ms-1"></i> التقويم
           </a>
         </li>
-        <li class="nav-item {% if not nis %}d-none{% endif %}" id="navInsMidtermsWrap">
-          <a class="nav-link" id="navInsMidterms" href="/exams/midterms">
-            <i class="fa-solid fa-pen ms-1"></i> امتحانات جزئية
-          </a>
-        </li>
-        <li class="nav-item {% if not nis %}d-none{% endif %}" id="navInsFinalsWrap">
-          <a class="nav-link" id="navInsFinals" href="/exams/finals">
-            <i class="fa-solid fa-graduation-cap ms-1"></i> امتحانات نهائية
+        <li class="nav-item {% if not nis %}d-none{% endif %}" id="navInsDeptExamsWrap">
+          <a class="nav-link" id="navInsDeptExams" href="/exams/department">
+            <i class="fa-solid fa-calendar-check ms-1"></i> جدول امتحانات القسم
           </a>
         </li>
         <li class="nav-item {% if not nis %}d-none{% endif %}" id="navInsAttendanceWrap">
@@ -343,7 +376,7 @@
         </li>
         <li class="nav-item d-none" id="navInsSupervisorWrap">
           <a class="nav-link" id="navInsSupervisor" href="/enrollment_plans">
-            <i class="fa-solid fa-user-tie ms-1"></i> الإشراف وتسجيل المقررات
+            <i class="fa-solid fa-right-left ms-1"></i> تنزيل وإضافة وإسقاط المقررات
           </a>
         </li>
         <li class="nav-item d-none" id="navInsQualityAssistantWrap">
@@ -374,6 +407,16 @@
           <a class="nav-link" id="navStudentRegistrations" href="/my_registrations">
             <i class="fa-solid fa-clipboard-list ms-1"></i> تسجيلاتي
           </a>
+        </li>
+        <li class="nav-item dropdown {% if not nss %}d-none{% endif %}" id="navStudentCatalogWrap">
+          <a class="nav-link dropdown-toggle" href="#" id="studentCatalogMenu" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <i class="fa-solid fa-book-open ms-1"></i> المقررات والخطة
+          </a>
+          <ul class="dropdown-menu" aria-labelledby="studentCatalogMenu">
+            <li><a class="dropdown-item" id="navStudentCoursesCatalog" href="/courses_form">دليل المقررات</a></li>
+            <li><a class="dropdown-item" id="navStudentPrereqs" href="/prereqs_form">سلسلة المتطلبات</a></li>
+            <li><a class="dropdown-item" id="navStudentPrereqsMap" href="/prereqs_flowchart">خريطة التسلسل</a></li>
+          </ul>
         </li>
         <li class="nav-item dropdown {% if not nss %}d-none{% endif %}" id="navStudentMoreWrap">
           <a class="nav-link dropdown-toggle" href="#" id="studentMoreMenu" role="button" data-bs-toggle="dropdown" aria-expanded="false">
@@ -412,7 +455,7 @@
           <ul class="dropdown-menu" aria-labelledby="studentAffairsMenu" id="studentAffairsMenuList">
             <li><a class="dropdown-item" id="navStudents" href="/students_form">بيانات الطلبة</a></li>
             <li><a class="dropdown-item" id="navRegistrations" href="/registrations_form">التسجيلات الفعلية</a></li>
-            <li><a class="dropdown-item" id="navEnrollmentPlans" href="/enrollment_plans">الإشراف وتسجيل المقررات</a></li>
+            <li><a class="dropdown-item" id="navEnrollmentPlans" href="/enrollment_plans">تنزيل وإضافة وإسقاط المقررات</a></li>
             <li><a class="dropdown-item" id="navRegistrationRequests" href="/registration_requests_page">طلبات الإضافة والإسقاط</a></li>
             <li><a class="dropdown-item" id="navAddDropForms" href="/add_drop_forms_page">نماذج الإسقاط والإضافة</a></li>
             <li><a class="dropdown-item d-none" id="navStudentAccountRequests" href="/student_account/approvals">طلبات إنشاء حساب طالب</a></li>
@@ -540,7 +583,7 @@
 
             <li><hr class="dropdown-divider qa-nav-group" data-qa-group="closure"></li>
             <li><h6 class="dropdown-header qa-nav-group" data-qa-group="closure">إغلاق وتشغيل الفصل</h6></li>
-            <li><a class="dropdown-item d-none" id="navTermClosure" href="/academic_quality/term_closure" data-qa-group="closure">إغلاق الفصل (موحّد)</a></li>
+            <li><a class="dropdown-item d-none" id="navTermClosure" href="/academic_quality/term_closure" data-qa-group="closure">أرشيف إغلاق الفصل</a></li>
 
             <li><hr class="dropdown-divider qa-nav-group" data-qa-group="accred"></li>
             <li><h6 class="dropdown-header qa-nav-group" data-qa-group="accred">الاعتماد</h6></li>
@@ -568,6 +611,7 @@
             <li><a class="dropdown-item d-none" id="navDeptArchiveGuide" href="/academic_quality/archive/guide">دليل الأرشفة</a></li>
             <li><hr class="dropdown-divider d-none" id="navArchivesOpsDivider"></li>
             <li><h6 class="dropdown-header d-none" id="navArchivesOpsHeader">نسخ تشغيلية</h6></li>
+            <li><a class="dropdown-item d-none" id="navArchiveTermClosure" href="/academic_quality/term_closure">أرشيف إغلاق الفصل</a></li>
             <li><a class="dropdown-item d-none" id="navArchiveScheduleVersions" href="/schedule_versions_page">أرشيف نسخ الجدول الدراسي</a></li>
             <li><a class="dropdown-item d-none" id="navArchiveExamScheduleVersions" href="/exam_schedule_versions_page">أرشيف جداول الامتحانات</a></li>
           </ul>
@@ -598,4 +642,4 @@
 
 <script nonce="{{ csp_nonce }}" src="/static/vendor/bootstrap/bootstrap.bundle.min.js"></script>
 <script nonce="{{ csp_nonce }}" src="/static/js/nav-shell.js?v=20261201csp"></script>
-<script nonce="{{ csp_nonce }}" src="/static/js/nav-auth.js?v=20261207adddrop"></script>
+<script nonce="{{ csp_nonce }}" src="/static/js/nav-auth.js?v=20260328supnav"></script>

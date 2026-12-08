@@ -37,32 +37,41 @@
 <body>
 {% include "base_nav.html" %}
 
-<main class="container-main container-1100">
-  <div class="page-header">
+<main class="container-main container-1400 theme-formal">
+  <div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
     <div>
-      <h1 class="page-title">نماذج الإسقاط والإضافة</h1>
-      <p class="page-subtitle">
+      <h1 class="page-title h4 mb-1">نماذج الإسقاط والإضافة</h1>
+      <p class="page-subtitle mb-2">
         {% if supervisor_forms_scope %}
         طباعة النماذج الرسمية لطلبتك المسندين إليك كمشرف أكاديمي
         {% else %}
         طباعة النماذج الرسمية: مقررات مسقطة، مقررات مضافة، والوضع الحالي بعد التعديل
         {% endif %}
       </p>
+      {% if not supervisor_forms_scope %}
+      <div class="d-flex flex-wrap gap-1 mb-1">
+        <a class="btn btn-sm btn-outline-primary" href="/registrations_form">التسجيلات الفعلية</a>
+        <a class="btn btn-sm btn-outline-primary" href="/enrollment_plans">تنزيل وإضافة وإسقاط</a>
+        <a class="btn btn-sm btn-outline-primary" href="/registration_requests_page">طلبات الإضافة/الإسقاط</a>
+        <a class="btn btn-sm btn-primary" href="/add_drop_forms_page">نماذج الإسقاط والإضافة</a>
+      </div>
+      {% endif %}
     </div>
     <div class="d-flex gap-2 flex-wrap">
       {% if not supervisor_forms_scope %}
       <a class="btn btn-outline-secondary btn-sm" href="/registration_changes_report_page">تقرير الحركات (إدارة)</a>
       {% else %}
-      <a class="btn btn-outline-secondary btn-sm" href="/enrollment_plans">عودة للإشراف والتسجيل</a>
+      <a class="btn btn-outline-secondary btn-sm" href="/enrollment_plans">عودة لتنزيل وإضافة وإسقاط المقررات</a>
       {% endif %}
-      <button type="button" class="btn btn-outline-info btn-sm" onclick="PageGuide.open()">❓ دليل الاستخدام</button>
+      <button type="button" class="btn btn-outline-info btn-sm" onclick="PageGuide.open()">دليل الاستخدام</button>
     </div>
   </div>
 
   {% if supervisor_forms_scope %}
   <div class="alert alert-info border mb-3">
     <div class="fw-semibold mb-1">نطاق المشرف الأكاديمي</div>
-    <p class="mb-0 small">تظهر هنا فقط حركات طلبتك المسندين إليك. اختر نوع النموذج ثم عاين/اطبع.</p>
+    <p class="mb-2 small">تظهر هنا فقط حركات طلبتك المسندين إليك للمعاينة والطباعة.</p>
+    <a class="btn btn-success btn-sm" href="/enrollment_plans#finalRegsSection">تنفيذ إضافة / إسقاط لطلبتك</a>
   </div>
   {% endif %}
 

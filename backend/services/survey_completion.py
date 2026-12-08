@@ -657,8 +657,10 @@ def build_survey_completion_report(
     semester: str | None = None,
     department_id: int | None = None,
 ) -> dict[str, Any]:
+    from backend.services.quality_metrics import resolve_survey_semester_label
+
     ensure_survey_templates_seeded(conn)
-    sem = normalize_term_label(semester, conn)
+    sem = resolve_survey_semester_label(conn, normalize_term_label(semester, conn))
     roles = [build_role_completion(conn, role_key=rk, semester=sem, department_id=department_id) for rk in ROLE_KEYS]
     summary_completed = sum(int(b.get("completed") or 0) for b in roles)
     summary_total = sum(int(b.get("total") or 0) for b in roles)

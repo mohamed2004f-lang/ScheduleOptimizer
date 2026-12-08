@@ -34,6 +34,7 @@
     '/results': 'results',
     '/academic_calendar_page': 'academic_calendar',
     '/analytics': 'analytics_dashboard',
+    '/exams/department': 'exams_department',
     '/exams/midterms': 'exams_midterms',
     '/exams/finals': 'exams_finals',
     '/performance_report': 'performance_report',

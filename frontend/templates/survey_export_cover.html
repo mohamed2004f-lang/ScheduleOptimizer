@@ -1,0 +1,26 @@
+{# غلاف موحّد لتقارير الاستبيانات — كلية / قسم / عنوان / مؤشرات #}
+<header class="report-cover">
+  <div class="cover-brand">{{ college_name_ar or 'كلية الهندسة' }}</div>
+  {% if department_label %}
+  <div class="cover-dept">القسم: {{ department_label }}</div>
+  {% endif %}
+  <h1 class="cover-title">{{ title }}</h1>
+  <p class="cover-meta">
+    {% if is_external_report %}
+    الدورة: <strong>{{ cycle_label or semester }}</strong>
+    {% else %}
+    الفصل الدراسي: <strong>{{ semester }}</strong>
+    {% endif %}
+    — تاريخ التصدير: <strong>{{ export_date or generated_at }}</strong>
+  </p>
+  {% if report_kpis %}
+  <div class="kpi-strip">
+    {% for k in report_kpis %}
+    <div class="kpi-card tone-{{ k.tone or 'pending' }}">
+      <div class="kpi-value">{{ k.value }}</div>
+      <div class="kpi-label">{{ k.label }}</div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</header>

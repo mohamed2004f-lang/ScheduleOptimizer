@@ -412,6 +412,71 @@ def _grades_status_summary(conn, semester: str, department_id: int | None) -> di
     }
 
 
+def list_recent_term_archives(
+    conn,
+    *,
+    department_id: int | None = None,
+    limit: int = 12,
+) -> list[dict[str, Any]]:
+    """أرشيفات ZIP السابقة لنفس النطاق (كلية/قسم)."""
+    ensure_term_closure_tables(conn)
+    if not table_exists(conn, "term_closures"):
+        return []
+    scope = term_scope_key(department_id)
+    lim = max(1, min(int(limit or 12), 50))
+    cur = conn.cursor()
+    rows = cur.execute(
+        """
+        SELECT semester, scope_key, archive_filename, archive_built_at,
+               updated_at, closed_at, closed_by, stages_json
+        FROM term_closures
+        WHERE scope_key = ?
+          AND COALESCE(archive_filename, '') <> ''
+        ORDER BY COALESCE(archive_built_at, updated_at, closed_at, '') DESC, id DESC
+        LIMIT ?
+        """,
+        (scope, lim),
+    ).fetchall()
+    out: list[dict[str, Any]] = []
+    for r in rows or []:
+        if hasattr(r, "keys"):
+            fname = str(r["archive_filename"] or "")
+            stages = _parse_stages(r["stages_json"] if "stages_json" in r.keys() else None)
+            sem = str(r["semester"] or "")
+            built = str(r["archive_built_at"] or "")
+            updated = str(r["updated_at"] or "")
+            closed_at = str(r["closed_at"] or "")
+            closed_by = str(r["closed_by"] or "")
+        else:
+            fname = str(r[2] or "")
+            stages = _parse_stages(r[7] if len(r) > 7 else None)
+            sem = str(r[0] or "")
+            built = str(r[3] or "")
+            updated = str(r[4] or "")
+            closed_at = str(r[5] or "")
+            closed_by = str(r[6] or "")
+        if not fname:
+            continue
+        closed_n = sum(
+            1 for s in REQUIRED_FOR_ARCHIVE if bool((stages.get(s) or {}).get("closed"))
+        )
+        out.append(
+            {
+                "semester": sem,
+                "scope_key": scope,
+                "archive_filename": fname,
+                "archive_url": f"/academic_quality/term_closure/archives/{fname}",
+                "archive_built_at": built,
+                "updated_at": updated,
+                "closed_at": closed_at,
+                "closed_by": closed_by,
+                "stages_closed": closed_n,
+                "stages_required": len(REQUIRED_FOR_ARCHIVE),
+            }
+        )
+    return out
+
+
 def get_term_closure_status(
     conn,
     *,
@@ -484,7 +549,20 @@ def get_term_closure_status(
     operational_complete = all(
         bool((stages.get(s) or {}).get("closed")) for s in REQUIRED_FOR_ARCHIVE
     )
+    stages_closed = sum(
+        1 for s in REQUIRED_FOR_ARCHIVE if bool((stages.get(s) or {}).get("closed"))
+    )
     archive_name = (closure or {}).get("archive_filename") or ""
+    recent = list_recent_term_archives(conn, department_id=department_id, limit=12)
+    quality_archive = None
+    try:
+        sj = (closure or {}).get("summary_json") or {}
+        if isinstance(sj, str) and sj.strip():
+            sj = json.loads(sj)
+        if isinstance(sj, dict):
+            quality_archive = sj.get("quality_archive")
+    except Exception:
+        quality_archive = None
 
     return {
         "status": "ok",
@@ -495,6 +573,8 @@ def get_term_closure_status(
         "stages": stages,
         "stage_board": stage_board,
         "operational_complete": operational_complete,
+        "stages_closed": stages_closed,
+        "stages_required": len(REQUIRED_FOR_ARCHIVE),
         "archive_filename": archive_name,
         "archive_url": (
             f"/academic_quality/term_closure/archives/{archive_name}"
@@ -506,6 +586,9 @@ def get_term_closure_status(
         "grades_policy": grades,
         "closure_id": (closure or {}).get("id"),
         "updated_at": (closure or {}).get("updated_at") or "",
+        "recent_archives": recent,
+        "quality_archive": quality_archive,
+        "screenshot_required_on_build": True,
     }
 
 
@@ -519,6 +602,8 @@ def close_term_stage(
     force: bool = False,
     note: str = "",
     build_archive: bool = True,
+    screenshot_png: bytes | None = None,
+    require_screenshot: bool = True,
 ) -> dict[str, Any]:
     stage = (stage or "").strip().lower()
     if stage not in ALL_STAGES:
@@ -537,6 +622,15 @@ def close_term_stage(
     now = _now_iso()
     actor = (actor or "").strip() or "system"
     note = (note or "").strip()
+
+    # هل سيكتمل الأرشيف بهذا الإغلاق؟ — تحقق اللقطة قبل أي أثر جانبي (لقطة الاستبيانات)
+    preview_closed = {
+        s: bool((stages.get(s) or {}).get("closed")) or (s == stage)
+        for s in REQUIRED_FOR_ARCHIVE
+    }
+    will_complete = all(preview_closed.values())
+    if will_complete and build_archive:
+        validate_screenshot_png(screenshot_png, required=require_screenshot)
 
     survey_meta: dict[str, Any] = {}
     if stage == "surveys":
@@ -569,6 +663,7 @@ def close_term_stage(
     archive_built_at = ""
     closed_at = ""
     closed_by = ""
+    arch: dict[str, Any] | None = None
     if operational_complete and build_archive:
         arch = build_term_archive_zip(
             conn,
@@ -576,6 +671,9 @@ def close_term_stage(
             department_id=department_id,
             actor=actor,
             stages=stages,
+            screenshot_png=screenshot_png,
+            require_screenshot=require_screenshot,
+            file_to_quality_archive=True,
         )
         archive_filename = arch.get("archive_filename") or ""
         archive_built_at = arch.get("archive_built_at") or now
@@ -595,6 +693,7 @@ def close_term_stage(
         summary={
             "last_stage": stage,
             "operational_complete": operational_complete,
+            "quality_archive": (arch or {}).get("quality_archive"),
         },
     )
     status = get_term_closure_status(
@@ -602,6 +701,9 @@ def close_term_stage(
     )
     status["last_closed_stage"] = stage
     status["closure_row"] = row
+    if arch:
+        status["built"] = arch
+        status["quality_archive"] = arch.get("quality_archive")
     return status
 
 
@@ -653,6 +755,254 @@ def _slug(text: str) -> str:
     return (s.strip("_") or "term")[:80]
 
 
+_PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+MAX_SCREENSHOT_BYTES = 8 * 1024 * 1024
+TERM_CLOSURE_ARCHIVE_TAG = "term_closure"
+
+
+def decode_screenshot_b64(raw: Any) -> bytes | None:
+    """فك لقطة PNG من base64 أو data-URL."""
+    if raw is None:
+        return None
+    if isinstance(raw, (bytes, bytearray)):
+        return bytes(raw)
+    s = str(raw).strip()
+    if not s:
+        return None
+    if "," in s and s.lower().startswith("data:"):
+        s = s.split(",", 1)[1]
+    import base64
+
+    try:
+        return base64.b64decode(s, validate=False)
+    except Exception as exc:
+        raise ValueError("تعذر قراءة لقطة الشاشة (base64)") from exc
+
+
+def validate_screenshot_png(raw: bytes | None, *, required: bool = True) -> bytes | None:
+    if not raw:
+        if required:
+            raise ValueError("لقطة شاشة لوحة الإغلاق مطلوبة قبل بناء الأرشيف")
+        return None
+    if len(raw) > MAX_SCREENSHOT_BYTES:
+        raise ValueError("لقطة الشاشة كبيرة جداً (الحد 8MB)")
+    if not raw.startswith(_PNG_MAGIC):
+        raise ValueError("لقطة الشاشة يجب أن تكون ملف PNG صالح")
+    return raw
+
+
+def _deactivate_prior_term_closure_items(
+    conn,
+    *,
+    semester: str,
+    department_id: int | None,
+    actor: str,
+) -> None:
+    """إخفاء سجلات إغلاق سابقة لنفس الفصل/النطاق لتجنب التكرار."""
+    sem = (semester or "").strip()
+    if not sem:
+        return
+    tag = TERM_CLOSURE_ARCHIVE_TAG
+    cur = conn.cursor()
+    # SAVEPOINT حتى لا تُفسد معاملة Postgres عند فشل التحديث
+    try:
+        cur.execute("SAVEPOINT tc_deactivate_prior")
+    except Exception:
+        pass
+    try:
+        if department_id is not None:
+            from backend.services.department_archive import ensure_department_archive_table
+
+            ensure_department_archive_table(conn)
+            cur.execute(
+                """
+                UPDATE department_archive_items
+                SET is_active = 0, updated_at = ?, updated_by = ?
+                WHERE department_id = ?
+                  AND COALESCE(semester,'') = ?
+                  AND COALESCE(is_active, 1) = 1
+                  AND (COALESCE(tags,'') LIKE ? OR COALESCE(tags,'') LIKE ?)
+                """,
+                (
+                    _now_iso(),
+                    (actor or "")[:120],
+                    int(department_id),
+                    sem,
+                    f"%{tag}%",
+                    f"%board_screenshot%",
+                ),
+            )
+        else:
+            from backend.services.college_archive import ensure_college_archive_table
+
+            ensure_college_archive_table(conn)
+            cur.execute(
+                """
+                UPDATE college_archive_items
+                SET is_active = 0, updated_at = ?, updated_by = ?
+                WHERE cabinet_code = 'shared'
+                  AND COALESCE(semester,'') = ?
+                  AND COALESCE(is_active, 1) = 1
+                  AND (COALESCE(tags,'') LIKE ? OR COALESCE(tags,'') LIKE ?)
+                """,
+                (
+                    _now_iso(),
+                    (actor or "")[:120],
+                    sem,
+                    f"%{tag}%",
+                    f"%board_screenshot%",
+                ),
+            )
+        try:
+            cur.execute("RELEASE SAVEPOINT tc_deactivate_prior")
+        except Exception:
+            pass
+    except Exception:
+        try:
+            cur.execute("ROLLBACK TO SAVEPOINT tc_deactivate_prior")
+        except Exception:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+
+
+def file_term_closure_to_quality_archive(
+    conn,
+    *,
+    semester: str,
+    department_id: int | None,
+    actor: str,
+    screenshot_png: bytes,
+    archive_filename: str,
+    archive_url: str,
+    archive_path: str | None = None,
+    stages: dict | None = None,
+) -> dict[str, Any]:
+    """يحفظ لقطة اللوحة (+ ZIP إن أمكن) في أرشيف القسم أو السجل المشترك للكلية."""
+    sem = (semester or "").strip()
+    png = validate_screenshot_png(screenshot_png, required=True)
+    assert png is not None
+    _deactivate_prior_term_closure_items(
+        conn, semester=sem, department_id=department_id, actor=actor
+    )
+    doc_date = datetime.datetime.utcnow().strftime("%Y-%m-%d")
+    ref = f"TC-{_slug(sem)}-{_slug(term_scope_key(department_id))}-{doc_date.replace('-', '')}"
+    closed_n = sum(
+        1
+        for s in REQUIRED_FOR_ARCHIVE
+        if bool(((stages or {}).get(s) or {}).get("closed"))
+    )
+    body = (
+        f"لقطة رسمية للوحة إغلاق الفصل.\n"
+        f"الفصل: {sem}\n"
+        f"النطاق: {term_scope_key(department_id)}\n"
+        f"المراحل المغلقة: {closed_n}/{len(REQUIRED_FOR_ARCHIVE)}\n"
+        f"أرشيف ZIP: {archive_filename}\n"
+        f"رابط التنزيل: {archive_url}\n"
+        f"المنفّذ: {actor or '—'}\n"
+    )
+    png_name = f"term_closure_board_{_slug(sem)}.png"
+    tags = f"{TERM_CLOSURE_ARCHIVE_TAG},board_screenshot"
+    out: dict[str, Any] = {
+        "screenshot_item": None,
+        "zip_item": None,
+        "archive_target": "department" if department_id is not None else "college_shared",
+    }
+
+    if department_id is not None:
+        from backend.services.department_archive import (
+            MAX_FILE_BYTES,
+            create_archive_item,
+        )
+
+        shot = create_archive_item(
+            conn,
+            department_id=int(department_id),
+            record_type="decision",
+            title_ar=f"لقطة لوحة إغلاق الفصل — {sem}",
+            actor=actor or "system",
+            ref_number=ref,
+            doc_date=doc_date,
+            semester=sem,
+            tags=tags,
+            body_text=body,
+            raw=png,
+            original_name=png_name,
+            mime_type="image/png",
+        )
+        out["screenshot_item"] = {"id": shot.get("id"), "title_ar": shot.get("title_ar")}
+        zip_bytes = None
+        if archive_path and os.path.isfile(archive_path):
+            with open(archive_path, "rb") as f:
+                zip_bytes = f.read()
+        if zip_bytes and len(zip_bytes) <= MAX_FILE_BYTES:
+            zitem = create_archive_item(
+                conn,
+                department_id=int(department_id),
+                record_type="decision",
+                title_ar=f"أرشيف ZIP إغلاق الفصل — {sem}",
+                actor=actor or "system",
+                ref_number=ref + "-ZIP",
+                doc_date=doc_date,
+                semester=sem,
+                tags=f"{TERM_CLOSURE_ARCHIVE_TAG},term_zip",
+                body_text=body,
+                raw=zip_bytes,
+                original_name=os.path.basename(archive_filename) or "term_archive.zip",
+                mime_type="application/zip",
+            )
+            out["zip_item"] = {"id": zitem.get("id"), "title_ar": zitem.get("title_ar")}
+        elif zip_bytes:
+            out["zip_skipped"] = "zip_too_large_for_department_archive"
+    else:
+        from backend.services.college_archive import (
+            MAX_FILE_BYTES,
+            create_college_archive_item,
+        )
+
+        shot = create_college_archive_item(
+            conn,
+            cabinet="shared",
+            record_type="decision",
+            title_ar=f"لقطة لوحة إغلاق الفصل — {sem}",
+            actor=actor or "system",
+            ref_number=ref,
+            doc_date=doc_date,
+            semester=sem,
+            tags=tags,
+            body_text=body,
+            raw=png,
+            original_name=png_name,
+            mime_type="image/png",
+        )
+        out["screenshot_item"] = {"id": shot.get("id"), "title_ar": shot.get("title_ar")}
+        zip_bytes = None
+        if archive_path and os.path.isfile(archive_path):
+            with open(archive_path, "rb") as f:
+                zip_bytes = f.read()
+        if zip_bytes and len(zip_bytes) <= MAX_FILE_BYTES:
+            zitem = create_college_archive_item(
+                conn,
+                cabinet="shared",
+                record_type="decision",
+                title_ar=f"أرشيف ZIP إغلاق الفصل — {sem}",
+                actor=actor or "system",
+                ref_number=ref + "-ZIP",
+                doc_date=doc_date,
+                semester=sem,
+                tags=f"{TERM_CLOSURE_ARCHIVE_TAG},term_zip",
+                body_text=body,
+                raw=zip_bytes,
+                original_name=os.path.basename(archive_filename) or "term_archive.zip",
+                mime_type="application/zip",
+            )
+            out["zip_item"] = {"id": zitem.get("id"), "title_ar": zitem.get("title_ar")}
+        elif zip_bytes:
+            out["zip_skipped"] = "zip_too_large_for_college_archive"
+    return out
+
+
 def build_term_archive_zip(
     conn,
     *,
@@ -660,12 +1010,16 @@ def build_term_archive_zip(
     department_id: int | None = None,
     actor: str = "",
     stages: dict | None = None,
+    screenshot_png: bytes | None = None,
+    require_screenshot: bool = True,
+    file_to_quality_archive: bool = True,
 ) -> dict[str, Any]:
-    """يبني حزمة ZIP رسمية للفصل/النطاق."""
+    """يبني حزمة ZIP رسمية للفصل/النطاق (+ لقطة إلزامية وربط بأرشيف الجودة)."""
     ensure_term_closure_tables(conn)
     sem = (semester or "").strip()
     if not sem:
         raise ValueError("الفصل مطلوب للأرشيف")
+    png = validate_screenshot_png(screenshot_png, required=require_screenshot)
     sk = term_scope_key(department_id)
     ts = datetime.datetime.utcnow().strftime("%Y%m%d_%H%M%S")
     fname = f"term_archive_{_slug(sk)}_{_slug(sem)}_{ts}.zip"
@@ -681,12 +1035,15 @@ def build_term_archive_zip(
         "built_by": actor or "",
         "stages": stages or ((get_term_closure_row(conn, sem, department_id) or {}).get("stages")),
         "grades_in_archive": False,
+        "has_board_screenshot": bool(png),
         "note_ar": "الدرجات مستثناة من أرشيف الموجة الأولى (تُضاف لاحقاً عند إغلاق الدرجات اختيارياً).",
     }
 
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("meta.json", json.dumps(meta, ensure_ascii=False, indent=2))
+        if png:
+            zf.writestr("closure_board.png", png)
         try:
             zf.writestr(
                 "registrations.csv",
@@ -719,12 +1076,30 @@ def build_term_archive_zip(
     with open(out_path, "wb") as f:
         f.write(buf.getvalue())
 
-    return {
+    result: dict[str, Any] = {
         "archive_filename": fname,
         "archive_built_at": meta["built_at"],
         "archive_path": out_path,
         "archive_url": f"/academic_quality/term_closure/archives/{fname}",
+        "has_board_screenshot": bool(png),
+        "quality_archive": None,
     }
+    if png and file_to_quality_archive:
+        try:
+            result["quality_archive"] = file_term_closure_to_quality_archive(
+                conn,
+                semester=sem,
+                department_id=department_id,
+                actor=actor,
+                screenshot_png=png,
+                archive_filename=fname,
+                archive_url=result["archive_url"],
+                archive_path=out_path,
+                stages=meta.get("stages") if isinstance(meta.get("stages"), dict) else stages,
+            )
+        except Exception as exc:
+            result["quality_archive_error"] = str(exc)
+    return result
 
 
 def _csv_escape(v: Any) -> str:

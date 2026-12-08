@@ -955,14 +955,30 @@ def available_students():
         where_sql = f"WHERE {scope_sql}" if scope_sql else ""
         if "enrollment_status" in cols:
             where_sql += (" AND " if where_sql else " WHERE ") + "COALESCE(s.enrollment_status, 'active') = 'active'"
+        # مشرف واحد للعرض (أول معرف) لتفادي تكرار صف الطالب إن وُجد أكثر من إسناد
         rows = cur.execute(
             """
             SELECT s.student_id,
                    COALESCE(s.student_name, '') AS student_name,
                    CASE WHEN EXISTS (
-                       SELECT 1 FROM student_supervisor ss
-                       WHERE ss.student_id = s.student_id
-                   ) THEN 1 ELSE 0 END AS has_supervisor
+                       SELECT 1 FROM student_supervisor ss0
+                       WHERE ss0.student_id = s.student_id
+                   ) THEN 1 ELSE 0 END AS has_supervisor,
+                   (
+                       SELECT ss1.instructor_id
+                       FROM student_supervisor ss1
+                       WHERE ss1.student_id = s.student_id
+                       ORDER BY ss1.instructor_id
+                       LIMIT 1
+                   ) AS supervisor_id,
+                   (
+                       SELECT COALESCE(i.name, '')
+                       FROM student_supervisor ss2
+                       LEFT JOIN instructors i ON i.id = ss2.instructor_id
+                       WHERE ss2.student_id = s.student_id
+                       ORDER BY ss2.instructor_id
+                       LIMIT 1
+                   ) AS supervisor_name
             FROM students s
             """
             + where_sql
@@ -976,6 +992,8 @@ def available_students():
                     "student_id": r[0],
                     "student_name": r[1],
                     "has_supervisor": bool(r[2]),
+                    "supervisor_id": r[3],
+                    "supervisor_name": (r[4] or "").strip(),
                 }
             )
     return jsonify({"status": "ok", "students": out})

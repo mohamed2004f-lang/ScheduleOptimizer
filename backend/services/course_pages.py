@@ -2242,6 +2242,27 @@ def api_change_request_create():
 # ─── Section page ───────────────────────────────────────────────
 
 
+def _resolve_teaching_group_context(conn, tgid: int | None) -> dict[str, Any]:
+    """بيانات مجموعة التدريس: اسم المقرر وفصل المجموعة."""
+    if not tgid:
+        return {}
+    try:
+        from backend.services import teaching_groups as tg
+
+        g = tg.get_teaching_group(conn, int(tgid))
+    except Exception:
+        g = None
+    if not g:
+        return {}
+    return {
+        "course_name": _normalize_course(g.get("course_name") or ""),
+        "semester": str(g.get("semester") or "").strip(),
+        "instructor_id": g.get("instructor_id"),
+        "department_id": g.get("department_id"),
+        "group_code": g.get("group_code") or "",
+    }
+
+
 @course_pages_bp.route("/section", methods=["GET"])
 @login_required
 def api_section_get():
@@ -2249,11 +2270,57 @@ def api_section_get():
     tgid = request.args.get("teaching_group_id", type=int)
     sid = request.args.get("section_id", type=int)
     semester = (request.args.get("semester") or "").strip()
-    if not course_name:
-        return jsonify({"status": "error", "message": "course_name مطلوب"}), 400
     iid = _session_instructor_id()
     with get_connection() as conn:
+        tg_ctx = _resolve_teaching_group_context(conn, tgid)
+        if not course_name:
+            course_name = tg_ctx.get("course_name") or ""
+        if not semester:
+            semester = tg_ctx.get("semester") or ""
+        if not course_name:
+            return jsonify({"status": "error", "message": "course_name أو teaching_group_id مطلوب"}), 400
         catalog = _get_or_create_catalog(conn, course_name)
+        # مزامنة مفردات baseline المعتمدة إن كانت فارغة (كما في /catalog)
+        if (catalog.get("topics_status") or STATUS_EMPTY) == STATUS_EMPTY:
+            try:
+                from backend.services.course_delivery import get_active_baseline
+
+                bl = get_active_baseline(conn, course_name)
+                if bl and bl.get("topics"):
+                    topics = [
+                        {
+                            "topic_title": t.get("topic_title") or "",
+                            "sort_order": t.get("sort_order") or i + 1,
+                        }
+                        for i, t in enumerate(bl["topics"])
+                    ]
+                    cur = conn.cursor()
+                    cur.execute(
+                        """
+                        UPDATE course_catalog_pages
+                        SET topics_json=?, topics_status=?, locked_by=?, locked_at=?, updated_at=?
+                        WHERE id=?
+                        """,
+                        (
+                            _dumps(topics),
+                            STATUS_LOCKED,
+                            bl.get("approved_by") or "baseline",
+                            bl.get("approved_at") or _now_iso(),
+                            _now_iso(),
+                            int(catalog["id"]),
+                        ),
+                    )
+                    conn.commit()
+                    catalog = _get_or_create_catalog(conn, course_name)
+            except Exception:
+                pass
+        owner_iid = iid
+        if not owner_iid and tg_ctx.get("instructor_id"):
+            try:
+                owner_iid = int(tg_ctx["instructor_id"])
+            except (TypeError, ValueError):
+                owner_iid = None
+
         section = None
         if iid:
             if tgid and not _instructor_owns_group(conn, iid, tgid, sid):
@@ -2267,6 +2334,16 @@ def api_section_get():
                 section_id=sid,
                 semester=semester,
             )
+        elif _is_hod_or_admin() and owner_iid:
+            # معاينة إدارية: قراءة صفحة الشعبة دون إنشاء سجل جديد
+            section = _fetch_section_page_row(
+                conn,
+                course_name=course_name,
+                instructor_id=owner_iid,
+                teaching_group_id=tgid,
+                section_id=sid,
+                semester=semester or None,
+            )
         can_map = {}
         for f in LOCKABLE_FIELDS:
             st = catalog.get("field_status", {}).get(f) or STATUS_EMPTY
@@ -2276,18 +2353,19 @@ def api_section_get():
         catalog["is_hod"] = _is_hod_or_admin()
         assessments = []
         assessment_plan = None
-        if iid:
+        assess_iid = iid or (owner_iid if _is_hod_or_admin() else None)
+        if assess_iid:
             assessments = list_section_assessments(
                 conn,
                 teaching_group_id=tgid,
-                instructor_id=iid,
+                instructor_id=assess_iid,
                 semester=semester or None,
                 course_name=course_name,
             )
             assessment_plan = get_section_assessment_plan_dict(
                 conn,
                 teaching_group_id=tgid,
-                instructor_id=iid,
+                instructor_id=assess_iid,
                 semester=semester or None,
                 course_name=course_name,
             )
@@ -2296,31 +2374,71 @@ def api_section_get():
         catalog["outcome_links"] = _normalize_outcome_links(
             catalog.get("outcome_links"), catalog.get("outcomes")
         )
-        program_ctx = _program_context_for_instructor(conn, iid)
+        catalog["ownership_kind"] = _course_page_kind(conn, course_name)
+        catalog["ownership_kind_label"] = KIND_LABELS.get(
+            catalog["ownership_kind"], catalog["ownership_kind"]
+        )
+        program_ctx = _program_context_for_instructor(conn, iid or owner_iid)
         weekly = None
-        if iid:
+        weekly_iid = iid or (owner_iid if _is_hod_or_admin() else None)
+        if weekly_iid:
             try:
                 weekly = get_weekly_plan_bundle(
                     conn,
                     course_name=course_name,
-                    instructor_id=iid,
+                    instructor_id=weekly_iid,
                     semester=semester or None,
                 )
             except Exception:
                 weekly = {"my_plan": None, "peer_plans": [], "semester": semester or ""}
 
+        readiness = None
+        if owner_iid:
+            try:
+                readiness = course_page_readiness_snapshot(
+                    conn,
+                    course_name=course_name,
+                    instructor_id=int(owner_iid),
+                    teaching_group_id=tgid,
+                    section_id=sid,
+                    semester=semester or None,
+                )
+            except Exception:
+                readiness = None
+
+        # تلميحات إضافية للواجهة (لا تغيّر نسبة الجاهزية الأساسية)
+        soft: list[str] = []
+        links_n = len(catalog.get("outcome_links") or [])
+        outcomes_n = len(catalog.get("outcomes") or [])
+        if outcomes_n and links_n < outcomes_n:
+            soft.append("أكمل ربط مخرجات المقرر (CLO) بالأهداف/البرنامج")
+        weeks_n = 0
+        if weekly and weekly.get("my_plan"):
+            weeks_n = len((weekly["my_plan"] or {}).get("weeks") or [])
+        if weeks_n <= 0:
+            soft.append("أضف خطة أسبوعية للمقرر")
+        refs = (section or {}).get("references_text") or ""
+        if not str(refs).strip():
+            soft.append("أضف مراجع الشعبة")
+
+        resolved_sem = semester or _current_semester_label(conn)
         return jsonify(
             {
                 "status": "ok",
+                "course_name": course_name,
                 "catalog": catalog,
                 "section": section,
-                "semester": semester or _current_semester_label(conn),
+                "semester": resolved_sem,
+                "teaching_group": tg_ctx or None,
+                "readiness": readiness,
+                "soft_hints": soft,
                 "assessment_schema": assessment_schema_payload(),
                 "assessment_plan": assessment_plan,
                 "assessment_selections": assessments,
                 "assessment_methods": assessments,
                 "program_context": program_ctx,
                 "weekly_plan": weekly,
+                "can_write_section": bool(iid),
             }
         )
 
@@ -3087,6 +3205,78 @@ def api_instructor_group_links_save():
 # ─── Student ─────────────────────────────────────────────────────
 
 
+def _student_published_material_counts(
+    conn, *, course_name: str, teaching_group_id: int | None
+) -> tuple[int, int]:
+    """(إجمالي المواد المنشورة، محاضرات مباشرة/مسجّلة)."""
+    cur = conn.cursor()
+    cn = (course_name or "").strip()
+    if teaching_group_id:
+        row = cur.execute(
+            """
+            SELECT
+              COUNT(*) AS total_n,
+              SUM(CASE WHEN material_type IN ('lecture_live','lecture_recorded') THEN 1 ELSE 0 END) AS lec_n
+            FROM course_published_materials
+            WHERE lower(trim(course_name))=lower(trim(?))
+              AND COALESCE(is_published,1)=1
+              AND (teaching_group_id = ? OR teaching_group_id IS NULL)
+            """,
+            (cn, int(teaching_group_id)),
+        ).fetchone()
+    else:
+        row = cur.execute(
+            """
+            SELECT
+              COUNT(*) AS total_n,
+              SUM(CASE WHEN material_type IN ('lecture_live','lecture_recorded') THEN 1 ELSE 0 END) AS lec_n
+            FROM course_published_materials
+            WHERE lower(trim(course_name))=lower(trim(?))
+              AND COALESCE(is_published,1)=1
+            """,
+            (cn,),
+        ).fetchone()
+    if not row:
+        return 0, 0
+    if hasattr(row, "keys"):
+        return int(row["total_n"] or 0), int(row["lec_n"] or 0)
+    return int(row[0] or 0), int(row[1] or 0)
+
+
+def _student_announcement_count(
+    conn, *, course_name: str, teaching_group_id: int | None
+) -> int:
+    cur = conn.cursor()
+    cn = (course_name or "").strip()
+    try:
+        if teaching_group_id:
+            row = cur.execute(
+                """
+                SELECT COUNT(DISTINCT a.id)
+                FROM faculty_course_announcements a
+                JOIN schedule s ON s.id = a.section_id
+                WHERE LOWER(TRIM(s.course_name)) = LOWER(TRIM(?))
+                  AND s.teaching_group_id = ?
+                  AND COALESCE(a.published_to_students, 1) = 1
+                """,
+                (cn, int(teaching_group_id)),
+            ).fetchone()
+        else:
+            row = cur.execute(
+                """
+                SELECT COUNT(DISTINCT a.id)
+                FROM faculty_course_announcements a
+                JOIN schedule s ON s.id = a.section_id
+                WHERE LOWER(TRIM(s.course_name)) = LOWER(TRIM(?))
+                  AND COALESCE(a.published_to_students, 1) = 1
+                """,
+                (cn,),
+            ).fetchone()
+        return int((row[0] if row else 0) or 0)
+    except Exception:
+        return 0
+
+
 @course_pages_bp.route("/student/my_courses", methods=["GET"])
 @login_required
 @role_required("student")
@@ -3099,9 +3289,10 @@ def api_student_my_courses():
         cur = conn.cursor()
         reg_cols = set(fetch_table_columns(conn, "registrations") or [])
         tg_sel = "r.teaching_group_id" if "teaching_group_id" in reg_cols else "NULL AS teaching_group_id"
+        sem_sel = "r.semester" if "semester" in reg_cols else "'' AS semester"
         rows = cur.execute(
             f"""
-            SELECT DISTINCT r.course_name, {tg_sel}
+            SELECT DISTINCT r.course_name, {tg_sel}, {sem_sel}
             FROM registrations r
             WHERE r.student_id = ?
             ORDER BY r.course_name
@@ -3118,17 +3309,35 @@ def api_student_my_courses():
                 tgid_i = int(tgid_raw) if tgid_raw not in (None, "") else None
             except (TypeError, ValueError):
                 tgid_i = None
-            contact_available = course_has_visible_contact(
+            contact = build_student_visible_contact(
+                conn, course_name=cn, teaching_group_id=tgid_i
+            )
+            materials_n, lectures_n = _student_published_material_counts(
+                conn, course_name=cn, teaching_group_id=tgid_i
+            )
+            anns_n = _student_announcement_count(
                 conn, course_name=cn, teaching_group_id=tgid_i
             )
             items.append(
                 {
                     "course_name": cn,
                     "teaching_group_id": tgid_i,
+                    "semester": (d.get("semester") or "").strip(),
                     "has_objectives": (cat.get("objectives_status") == STATUS_LOCKED),
                     "has_outcomes": (cat.get("outcomes_status") == STATUS_LOCKED),
                     "has_topics": (cat.get("topics_status") == STATUS_LOCKED),
-                    "contact_available": contact_available,
+                    "contact_available": bool(contact.get("has_any")),
+                    "instructor_name": contact.get("instructor_name") or "",
+                    "materials_count": materials_n,
+                    "lectures_count": lectures_n,
+                    "announcements_count": anns_n,
+                    "contact_channels": {
+                        "email": bool(contact.get("email")),
+                        "whatsapp": bool(
+                            contact.get("whatsapp_phone_link") or contact.get("whatsapp_username")
+                        ),
+                        "group_links": len(contact.get("group_links") or []),
+                    },
                     "page_url": "/my_course_page?"
                     + urlencode({"course_name": cn, "teaching_group_id": tgid_i or ""}),
                 }

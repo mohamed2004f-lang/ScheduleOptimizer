@@ -832,10 +832,13 @@ def aggregate_template(
     department_id: int | None = None,
 ) -> dict:
     """تجميع نتائج استبيان (مع إخفاء التفاصيل إن لم يبلغ الحد الأدنى)."""
+    from backend.services.term_engine import semester_label_aliases
+
     template = get_template_by_code(conn, template_code)
     if not template:
         return {"status": "error", "message": "غير موجود"}
     sem = (semester or "").strip() or term_label_from_conn(conn)
+    aliases = semester_label_aliases(sem) or [sem]
     min_n = int(template.get("min_aggregate") or 3)
     cur = conn.cursor()
     dept_sql = ""
@@ -844,13 +847,14 @@ def aggregate_template(
         dept_sql = " AND (r.department_id = ? OR r.subject_id = ?)"
         dept_params = [int(department_id), int(department_id)]
 
+    sem_ph = ",".join("?" for _ in aliases)
     count_row = cur.execute(
         f"""
         SELECT COUNT(*) FROM survey_responses r
-        WHERE r.template_code = ? AND r.semester = ? AND r.status = 'submitted'
+        WHERE r.template_code = ? AND r.semester IN ({sem_ph}) AND r.status = 'submitted'
         {dept_sql}
         """,
-        tuple([template_code, sem] + dept_params),
+        tuple([template_code, *aliases] + dept_params),
     ).fetchone()
     count = int((count_row[0] if count_row else 0) or 0)
 
@@ -866,10 +870,10 @@ def aggregate_template(
                 SELECT AVG(a.rating * 1.0)
                 FROM survey_answers a
                 JOIN survey_responses r ON r.id = a.response_id
-                WHERE r.template_code = ? AND r.semester = ? AND r.status = 'submitted'
+                WHERE r.template_code = ? AND r.semester IN ({sem_ph}) AND r.status = 'submitted'
                   AND a.question_id = ? {dept_sql}
                 """,
-                tuple([template_code, sem, qid] + dept_params),
+                tuple([template_code, *aliases, qid] + dept_params),
             ).fetchone()
             avg5 = float((avg_row[0] if avg_row else 0) or 0)
             pct = round((avg5 / 5.0) * 100.0, 1) if avg5 else 0.0

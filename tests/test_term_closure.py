@@ -120,6 +120,12 @@ def test_reopen_requires_reason(db_conn):
     assert_term_writable(db_conn, stage="registrations", semester=sem)
 
 
+_TINY_PNG = bytes.fromhex(
+    "89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de"
+    "0000000c49444154789c63f80f00000101000518d84e0000000049454e44ae426082"
+)
+
+
 def test_archive_after_operational_stages(db_conn, monkeypatch):
     sem = "خريف-أرشيف-zip"
 
@@ -145,22 +151,59 @@ def test_archive_after_operational_stages(db_conn, monkeypatch):
             department_id=None,
             actor="pytest",
             build_archive=True,
+            screenshot_png=_TINY_PNG if stage == "surveys" else None,
+            require_screenshot=(stage == "surveys"),
         )
     assert status["operational_complete"] is True
     assert status.get("archive_filename")
-    path = os.path.join(
-        os.path.dirname(__file__),
-        "..",
-        "backend",
-        "uploads",
-        "term_archives",
-        status["archive_filename"],
-    )
     # المسار عبر term_archive_dir
     from backend.services.term_closure import term_archive_dir
+    import zipfile
 
     full = os.path.join(term_archive_dir(), status["archive_filename"])
     assert os.path.isfile(full)
+    with zipfile.ZipFile(full, "r") as zf:
+        assert "closure_board.png" in zf.namelist()
+        assert "meta.json" in zf.namelist()
+
+
+def test_archive_requires_screenshot(db_conn, monkeypatch):
+    from backend.services.term_closure import build_term_archive_zip
+
+    monkeypatch.setattr(
+        "backend.services.term_closure.close_semester_and_snapshot",
+        lambda *a, **k: {"status": "ok", "snapshot_count": 0, "archive_filename": ""},
+    )
+    sem = "خريف-لقطة-مطلوبة"
+    for stage in ("registrations", "schedule", "exams"):
+        close_term_stage(
+            db_conn,
+            stage=stage,
+            semester=sem,
+            department_id=None,
+            actor="pytest",
+            build_archive=False,
+        )
+    close_term_stage(
+        db_conn,
+        stage="surveys",
+        semester=sem,
+        department_id=None,
+        actor="pytest",
+        build_archive=False,
+    )
+    try:
+        build_term_archive_zip(
+            db_conn,
+            semester=sem,
+            department_id=None,
+            actor="pytest",
+            require_screenshot=True,
+            screenshot_png=None,
+        )
+        assert False, "expected ValueError without screenshot"
+    except ValueError as exc:
+        assert "لقطة" in str(exc)
 
 
 def test_new_semester_writable_while_old_locked(db_conn):
@@ -197,6 +240,8 @@ def test_grades_stage_optional_not_required_for_archive(db_conn, monkeypatch):
             department_id=None,
             actor="pytest",
             build_archive=True,
+            screenshot_png=_TINY_PNG if stage == "surveys" else None,
+            require_screenshot=(stage == "surveys"),
         )
     assert st["operational_complete"] is True
     assert st["stages"]["grades"]["closed"] is False

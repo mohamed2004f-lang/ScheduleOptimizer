@@ -7,35 +7,87 @@
   <link href="/static/vendor/bootstrap/bootstrap.rtl.min.css" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
   <style>
-    .hub-tile { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center;
-      padding:.75rem .5rem; border:1px solid var(--bs-border-color); border-radius:.75rem; text-decoration:none;
-      color:inherit; min-height:5.5rem; position:relative; transition:box-shadow .15s; }
-    .hub-tile:hover { box-shadow:0 .25rem .75rem rgba(0,0,0,.08); color:inherit; }
-    .hub-badge { position:absolute; top:.35rem; left:.35rem; font-size:.65rem; }
-    .hub-icon { font-size:1.5rem; line-height:1; margin-bottom:.25rem; }
-    .stat-pill { border-radius:.75rem; padding:.75rem; text-align:center; background:var(--bs-light); }
-    .stat-pill .val { font-size:1.35rem; font-weight:700; }
-    .academic-status-card { border-radius:.75rem; border:1px solid var(--bs-border-color); padding:.85rem 1rem; }
-    .academic-status-card .status-badge { font-size:.9rem; font-weight:700; }
-    .top-students-table thead th { background: var(--brand-900, #0b3d5c); color:#fff; font-weight:700; border:none; }
-    .top-students-table tbody tr.is-self { background: rgba(13, 110, 253, 0.08); font-weight:600; }
-    .top-students-table { border-radius:.5rem; overflow:hidden; }
-    .skeleton { background:linear-gradient(90deg,#eee 25%,#f5f5f5 50%,#eee 75%); background-size:200% 100%; animation:sh 1.2s infinite; border-radius:.5rem; min-height:1rem; }
+    .sp-chip {
+      display: inline-flex; align-items: center; gap: .25rem;
+      padding: .15rem .55rem; border-radius: .35rem;
+      background: #eef2f7; font-size: .75rem; color: #1a1a1a;
+    }
+    .hub-tile {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: .85rem .5rem; border: 1px solid #e2e8f0;
+      border-radius: .5rem; text-decoration: none; color: #0f2744;
+      min-height: 5.75rem; position: relative; background: #fff;
+      transition: box-shadow .15s, border-color .15s;
+    }
+    .hub-tile:hover { box-shadow: 0 .25rem .75rem rgba(15,39,68,.08); color: #0f2744; border-color: #c5d0de; }
+    .hub-badge { position: absolute; top: .35rem; left: .35rem; font-size: .65rem; }
+    .hub-icon { font-size: 1.25rem; line-height: 1; margin-bottom: .35rem; color: #003366; }
+    .stat-pill {
+      border-radius: .5rem; padding: .75rem .85rem; text-align: center;
+      background: #fff; border: 1px solid #e2e8f0; height: 100%;
+    }
+    .stat-pill .val { font-size: 1.35rem; font-weight: 800; color: #003366; line-height: 1.1; }
+    .stat-pill .lbl { font-size: .75rem; color: #5c6b7a; margin-top: .2rem; }
+    .academic-status-card {
+      border-radius: .5rem; border: 1px solid #e2e8f0; padding: .85rem 1rem; background: #fff;
+    }
+    .academic-status-card .status-badge { font-size: .95rem; font-weight: 800; }
+    /* رؤوس البطاقات: خلفية فاتحة + نص داكن (الثيم يضع تدرجاً داكناً ونصاً أبيض) */
+    .sp-page .card > .card-header {
+      background: #f1f5f9 !important;
+      background-image: none !important;
+      color: #0f2744 !important;
+      border-bottom: 1px solid #e2e8f0;
+      font-weight: 700;
+    }
+    .sp-page .card > .card-header a { color: #003366 !important; }
+    .sp-page .card > .card-header .badge { color: #fff !important; }
+    .sp-section-title { font-weight: 700; color: #0f2744 !important; }
+    /* رأس الجدول: نص داكن على خلفية فاتحة */
+    .sp-page .top-students-table > thead > tr > th,
+    .sp-page .top-students-table thead th {
+      background-color: #e8eef5 !important;
+      color: #1a1a1a !important;
+      font-weight: 700 !important;
+      border-bottom: 1px solid #d5dde8 !important;
+    }
+    .sp-page .top-students-table tbody td { color: #1a1a1a; }
+    .top-students-table tbody tr.is-self { background: rgba(0, 51, 102, 0.06); font-weight: 600; }
+    .course-mini a { text-decoration: none; color: inherit; }
+    .course-mini a:hover { color: #003366; }
+    .skeleton {
+      background: linear-gradient(90deg, #eee 25%, #f5f5f5 50%, #eee 75%);
+      background-size: 200% 100%; animation: sh 1.2s infinite; border-radius: .5rem; min-height: 1rem;
+    }
     @keyframes sh { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+    .sp-page .form-label { color: #1a1a1a !important; }
+    .action-row {
+      display: flex; align-items: flex-start; gap: .55rem; padding: .55rem 0;
+      border-bottom: 1px solid #eef2f7; text-decoration: none; color: inherit;
+    }
+    .action-row:last-child { border-bottom: 0; }
+    .action-row:hover { color: #003366; }
   </style>
 </head>
 <body>
   {% include "base_nav.html" %}
-  <main class="container-main container-1100 theme-formal">
-    <div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2">
+  <main class="container-main container-1400 theme-formal mt-4 sp-page">
+    <div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
       <div>
-        <h1 class="page-title mb-1">بوابتي</h1>
-        <p class="page-subtitle mb-0" id="welcomeLine">جاري التحميل…</p>
-        <p class="small text-muted mb-0 d-none" id="termLine"></p>
+        <h1 class="page-title h4 mb-1"><i class="fa-solid fa-house-user text-primary"></i> بوابتي</h1>
+        <p class="page-subtitle mb-1" id="welcomeLine">جاري التحميل…</p>
+        <div class="d-flex flex-wrap gap-1" id="metaBar">
+          <span class="sp-chip d-none" id="chipTerm">الفصل: <strong id="metaTerm">—</strong></span>
+          <span class="sp-chip d-none" id="chipDept">القسم: <strong id="metaDept">—</strong></span>
+          <span class="sp-chip d-none" id="chipSid" dir="ltr">الرقم: <strong id="metaSid">—</strong></span>
+        </div>
         <div class="alert alert-info py-2 px-3 mt-2 mb-0 d-none" id="alumniBanner">حساب خريج — يمكنك الاطلاع على كشف الدرجات والسجل الأكاديمي. التسجيل الفصلي مغلق.</div>
         <div class="alert alert-warning py-2 px-3 mt-2 mb-0 d-none" id="surveyWindowBanner"></div>
       </div>
-      <button type="button" class="btn btn-outline-secondary btn-sm" id="btnRefresh">تحديث</button>
+      <div class="d-flex gap-2">
+        <a class="btn btn-outline-primary btn-sm" href="/my_course_pages">صفحات المقررات</a>
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="btnRefresh">تحديث</button>
+      </div>
     </div>
 
     <div id="loadSkeleton" class="row g-3 mb-3">
@@ -46,7 +98,7 @@
     </div>
 
     <div id="mainWrap" class="d-none">
-      <div class="academic-status-card mb-3 d-none" id="academicStatusCard">
+      <div class="academic-status-card mb-3 d-none shadow-sm" id="academicStatusCard">
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
           <div>
             <div class="small text-muted mb-1">الحالة الأكاديمية</div>
@@ -61,39 +113,72 @@
         </div>
       </div>
 
-      <div class="row g-3 mb-3" id="statsBar">
-        <div class="col-6 col-md" data-stat="regs"><div class="stat-pill"><div class="val text-primary" id="statRegs">0</div><div class="small text-muted">مقررات مسجّلة</div></div></div>
-        <div class="col-6 col-md" data-stat="units-reg"><div class="stat-pill"><div class="val text-success" id="statUnits">0</div><div class="small text-muted">وحدات مسجّلة</div></div></div>
-        <div class="col-6 col-md" data-stat="units-done"><div class="stat-pill"><div class="val text-success" id="statCompletedUnits">—</div><div class="small text-muted">وحدات منجزة</div></div></div>
-        <div class="col-6 col-md" data-stat="gpa"><div class="stat-pill"><div class="val text-info" id="statGpa">—</div><div class="small text-muted">المعدل التراكمي</div></div></div>
-        <div class="col-6 col-md" data-stat="plan"><div class="stat-pill"><div class="val" id="statPlan">—</div><div class="small text-muted">خطة التسجيل</div></div></div>
+      <div class="row g-2 mb-3" id="statsBar">
+        <div class="col-6 col-md" data-stat="regs"><div class="stat-pill"><div class="val" id="statRegs">0</div><div class="lbl">مقررات مسجّلة</div></div></div>
+        <div class="col-6 col-md" data-stat="units-reg"><div class="stat-pill"><div class="val" id="statUnits">0</div><div class="lbl">وحدات مسجّلة</div></div></div>
+        <div class="col-6 col-md" data-stat="units-done"><div class="stat-pill"><div class="val" id="statCompletedUnits">—</div><div class="lbl">وحدات منجزة</div></div></div>
+        <div class="col-6 col-md" data-stat="gpa"><div class="stat-pill"><div class="val" id="statGpa">—</div><div class="lbl">المعدل التراكمي</div></div></div>
+        <div class="col-6 col-md" data-stat="plan"><div class="stat-pill"><div class="val" id="statPlan">—</div><div class="lbl">خطة التسجيل</div></div></div>
       </div>
-      <p class="small text-muted mb-3" id="statsHint">المعدل والوحدات المنجزة مطابقة لكشف الدرجات (أفضل درجة لكل مقرر). الوحدات المسجّلة هي مقررات الفصل الحالي فقط.</p>
+      <p class="small text-muted mb-3" id="statsHint">المعدل والوحدات المنجزة مطابقة لكشف الدرجات. الوحدات المسجّلة للفصل الحالي فقط.</p>
 
-      <div class="card mb-3 d-none" id="actionCard">
-        <div class="card-header fw-semibold d-flex justify-content-between"><span>مهام تحتاج انتباهك</span><span class="badge bg-danger" id="actionCount">0</span></div>
+      <div class="card shadow-sm mb-3 d-none" id="actionCard">
+        <div class="card-header py-2 sp-section-title d-flex justify-content-between align-items-center">
+          <span>مهام تحتاج انتباهك</span>
+          <span class="badge bg-danger" id="actionCount">0</span>
+        </div>
         <div class="card-body py-2" id="actionList"></div>
       </div>
 
-      <div class="card mb-3 d-none" id="announceCard">
-        <div class="card-header fw-semibold">آخر إعلانات المقررات</div>
-        <ul class="list-group list-group-flush" id="announceList"></ul>
-        <div class="card-footer py-2"><a href="/my_announcements" class="small">عرض الكل</a></div>
+      <div class="card shadow-sm mb-3">
+        <div class="card-header py-2 sp-section-title">اختصارات أكاديمية</div>
+        <div class="card-body"><div class="row g-2" id="hubAcademic"></div></div>
       </div>
 
-      <div class="card mb-3" id="topStudentsCard">
-        <div class="card-header fw-semibold d-flex align-items-center gap-2">
-          <span aria-hidden="true">★</span>
-          <span id="topStudentsTitle">أفضل طلاب القسم (حسب البيانات المتاحة)</span>
+      <div class="row g-3 mb-3">
+        <div class="col-lg-7">
+          <div class="card shadow-sm h-100 d-none" id="coursesCard">
+            <div class="card-header py-2 sp-section-title d-flex justify-content-between align-items-center">
+              <span>مقررات الفصل الحالي</span>
+              <a class="small" href="/my_course_pages">الكل</a>
+            </div>
+            <div class="list-group list-group-flush course-mini" id="coursesList"></div>
+          </div>
         </div>
+        <div class="col-lg-5">
+          <div class="card shadow-sm h-100 d-none" id="announceCard">
+            <div class="card-header py-2 sp-section-title d-flex justify-content-between align-items-center">
+              <span>آخر إعلانات المقررات</span>
+              <a class="small" href="/my_announcements">الكل</a>
+            </div>
+            <ul class="list-group list-group-flush" id="announceList"></ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="card shadow-sm mb-3">
+        <div class="card-header py-2 sp-section-title">ضمان الجودة والاعتماد</div>
+        <div class="card-body"><div class="row g-2" id="hubQuality"></div></div>
+      </div>
+
+      <div class="card shadow-sm mb-3" id="weeklyCard">
+        <div class="card-header py-2 sp-section-title d-flex justify-content-between align-items-center">
+          <span>جدولي الأسبوعي</span>
+          <a class="small" href="/my_schedule">التفاصيل</a>
+        </div>
+        <div class="card-body"><div id="weeklyWrap" class="timetable-wrapper text-muted small">جاري التحميل…</div></div>
+      </div>
+
+      <div class="card shadow-sm mb-4" id="topStudentsCard">
+        <div class="card-header py-2 sp-section-title" id="topStudentsTitle">أفضل طلاب القسم</div>
         <div class="card-body py-2">
           <div class="table-responsive">
-            <table class="table table-sm mb-0 top-students-table">
-              <thead>
+            <table class="table table-sm mb-0 top-students-table align-middle">
+              <thead class="table-light">
                 <tr>
                   <th class="so-w-18p">الترتيب</th>
                   <th>اسم الطالب</th>
-                  <th class="so-w-22p" class="text-start">المعدل التراكمي</th>
+                  <th class="so-w-22p text-start">المعدل التراكمي</th>
                 </tr>
               </thead>
               <tbody id="topStudentsBody">
@@ -103,27 +188,13 @@
           </div>
         </div>
       </div>
-
-      <div class="card mb-3">
-        <div class="card-header fw-semibold">اختصارات أكاديمية</div>
-        <div class="card-body"><div class="row g-2" id="hubAcademic"></div></div>
-      </div>
-      <div class="card mb-3">
-        <div class="card-header fw-semibold">ضمان الجودة والاعتماد</div>
-        <div class="card-body"><div class="row g-2" id="hubQuality"></div></div>
-      </div>
-
-      <div class="card mb-3">
-        <div class="card-header fw-semibold">جدولي الأسبوعي</div>
-        <div class="card-body"><div id="weeklyWrap" class="timetable-wrapper text-muted small">جاري التحميل…</div></div>
-      </div>
     </div>
   </main>
   {% include "partials/product_home_credit.html" %}
-  <script>
-    const CACHE_KEY = 'stu_portal_v5';
+  <script nonce="{{ csp_nonce }}">
+    const CACHE_KEY = 'stu_portal_v6';
     const CACHE_TTL = 5 * 60 * 1000;
-    const OLD_CACHE_KEYS = ['stu_portal_v4', 'stu_portal_v3', 'stu_portal_v2'];
+    const OLD_CACHE_KEYS = ['stu_portal_v5', 'stu_portal_v4', 'stu_portal_v3', 'stu_portal_v2'];
     let G_SUMMARY = {};
 
     function esc(s) { return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'); }
@@ -136,7 +207,6 @@
         return o.data;
       } catch(e) { return null; }
     }
-    /** لا نخزّن المعدل/الوحدات المنجزة/الحالة الأكاديمية — تُجلب دائماً من الخادم */
     function cacheSet(data) {
       try {
         const slim = Object.assign({}, data || {});
@@ -161,8 +231,7 @@
     function statusBadgeClass(code) {
       const c = String(code || '').toLowerCase();
       if (c === 'good') return 'text-success';
-      if (c === 'warning_1') return 'text-warning';
-      if (c === 'warning_2') return 'text-warning';
+      if (c === 'warning_1' || c === 'warning_2') return 'text-warning';
       if (c === 'warning_3') return 'text-danger';
       if (c === 'graduated') return 'text-primary';
       if (c === 'withdrawn' || c === 'suspended') return 'text-secondary';
@@ -196,8 +265,8 @@
       const dept = (d.department_name || '').trim();
       if (title) {
         title.textContent = dept
-          ? ('أفضل طلاب ' + dept + ' (حسب البيانات المتاحة)')
-          : 'أفضل طلاب القسم (حسب البيانات المتاحة)';
+          ? ('أفضل طلاب ' + dept)
+          : 'أفضل طلاب القسم';
       }
       const rows = d.department_top_students || [];
       if (!body) return;
@@ -213,7 +282,7 @@
         '<tr class="' + (r.is_self ? 'is-self' : '') + '">' +
         '<td>' + esc(r.rank) + (r.is_self ? ' <span class="badge text-bg-primary">أنت</span>' : '') + '</td>' +
         '<td>' + esc(r.student_name || '') + '</td>' +
-        '<td class="text-start"><strong>' + Number(r.cumulative_gpa || 0).toFixed(2) + '</strong></td>' +
+        '<td class="text-start"><strong dir="ltr">' + Number(r.cumulative_gpa || 0).toFixed(2) + '</strong></td>' +
         '</tr>'
       ).join('');
     }
@@ -221,50 +290,94 @@
     function renderHubs(d) {
       const alumni = !!d.alumni_mode;
       const qc = d.quality_counts || {};
+      const reqPending = Number(d.pending_registration_requests || 0);
       const ac = alumni
         ? [
-            { href:'/my_transcript', icon:'📄', label:'كشف الدرجات', badge:0 },
+            { href:'/my_transcript', icon:'fa-file-lines', label:'كشف الدرجات', badge:0 },
           ]
         : [
-            { href:'/my_transcript', icon:'📄', label:'كشف الدرجات', badge:0 },
-            { href:'/my_registrations', icon:'📋', label:'تسجيلاتي', badge: d.enrollment_plan_status === 'Rejected' ? 1 : 0 },
-            { href:'/my_schedule', icon:'📅', label:'جدولي', badge:0 },
-            { href:'/my_exams', icon:'📝', label:'امتحاناتي', badge: d.exams_upcoming || 0 },
-            { href:'/my_announcements', icon:'📢', label:'إعلانات', badge: d.announcements_total || 0 },
-            { href:'/my_requests', icon:'✉', label:'طلباتي', badge:0 },
+            { href:'/my_transcript', icon:'fa-file-lines', label:'كشف الدرجات', badge:0 },
+            { href:'/my_registrations', icon:'fa-clipboard-list', label:'تسجيلاتي', badge: d.enrollment_plan_status === 'Rejected' ? 1 : 0 },
+            { href:'/my_schedule', icon:'fa-calendar-week', label:'جدولي', badge:0 },
+            { href:'/my_exams', icon:'fa-pen-to-square', label:'امتحاناتي', badge: d.exams_upcoming || 0 },
+            { href:'/my_announcements', icon:'fa-bullhorn', label:'إعلانات', badge: d.announcements_total || 0 },
+            { href:'/my_course_pages', icon:'fa-book-open-reader', label:'صفحات المقررات', badge:0 },
+            { href:'/my_requests', icon:'fa-envelope-open-text', label:'طلباتي', badge: reqPending },
           ];
       const ql = alumni
         ? [
-            { href:'/academic_quality/student/identity', icon:'🏛', label:'هويتي الأكاديمية', badge:0 },
-            { href:'/academic_quality/student/progress', icon:'📈', label:'تقدّمي', badge:0 },
-            { href:'/academic_quality/surveys', icon:'📊', label:'استبيانات', badge: 0 },
-            { href:'/academic_quality/glossary', icon:'📖', label:'دليل المصطلحات', badge:0 },
+            { href:'/academic_quality/student/identity', icon:'fa-building-columns', label:'هويتي الأكاديمية', badge:0 },
+            { href:'/academic_quality/student/progress', icon:'fa-chart-line', label:'تقدّمي', badge:0 },
+            { href:'/academic_quality/surveys', icon:'fa-chart-bar', label:'استبيانات', badge: 0 },
+            { href:'/academic_quality/glossary', icon:'fa-book', label:'دليل المصطلحات', badge:0 },
           ]
         : [
-            { href:'/academic_quality/student/identity', icon:'🏛', label:'هويتي الأكاديمية', badge:0 },
-            { href:'/students/evaluations/', icon:'⭐', label:'تقييم المقررات', badge: qc.evaluations_pending || 0 },
-            { href:'/academic_quality/surveys', icon:'📊', label:'استبيانات', badge: qc.surveys_pending || 0 },
-            { href:'/academic_quality/ilo/student/learning-outcomes', icon:'🎯', label:'مخرجاتي', badge:0 },
-            { href:'/academic_quality/student/progress', icon:'📈', label:'تقدّمي', badge:0 },
+            { href:'/academic_quality/student/identity', icon:'fa-building-columns', label:'هويتي الأكاديمية', badge:0 },
+            { href:'/students/evaluations/', icon:'fa-star', label:'تقييم المقررات', badge: qc.evaluations_pending || 0 },
+            { href:'/academic_quality/surveys', icon:'fa-chart-bar', label:'استبيانات', badge: qc.surveys_pending || 0 },
+            { href:'/academic_quality/ilo/student/learning-outcomes', icon:'fa-bullseye', label:'مخرجاتي', badge:0 },
+            { href:'/academic_quality/student/progress', icon:'fa-chart-line', label:'تقدّمي', badge:0 },
           ];
       function tiles(arr, elId) {
         document.getElementById(elId).innerHTML = arr.map(t =>
-          '<div class="col-4 col-md-2"><a class="hub-tile" href="' + t.href + '">' +
+          '<div class="col-4 col-md-3 col-xl-2"><a class="hub-tile" href="' + t.href + '">' +
           (t.badge > 0 ? '<span class="badge bg-danger hub-badge">' + t.badge + '</span>' : '') +
-          '<span class="hub-icon">' + t.icon + '</span><span class="small fw-semibold">' + esc(t.label) + '</span></a></div>'
+          '<span class="hub-icon"><i class="fa-solid ' + t.icon + '"></i></span>' +
+          '<span class="small fw-semibold">' + esc(t.label) + '</span></a></div>'
         ).join('');
       }
       tiles(ac, 'hubAcademic');
       tiles(ql, 'hubQuality');
     }
 
+    function renderCourses(d) {
+      const card = document.getElementById('coursesCard');
+      const list = document.getElementById('coursesList');
+      const courses = d.registrations_preview || [];
+      if (!card || !list) return;
+      if (d.alumni_mode || !courses.length) {
+        card.classList.add('d-none');
+        return;
+      }
+      card.classList.remove('d-none');
+      list.innerHTML = courses.slice(0, 8).map(c =>
+        '<a class="list-group-item list-group-item-action py-2" href="' + esc(c.page_url || '/my_course_pages') + '">' +
+          '<div class="d-flex justify-content-between align-items-center gap-2">' +
+            '<div class="min-w-0">' +
+              '<div class="fw-semibold small text-truncate">' + esc(c.course_name || '') + '</div>' +
+              '<div class="text-muted" style="font-size:.72rem">' +
+                esc(c.course_code || '—') +
+                (c.units != null ? (' · ' + c.units + ' و') : '') +
+              '</div>' +
+            '</div>' +
+            '<span class="btn btn-sm btn-outline-primary">فتح</span>' +
+          '</div></a>'
+      ).join('');
+    }
+
     function renderSummary(d) {
       G_SUMMARY = d;
       document.getElementById('loadSkeleton').classList.add('d-none');
       document.getElementById('mainWrap').classList.remove('d-none');
-      document.getElementById('welcomeLine').textContent = (d.student_name || '') + (d.program_name ? ' · ' + d.program_name : '');
-      const tl = document.getElementById('termLine');
-      if (d.term_label) { tl.textContent = 'الفصل: ' + d.term_label; tl.classList.remove('d-none'); }
+      document.getElementById('welcomeLine').textContent =
+        (d.student_name || '') + (d.program_name ? ' · ' + d.program_name : '');
+
+      const chipTerm = document.getElementById('chipTerm');
+      if (d.term_label) {
+        document.getElementById('metaTerm').textContent = d.term_label;
+        chipTerm.classList.remove('d-none');
+      } else chipTerm.classList.add('d-none');
+      const chipDept = document.getElementById('chipDept');
+      if (d.department_name) {
+        document.getElementById('metaDept').textContent = d.department_name;
+        chipDept.classList.remove('d-none');
+      } else chipDept.classList.add('d-none');
+      const chipSid = document.getElementById('chipSid');
+      if (d.student_id || d.university_number) {
+        document.getElementById('metaSid').textContent = d.university_number || d.student_id;
+        chipSid.classList.remove('d-none');
+      } else chipSid.classList.add('d-none');
+
       document.getElementById('statRegs').textContent = d.registrations_count || 0;
       document.getElementById('statUnits').textContent = d.units_registered || 0;
       document.getElementById('statCompletedUnits').textContent =
@@ -286,7 +399,7 @@
           swBanner.textContent = '';
         }
       }
-      const weeklyCard = document.getElementById('weeklyWrap')?.closest('.card');
+      const weeklyCard = document.getElementById('weeklyCard');
       if (weeklyCard) weeklyCard.classList.toggle('d-none', alumni);
       const statsBar = document.getElementById('statsBar');
       if (statsBar) {
@@ -300,22 +413,30 @@
       renderAcademicStatus(d);
       renderTopStudents(d);
       renderHubs(d);
+      renderCourses(d);
+
       const items = d.action_items || [];
       const ac = document.getElementById('actionCard');
       if (items.length) {
         ac.classList.remove('d-none');
         document.getElementById('actionCount').textContent = items.length;
         document.getElementById('actionList').innerHTML = items.map(a =>
-          '<a class="d-flex align-items-center gap-2 py-2 border-bottom text-decoration-none text-body" href="' + esc(a.href || '#') + '">' +
-          '<span>⚠</span><span class="small">' + esc(a.message) + '</span></a>'
+          '<a class="action-row" href="' + esc(a.href || '#') + '">' +
+          '<i class="fa-solid fa-circle-exclamation text-warning mt-1"></i>' +
+          '<span class="small">' + esc(a.message) + '</span></a>'
         ).join('');
       } else ac.classList.add('d-none');
+
       const ann = d.announcements_recent || [];
       const annCard = document.getElementById('announceCard');
       if (ann.length) {
         annCard.classList.remove('d-none');
         document.getElementById('announceList').innerHTML = ann.map(a =>
-          '<li class="list-group-item py-2"><strong>' + esc(a.title) + '</strong> <span class="text-muted small">— ' + esc(a.course_name) + '</span></li>'
+          '<li class="list-group-item py-2">' +
+            '<div class="fw-semibold small">' + esc(a.title) + '</div>' +
+            '<div class="text-muted" style="font-size:.72rem">' + esc(a.course_name || '') +
+              (a.created_at ? (' · ' + esc(String(a.created_at).replace('T',' ').slice(0,16))) : '') +
+            '</div></li>'
         ).join('');
       } else annCard.classList.add('d-none');
     }
@@ -338,7 +459,6 @@
     }
 
     async function loadPortal(skipCache) {
-      // عرض سريع من الكاش (بدون معدل/وحدات منجزة) ثم تحديث حي دائماً
       if (!skipCache) {
         const c = cacheGet();
         if (c) {
@@ -365,7 +485,6 @@
       clearPortalCaches();
       loadPortal(true);
     });
-    // إبطال نسخ الكاش القديمة فقط؛ المعدل يُحدَّث دائماً من الخادم
     try { OLD_CACHE_KEYS.forEach(k => sessionStorage.removeItem(k)); } catch(e) {}
     loadPortal(false);
   </script>

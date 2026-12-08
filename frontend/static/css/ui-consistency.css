@@ -117,12 +117,28 @@
   font-size: 0.65rem;
 }
 
-/* جوال/تابلت: قائمة رأسية داخل الهامبرغر (نفس عناصر الموسع) */
+/* جوال/تابلت: قائمة رأسية داخل الهامبرغر — لكل الأصداف */
 @media (max-width: 991.98px) {
+  .app-navbar .navbar-toggler {
+    min-width: 2.6rem;
+    min-height: 2.6rem;
+    padding: 0.35rem 0.45rem;
+    border-width: 1.5px;
+  }
+  .app-navbar .navbar-collapse.show {
+    border-top: 1px solid rgba(15, 39, 68, 0.08);
+    margin-top: 0.35rem;
+    padding-top: 0.2rem;
+  }
+
   .app-navbar.nav-staff-expanded .navbar-collapse .navbar-nav,
   .app-navbar.nav-staff-expanded #mainNav .navbar-nav,
   .app-navbar.nav-shell-supervisor .navbar-collapse .navbar-nav,
-  .app-navbar.nav-shell-supervisor #mainNav .navbar-nav {
+  .app-navbar.nav-shell-supervisor #mainNav .navbar-nav,
+  .app-navbar.nav-shell-instructor .navbar-collapse .navbar-nav,
+  .app-navbar.nav-shell-instructor #mainNav .navbar-nav,
+  .app-navbar.nav-shell-student .navbar-collapse .navbar-nav,
+  .app-navbar.nav-shell-student #mainNav .navbar-nav {
     display: flex !important;
     flex-direction: column !important;
     flex-wrap: nowrap !important;
@@ -131,39 +147,88 @@
     align-items: stretch !important;
     gap: 0 !important;
     padding: 0.35rem 0 !important;
+    width: 100% !important;
   }
 
   .app-navbar.nav-staff-expanded .navbar-nav > .nav-item,
-  .app-navbar.nav-shell-supervisor .navbar-nav > .nav-item {
+  .app-navbar.nav-shell-supervisor .navbar-nav > .nav-item,
+  .app-navbar.nav-shell-instructor .navbar-nav > .nav-item,
+  .app-navbar.nav-shell-student .navbar-nav > .nav-item {
     display: block !important;
     width: 100%;
     justify-content: stretch;
   }
 
   .app-navbar.nav-staff-expanded .navbar-nav > .nav-item > .nav-link,
-  .app-navbar.nav-shell-supervisor .navbar-nav > .nav-item > .nav-link {
+  .app-navbar.nav-shell-supervisor .navbar-nav > .nav-item > .nav-link,
+  .app-navbar.nav-shell-instructor .navbar-nav > .nav-item > .nav-link,
+  .app-navbar.nav-shell-student .navbar-nav > .nav-item > .nav-link {
     flex-direction: row !important;
     justify-content: flex-start !important;
     align-items: center !important;
     text-align: start !important;
-    min-height: 44px;
-    padding: 0.55rem 0.75rem !important;
+    min-height: 2.75rem;
+    padding: 0.65rem 0.85rem !important;
     margin: 0 !important;
     white-space: nowrap !important;
+    font-weight: 700 !important;
   }
 
   .app-navbar.nav-staff-expanded .nav-link .fa-solid,
   .app-navbar.nav-staff-expanded .nav-link .fa-regular,
   .app-navbar.nav-shell-supervisor .nav-link .fa-solid,
-  .app-navbar.nav-shell-supervisor .nav-link .fa-regular {
+  .app-navbar.nav-shell-supervisor .nav-link .fa-regular,
+  .app-navbar.nav-shell-instructor .nav-link .fa-solid,
+  .app-navbar.nav-shell-instructor .nav-link .fa-regular,
+  .app-navbar.nav-shell-student .nav-link .fa-solid,
+  .app-navbar.nav-shell-student .nav-link .fa-regular {
     font-size: 1rem;
     margin: 0 0 0 0.45rem !important;
     display: inline-block !important;
   }
 
   .app-navbar.nav-staff-expanded .nav-link.dropdown-toggle::after,
-  .app-navbar.nav-shell-supervisor .nav-link.dropdown-toggle::after {
+  .app-navbar.nav-shell-supervisor .nav-link.dropdown-toggle::after,
+  .app-navbar.nav-shell-instructor .nav-link.dropdown-toggle::after,
+  .app-navbar.nav-shell-student .nav-link.dropdown-toggle::after {
     margin: 0 0.35rem 0 auto !important;
+  }
+
+  /* قوائم فرعية داخل الهامبرغر: ثابتة بعرض كامل (لا تخرج عن الشاشة) */
+  .app-navbar .navbar-collapse .dropdown-menu {
+    position: static !important;
+    float: none !important;
+    transform: none !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #f3f6fb !important;
+    padding: 0.2rem 0.25rem 0.45rem !important;
+  }
+  .app-navbar .navbar-collapse .dropdown-item {
+    min-height: 2.55rem;
+    display: flex;
+    align-items: center;
+    padding: 0.55rem 0.85rem !important;
+    font-weight: 600;
+    white-space: normal;
+  }
+
+  #activeModeBanner .btn-group {
+    width: 100%;
+    display: flex !important;
+  }
+  #activeModeBanner .btn-group .btn {
+    flex: 1 1 0;
+  }
+  #adminDeptScopeBanner .admin-dept-scope-select,
+  #adminDeptScopeBanner .form-select {
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
   }
 }
 
@@ -390,38 +455,312 @@ body.so-modal-lock { overflow: hidden; }
 .so-w-3_5rem { width: 3.5rem; }
 .so-w-6rem { width: 6rem; }
 
-/* لافتات الشريط العلوي: تباين عالٍ فوق خلفية topbar الداكنة */
-.app-topbar #mfaSoftNagBanner,
-.app-topbar #scheduleChangeBanner {
-  background: #fff8e6 !important;
-  border: 1px solid #e0b400 !important;
-  color: #1a1a1a !important;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+/* تنبيهات تشغيلية أسفل الهوية: شريط مضغوط لا ينافس الشعار */
+.app-system-alerts {
+  background: #f7f4ea;
+  border-bottom: 1px solid #e0d6b8;
 }
-.app-topbar #mfaSoftNagBanner .fw-semibold,
-.app-topbar #mfaSoftNagBanner .small,
-.app-topbar #scheduleChangeBanner strong,
-.app-topbar #scheduleChangeBanner .small {
-  color: #1a1a1a !important;
-  opacity: 1 !important;
+.app-system-alerts[hidden],
+.app-system-alerts.is-empty {
+  display: none !important;
 }
-.app-topbar #mfaSoftNagBanner .alert-link,
-.app-topbar #scheduleChangeBanner .alert-link {
-  color: #0b5ed7 !important;
-  text-decoration: underline;
-  font-weight: 700;
+.app-system-alerts .app-system-alert {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.45rem 0;
+  color: #1a1a1a;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
 }
-.app-topbar #scheduleChangeBanner .text-muted,
-.app-topbar #scheduleChangeBanner .so-banner-meta {
-  color: #4a4a4a !important;
+.app-system-alerts .app-system-alert:last-child {
+  border-bottom: 0;
 }
-.app-topbar #scheduleChangeBanner .btn-outline-dark {
+.app-system-alerts .app-system-alert.d-none {
+  display: none !important;
+}
+.app-system-alerts .app-system-alert__body {
+  flex: 0 1 auto;
+  max-width: min(52rem, 100%);
+  line-height: 1.45;
+  font-size: 0.92rem;
+}
+.app-system-alerts .app-system-alert--schedule {
+  background: transparent;
+}
+.app-system-alerts .app-system-alert--mfa .fw-semibold,
+.app-system-alerts .app-system-alert--schedule .fw-semibold {
+  color: #1a1a1a;
+}
+.app-system-alerts .so-banner-meta,
+.app-system-alerts .small {
+  color: #3d3d3d;
+}
+.app-system-alerts .btn-outline-dark {
   color: #1a1a1a;
   border-color: #1a1a1a;
   background: #fff;
+  font-weight: 700;
+  white-space: nowrap;
 }
-.app-topbar #scheduleChangeBanner .btn-outline-dark:hover {
+.app-system-alerts .btn-outline-dark:hover {
   color: #fff;
   background: #1a1a1a;
   border-color: #1a1a1a;
+}
+
+/* شريط علوي: هوية أوضح + أزرار أعلى تبايناً */
+.app-topbar .app-brand-title .t1 {
+  color: #ffffff !important;
+  font-weight: 800;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
+}
+.app-topbar .app-brand-title .t2 {
+  color: #f3f7ff !important;
+  opacity: 1 !important;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+.app-topbar .app-actions {
+  gap: 0.55rem !important;
+}
+.app-topbar .btn-theme-toggle,
+.app-topbar .btn-topbar-notify,
+.app-topbar .btn-topbar-logout,
+.app-topbar a.btn-topbar-logout,
+.app-topbar .btn-topbar-account {
+  border: 1.5px solid rgba(255, 255, 255, 0.88) !important;
+  background: rgba(255, 255, 255, 0.2) !important;
+  color: #ffffff !important;
+  min-height: 2.2rem;
+  padding: 0.35rem 0.8rem !important;
+  font-size: 0.9rem !important;
+  font-weight: 700 !important;
+}
+.app-topbar .btn-theme-toggle,
+.app-topbar .btn-topbar-notify {
+  width: 2.2rem;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  justify-content: center;
+}
+.app-topbar .btn-topbar-logout .btn-topbar-logout-label,
+.app-topbar .btn-topbar-logout i,
+.app-topbar .btn-topbar-notify i,
+.app-topbar .btn-theme-toggle i {
+  color: #ffffff !important;
+}
+.app-topbar .btn-theme-toggle:hover,
+.app-topbar .btn-topbar-notify:hover,
+.app-topbar .btn-topbar-logout:hover,
+.app-topbar a.btn-topbar-logout:hover,
+.app-topbar .btn-topbar-account:hover {
+  background: rgba(255, 255, 255, 0.34) !important;
+  border-color: #ffffff !important;
+  color: #ffffff !important;
+}
+.app-topbar .app-logo {
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+}
+
+/* لوحة إشعارات الجرس */
+#navNotificationsWrap {
+  position: relative;
+}
+#navNotificationsWrap .dropdown-menu.so-notif-panel {
+  margin-top: 0.4rem !important;
+  inset-inline-end: 0;
+  inset-inline-start: auto;
+}
+.so-notif-panel {
+  width: min(22.5rem, calc(100vw - 1.25rem));
+  max-height: min(70vh, 28rem);
+  overflow: hidden;
+  border: 1px solid #d7dee8 !important;
+  border-radius: 0.65rem !important;
+  box-shadow: 0 10px 28px rgba(15, 39, 68, 0.18) !important;
+  background: #fff !important;
+  z-index: 1080;
+}
+.so-notif-panel__head,
+.so-notif-panel__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  background: #f5f7fb;
+  border-bottom: 1px solid #e6ebf2;
+}
+.so-notif-panel__foot {
+  border-bottom: 0;
+  border-top: 1px solid #e6ebf2;
+  justify-content: center;
+}
+.so-notif-panel__markall {
+  color: #0b5ed7 !important;
+  text-decoration: none !important;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.so-notif-panel__markall:hover {
+  text-decoration: underline !important;
+}
+.so-notif-panel__all {
+  color: #0f2744;
+  font-weight: 700;
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+.so-notif-panel__all:hover {
+  color: #0b5ed7;
+  text-decoration: underline;
+}
+.so-notif-panel__list {
+  max-height: min(52vh, 18.5rem);
+  overflow-y: auto;
+  background: #fff;
+}
+.so-notif-panel__empty {
+  padding: 1rem 0.85rem;
+  text-align: center;
+}
+.so-notif-item {
+  display: block;
+  width: 100%;
+  text-align: right;
+  border: 0;
+  border-bottom: 1px solid #eef2f7;
+  background: #fff;
+  padding: 0.65rem 0.8rem;
+  color: #1a1a1a;
+  cursor: pointer;
+}
+.so-notif-item:hover,
+.so-notif-item:focus {
+  background: #f3f7ff;
+  outline: none;
+}
+.so-notif-item.is-unread {
+  background: #fff9ef;
+  border-inline-start: 3px solid #d6a12a;
+}
+.so-notif-item__title {
+  font-weight: 700;
+  font-size: 0.9rem;
+  margin: 0 0 0.15rem;
+  line-height: 1.35;
+}
+.so-notif-item__body {
+  font-size: 0.82rem;
+  color: #4b5563;
+  margin: 0;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.so-notif-item__meta {
+  margin-top: 0.3rem;
+  font-size: 0.75rem;
+  color: #6b7280;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.so-notif-item__badge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #084298;
+  background: #cfe2ff;
+  border-radius: 999px;
+  padding: 0.05rem 0.45rem;
+}
+.so-notif-panel__markall-short {
+  display: none;
+}
+
+/* نقال: شريط أوضح + لوحة إشعارات بعرض الشاشة */
+@media (max-width: 767.98px) {
+  .app-topbar-inner .app-actions {
+    max-width: none !important;
+    gap: 0.35rem !important;
+  }
+  .app-topbar .btn-theme-toggle,
+  .app-topbar .btn-topbar-notify,
+  .app-topbar .btn-topbar-account {
+    min-height: 2.4rem !important;
+    width: 2.4rem !important;
+    min-width: 2.4rem;
+    padding: 0 !important;
+  }
+  .app-topbar .btn-topbar-notify .badge {
+    font-size: 0.62rem;
+    min-width: 1.05rem;
+    padding: 0.12rem 0.28rem;
+  }
+  .app-system-alerts .container-fluid {
+    padding-inline: 0.65rem;
+  }
+  .app-system-alerts .app-system-alert {
+    gap: 0.45rem;
+    padding: 0.4rem 0;
+  }
+  .app-system-alerts .app-system-alert__body {
+    flex: 1 1 100%;
+    max-width: 100%;
+    font-size: 0.86rem;
+  }
+  .app-system-alerts .btn-outline-dark {
+    width: 100%;
+    justify-content: center;
+  }
+  .so-notif-panel__markall-full {
+    display: none;
+  }
+  .so-notif-panel__markall-short {
+    display: inline;
+  }
+  #navNotificationsWrap .dropdown-menu.so-notif-panel,
+  .so-notif-panel.so-notif-panel--mobile {
+    position: fixed !important;
+    inset: auto 0.5rem auto 0.5rem !important;
+    width: auto !important;
+    max-width: none !important;
+    margin: 0 !important;
+    transform: none !important;
+    max-height: min(72vh, 28rem);
+    border-radius: 0.75rem !important;
+    box-shadow: 0 14px 36px rgba(15, 39, 68, 0.28) !important;
+  }
+  .so-notif-panel__list {
+    max-height: min(48vh, 16.5rem);
+    -webkit-overflow-scrolling: touch;
+  }
+  .so-notif-item {
+    padding: 0.75rem 0.85rem;
+    min-height: 3.1rem;
+  }
+  .so-notif-item__title {
+    font-size: 0.92rem;
+  }
+  .so-notif-item__body {
+    font-size: 0.84rem;
+    -webkit-line-clamp: 3;
+  }
+  .so-notif-panel__head,
+  .so-notif-panel__foot {
+    padding: 0.65rem 0.85rem;
+  }
+  .so-notif-panel__all {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.2rem;
+    width: 100%;
+  }
 }

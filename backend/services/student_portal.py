@@ -104,11 +104,17 @@ def _current_term_label(conn) -> tuple[str, str, str]:
 
 
 def _registrations_summary(conn, sid: str, term_label: str) -> dict[str, Any]:
+    from urllib.parse import urlencode
+
+    from backend.database.database import fetch_table_columns
+
     cur = conn.cursor()
+    reg_cols = {c.lower() for c in (fetch_table_columns(conn, "registrations") or [])}
+    tg_sel = "r.teaching_group_id" if "teaching_group_id" in reg_cols else "NULL AS teaching_group_id"
     rows = cur.execute(
-        """
+        f"""
         SELECT r.course_name, COALESCE(c.course_code,'') AS course_code,
-               COALESCE(c.units, 0) AS units
+               COALESCE(c.units, 0) AS units, {tg_sel}
         FROM registrations r
         LEFT JOIN courses c ON c.course_name = r.course_name
         WHERE r.student_id = ?
@@ -119,16 +125,52 @@ def _registrations_summary(conn, sid: str, term_label: str) -> dict[str, Any]:
     courses = []
     units = 0
     for r in rows or []:
-        cn = r[0] if not hasattr(r, "keys") else r["course_name"]
-        cc = r[1] if not hasattr(r, "keys") else r["course_code"]
-        u = int((r[2] if not hasattr(r, "keys") else r["units"]) or 0)
+        if hasattr(r, "keys"):
+            cn = r["course_name"]
+            cc = r["course_code"]
+            u = int(r["units"] or 0)
+            tgid = r["teaching_group_id"]
+        else:
+            cn, cc, u, tgid = r[0], r[1], int(r[2] or 0), r[3] if len(r) > 3 else None
         units += u
-        courses.append({"course_name": cn, "course_code": cc, "units": u})
+        try:
+            tgid_i = int(tgid) if tgid not in (None, "") else None
+        except (TypeError, ValueError):
+            tgid_i = None
+        courses.append({
+            "course_name": cn,
+            "course_code": cc,
+            "units": u,
+            "teaching_group_id": tgid_i,
+            "page_url": "/my_course_page?" + urlencode({
+                "course_name": cn or "",
+                "teaching_group_id": tgid_i or "",
+                "tab": "materials",
+            }),
+        })
     return {
         "count": len(courses),
         "units": units,
         "courses": courses[:20],
     }
+
+
+def _pending_registration_requests_count(conn, sid: str) -> int:
+    try:
+        from backend.database.database import table_exists
+
+        if not table_exists(conn, "registration_requests"):
+            return 0
+        row = conn.cursor().execute(
+            """
+            SELECT COUNT(*) FROM registration_requests
+            WHERE student_id = ? AND status = 'pending'
+            """,
+            (sid,),
+        ).fetchone()
+        return int((row[0] if row else 0) or 0)
+    except Exception:
+        return 0
 
 
 def _enrollment_plan_status(conn, sid: str, term_label: str) -> dict[str, Any]:
@@ -434,6 +476,7 @@ def build_portal_summary(conn, sid: str) -> dict[str, Any]:
     exams_count = _upcoming_exams_count(conn, sid)
     published_at = get_schedule_published_at(conn)
     exam_pub = get_exam_schedule_published_at("midterm", conn=conn) or get_exam_schedule_published_at("final", conn=conn)
+    pending_requests = 0 if alumni else _pending_registration_requests_count(conn, sid)
 
     action_items: list[dict] = []
     status_code = (academic_status.get("status_code") or "").strip().lower()
@@ -489,6 +532,14 @@ def build_portal_summary(conn, sid: str) -> dict[str, Any]:
                 "message": f"تعارض جدول: {c.get('day')} {c.get('time')}",
                 "href": "/my_registrations?tab=conflicts",
             })
+        if pending_requests:
+            action_items.append({
+                "type": "registration_request_pending",
+                "tab": "requests",
+                "focus": "pending",
+                "message": f"لديك {pending_requests} طلب إضافة/إسقاط بانتظار المراجعة",
+                "href": "/my_requests",
+            })
     if stu.get("program_id") or stu.get("department_id"):
         action_items.append({
             "type": "identity_read",
@@ -525,6 +576,7 @@ def build_portal_summary(conn, sid: str) -> dict[str, Any]:
         "department_top_students": top_students,
         "enrollment_plan_status": plan.get("status"),
         "enrollment_plan_rejection": plan.get("rejection_reason") or "",
+        "pending_registration_requests": pending_requests,
         "quality_counts": {
             "evaluations_pending": len(eval_pending),
             "surveys_pending": len(surveys_pending),

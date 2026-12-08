@@ -3,28 +3,62 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>نتائج الاستبيانات</title>
+  <title>نتائج الاستبيانات المجمّعة</title>
   <link href="/static/vendor/bootstrap/bootstrap.rtl.min.css" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
+  <style>
+    .sr-meta-chip{display:inline-flex;align-items:center;gap:.25rem;padding:.15rem .55rem;border-radius:.35rem;background:#eef2f7;font-size:.75rem;margin-left:.25rem;}
+    [data-bs-theme="dark"] .sr-meta-chip{background:#2b3035;}
+    #srKpi .border{min-height:4.25rem;}
+    #srCourseEvalSections thead th{position:sticky;top:0;z-index:1;background:#f8f9fa;}
+    #srCourseEvalSections .table-responsive{max-height:min(28rem, 55vh);overflow:auto;}
+    .sr-jump a{font-size:.8rem;}
+  </style>
 </head>
 <body>
   {% include "base_nav.html" %}
-  <main class="container-fluid mt-4 px-3 so-max-1200">
+  <main class="container-main container-1400 theme-formal">
     {% set qa_crumb_mid_href = '/academic_quality/surveys' %}
     {% set qa_crumb_mid_label = 'تعبئة الاستبيانات' %}
     {% set qa_crumb_title = 'النتائج المجمّعة' %}
     {% include 'partials/quality_breadcrumb.html' %}
 
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    {% set _agg_ready = aggregates|selectattr('aggregated')|list|length if aggregates else 0 %}
+    {% set _agg_total = aggregates|length if aggregates else 0 %}
+    {% set _ext_ready = external_aggregates|selectattr('aggregated')|list|length if external_aggregates else 0 %}
+    {% set _ext_total = external_aggregates|length if external_aggregates else 0 %}
+    {% set _sec_ready = course_eval_sections|selectattr('aggregated')|list|length if course_eval_sections else 0 %}
+    {% set _sec_total = course_eval_sections|length if course_eval_sections else 0 %}
+    {% set _missing_n = (course_eval_missing_audit.missing_sections if course_eval_missing_audit is defined and course_eval_missing_audit else 0) or 0 %}
+    {% set rs = results_summary if results_summary is defined else {} %}
+
+    <div class="page-header d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
       <div>
-        <h4 class="mb-0"><i class="fa-solid fa-chart-bar"></i> نتائج الاستبيانات المجمّعة</h4>
-        <p class="small text-muted mb-0">
+        <h1 class="page-title mb-1"><i class="fa-solid fa-chart-bar"></i> نتائج الاستبيانات المجمّعة</h1>
+        <p class="page-subtitle mb-1">
           {% if results_view == 'external' %}
-          تحليل وتصدير حملات الخريج/القطاع. تجميد الدورة من أزرار الإغلاق في هذه الصفحة (عميد أو أدمن رئيسي).
+          حملات الخريج والقطاع — تحليل · تصدير · تجميد الدورة
           {% else %}
-          اختر الفصل ثم استخدم معاينة/PDF للطباعة. إغلاق الفصل التشغيلي من لوحته المنفصلة.
+          استبيانات داخلية فصلية — تقييم المقرر · شعب · مؤشرات الجودة
           {% endif %}
         </p>
+        <div id="srMetaBar" class="small text-muted">
+          {% if results_view == 'external' %}
+          <span class="sr-meta-chip">الدورة: <strong>{{ external_cycle or '—' }}</strong></span>
+          <span class="sr-meta-chip">النطاق: <strong>{{ external_department_label or ('كل الكلية' if can_pick_external_department else 'قسمك') }}</strong></span>
+          {% if cycle_closure %}
+          <span class="sr-meta-chip"><span class="badge bg-success">مُغلقة</span></span>
+          {% else %}
+          <span class="sr-meta-chip"><span class="badge bg-warning text-dark">مفتوحة</span></span>
+          {% endif %}
+          {% else %}
+          <span class="sr-meta-chip">الفصل: <strong>{{ semester }}</strong></span>
+          {% if is_historical_semester %}<span class="sr-meta-chip">تشغيلي: {{ current_term }}</span>{% endif %}
+          {% if semester_closure %}<span class="sr-meta-chip"><span class="badge bg-success">لقطة محفوظة</span></span>
+          {% else %}<span class="sr-meta-chip"><span class="badge bg-secondary">بلا لقطة</span></span>{% endif %}
+          <span class="sr-meta-chip">تقييمات مقرر: <strong>{{ course_eval_count|default(0) }}</strong></span>
+          {% endif %}
+        </div>
       </div>
       <div class="d-flex gap-2 flex-wrap align-items-center">
         {% if results_view == 'external' %}
@@ -142,7 +176,7 @@
       </div>
     </div>
 
-    <ul class="nav nav-tabs mb-3">
+    <ul class="nav nav-tabs mb-3" id="srViewTabs">
       <li class="nav-item">
         <a class="nav-link {% if results_view != 'external' %}active{% endif %}"
            href="/academic_quality/surveys/results?semester={{ semester|urlencode }}">استبيانات داخلية (فصلي)</a>
@@ -154,8 +188,40 @@
     </ul>
 
     {% if results_view == 'external' %}
-    <div class="card shadow-sm mb-4">
-      <div class="card-header fw-semibold">نتائج الاستبيانات الخارجية</div>
+    <div id="srKpi" class="row g-2 mb-3">
+      <div class="col-6 col-md-3">
+        <div class="border rounded p-2 text-center small bg-light">
+          <span class="text-muted d-block">استبيانات جاهزة</span>
+          <span class="fw-bold d-block fs-5">{{ rs.external_ready|default(_ext_ready) }} / {{ rs.external_total|default(_ext_total) }}</span>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="border rounded p-2 text-center small">
+          <span class="text-muted d-block">إجمالي الردود</span>
+          <span class="fw-bold d-block fs-5">{{ rs.external_responses|default(0) }}</span>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="border rounded p-2 text-center small">
+          <span class="text-muted d-block">متوسط الجاهز</span>
+          <span class="fw-bold d-block fs-5">{% if rs.external_avg_score is not none %}{{ rs.external_avg_score }}%{% else %}—{% endif %}</span>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="border rounded p-2 text-center small {% if cycle_closure %}bg-success bg-opacity-10{% else %}bg-warning bg-opacity-10{% endif %}">
+          <span class="text-muted d-block">حالة الدورة</span>
+          <span class="fw-bold d-block fs-6">{% if cycle_closure %}مُغلقة{% else %}مفتوحة{% endif %}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card shadow-sm mb-4" id="srExternalPanel">
+      <div class="card-header fw-semibold d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span>نتائج الاستبيانات الخارجية — خريج · قطاع</span>
+        {% if not external_cycles %}
+        <span class="badge bg-secondary">لا دورات بعد</span>
+        {% endif %}
+      </div>
       <div class="card-body">
         <form method="get" class="row g-2 align-items-end mb-3">
           <input type="hidden" name="view" value="external">
@@ -189,85 +255,92 @@
             {% endif %}
           </div>
         </form>
-        {% if external_department_label %}
-        <p class="small text-muted mb-2">النطاق الحالي: <strong>{{ external_department_label }}</strong></p>
-        {% elif can_pick_external_department %}
-        <p class="small text-muted mb-2">النطاق الحالي: <strong>كل الكلية</strong> — اختر قسماً لعرض نتائجه منفرداً.</p>
-        {% endif %}
         {% if external_cycle %}
         {% if cycle_closure %}
-        <div class="alert alert-success border-start border-success border-4 mb-3">
-          <strong><i class="fa-solid fa-lock"></i> الدورة مُغلقة — لقطة محفوظة</strong>
-          <p class="small mb-1">
-            أُغلقت بتاريخ <strong>{{ cycle_closure.closed_at }}</strong>
-            بواسطة {{ cycle_closure.closed_by or '—' }} —
-            {{ cycle_closure.snapshot_count }} استبيان(ات) في اللقطة.
-          </p>
+        <div class="alert alert-success border-start border-success border-4 mb-3 py-2">
+          <strong><i class="fa-solid fa-lock"></i> الدورة مُغلقة</strong>
+          <span class="small"> — {{ cycle_closure.closed_at }} · {{ cycle_closure.closed_by or '—' }} · {{ cycle_closure.snapshot_count }} لقطة</span>
           {% if cycle_closure.archive_url %}
-          <a class="btn btn-sm btn-outline-success" href="{{ cycle_closure.archive_url }}">
-            <i class="fa-solid fa-download"></i> أرشيف Excel المُقفل
-          </a>
+          <a class="btn btn-sm btn-outline-success ms-2" href="{{ cycle_closure.archive_url }}"><i class="fa-solid fa-download"></i> أرشيف</a>
           {% endif %}
-          <a class="btn btn-sm btn-outline-primary" href="/academic_quality/surveys/trends#externalTrends">مقارنة مع دورات أخرى</a>
+          <a class="btn btn-sm btn-outline-primary" href="/academic_quality/surveys/trends#externalTrends">مقارنة الدورات</a>
         </div>
         {% elif can_close_external_cycle %}
-        <div class="alert alert-warning border-start border-warning border-4 mb-3">
-          <div class="small mb-0">
-            <strong>إغلاق الدورة</strong> — استخدم الزرين الأصفرين أعلى الصفحة لحفظ لقطة وأرشيف Excel، وإيقاف روابط الدعوة.
-            زر «إغلاق + شاهد اعتماد» يربط الأرشيف بمؤشر GV-01-1 في خريطة الامتثال.
-          </div>
-        </div>
-        {% else %}
-        <div class="alert alert-light border mb-3">
-          <div class="small mb-0 text-muted">
-            تجميد الدورة وأرشيف Excel المقفول متاحان لحساب <strong>عميد الكلية</strong> أو <strong>الأدمن الرئيسي</strong> من الأزرار أعلى هذه الصفحة — وليسا في لوحة إغلاق الفصل التشغيلي.
-          </div>
+        <div class="alert alert-warning border-start border-warning border-4 mb-3 py-2 small mb-0">
+          <strong>إغلاق الدورة</strong> من الأزرار أعلى الصفحة يحفظ لقطة ويوقف روابط الدعوة.
         </div>
         {% endif %}
         {% endif %}
+
+        <div class="row g-3">
         {% for agg in external_aggregates %}
-        <div class="border rounded p-3 mb-3">
-          <h6>{{ agg.title_ar }} <span class="badge bg-secondary">{{ agg.respondent_label }}</span></h6>
-          <p class="small text-muted mb-2">
-            الردود: {{ agg.response_count }} — الحد الأدنى: {{ agg.min_aggregate }}
-            {% if agg.aggregated %}<span class="badge bg-success">معروض</span>{% else %}<span class="badge bg-warning text-dark">مخفى (أقل من الحد)</span>{% endif %}
-          </p>
-          {% if agg.aggregated and agg.overall_score_percent is not none %}
-          <div class="progress mb-2 so-h-22">
-            <div class="progress-bar so-pct-fill" data-so-pct="{{ agg.overall_score_percent }}">{{ agg.overall_score_percent }}%</div>
+        <div class="col-md-6">
+          <div class="card h-100 {% if agg.aggregated %}border-success{% else %}border-secondary{% endif %}">
+            <div class="card-body d-flex flex-column">
+              <h6 class="card-title mb-1">{{ agg.title_ar }}
+                <span class="badge bg-secondary">{{ agg.respondent_label }}</span>
+              </h6>
+              <div class="mb-2">
+                <div class="d-flex justify-content-between small mb-1">
+                  <span>ردود: <strong>{{ agg.response_count }}</strong> / {{ agg.min_aggregate }}</span>
+                  {% if agg.remaining and agg.remaining > 0 %}
+                  <span class="text-warning">متبقي {{ agg.remaining }}</span>
+                  {% else %}
+                  <span class="text-success">مكتمل الحد</span>
+                  {% endif %}
+                </div>
+                <div class="progress so-h-8">
+                  <div class="progress-bar {% if agg.aggregated %}bg-success{% else %}bg-secondary{% endif %} so-pct-fill"
+                       data-so-pct="{{ agg.progress_pct or 0 }}" role="progressbar"></div>
+                </div>
+              </div>
+              {% if agg.aggregated and agg.overall_score_percent is not none %}
+              <h3 class="text-success mb-2">{{ agg.overall_score_percent }}%</h3>
+              <ul class="small mb-2 pe-3">
+                {% for q in agg.questions %}
+                {% if q.avg_rating is not none %}
+                <li>{{ q.label_ar }}: {{ q.score_percent }}%</li>
+                {% endif %}
+                {% endfor %}
+              </ul>
+              {% else %}
+              <span class="badge bg-warning text-dark mb-2">مخفى — أقل من الحد</span>
+              {% endif %}
+              {% if external_cycle %}
+              <div class="d-flex gap-1 flex-wrap mt-auto">
+                <a class="btn btn-sm btn-outline-info" href="/academic_quality/surveys/export/external/{{ agg.template_code }}?cycle={{ external_cycle|urlencode }}{{ external_department_qs or '' }}" target="_blank">معاينة</a>
+                <a class="btn btn-sm btn-outline-success" href="/academic_quality/surveys/export/external/{{ agg.template_code }}.xlsx?cycle={{ external_cycle|urlencode }}{{ external_department_qs or '' }}">Excel</a>
+                <a class="btn btn-sm btn-outline-danger" href="/academic_quality/surveys/export/external/{{ agg.template_code }}.pdf?cycle={{ external_cycle|urlencode }}{{ external_department_qs or '' }}">PDF</a>
+                {% if agg.evidence_indicator_code %}
+                <button type="button" class="btn btn-sm btn-outline-primary js-survey-evidence-external"
+                        data-template="{{ agg.template_code }}"
+                        data-indicator="{{ agg.evidence_indicator_code }}"
+                        data-cycle="{{ external_cycle }}">
+                  <i class="fa-solid fa-cloud-arrow-up"></i> شاهد
+                </button>
+                {% endif %}
+                {% if show_accreditation_nav %}
+                <a class="btn btn-sm btn-outline-secondary" href="/academic_quality/accreditation/map?cycle={{ external_cycle|urlencode }}">امتثال</a>
+                {% endif %}
+              </div>
+              {% endif %}
+            </div>
           </div>
-          <ul class="small mb-2">
-            {% for q in agg.questions %}
-            {% if q.avg_rating is not none %}
-            <li>{{ q.label_ar }}: {{ q.score_percent }}%</li>
-            {% endif %}
-            {% endfor %}
-          </ul>
-          {% endif %}
-          {% if external_cycle %}
-          <div class="d-flex gap-2 flex-wrap">
-            <a class="btn btn-sm btn-outline-info" href="/academic_quality/surveys/export/external/{{ agg.template_code }}?cycle={{ external_cycle|urlencode }}{{ external_department_qs or '' }}" target="_blank">معاينة</a>
-            <a class="btn btn-sm btn-outline-success" href="/academic_quality/surveys/export/external/{{ agg.template_code }}.xlsx?cycle={{ external_cycle|urlencode }}{{ external_department_qs or '' }}">Excel</a>
-            <a class="btn btn-sm btn-outline-danger" href="/academic_quality/surveys/export/external/{{ agg.template_code }}.pdf?cycle={{ external_cycle|urlencode }}{{ external_department_qs or '' }}">PDF</a>
-            {% if show_accreditation_nav %}
-            <a class="btn btn-sm btn-outline-secondary"
-               href="/academic_quality/accreditation/map?cycle={{ external_cycle|urlencode }}"
-               title="افتح خريطة الامتثال واربط هذا الاستبيان يدوياً بالمؤشر المناسب">
-              <i class="fa-solid fa-link"></i> ربط يدوي بالامتثال
-            </a>
-            {% endif %}
-          </div>
-          {% endif %}
         </div>
         {% else %}
-        <p class="text-muted mb-0">
-          {% if can_manage_survey_invites %}
-          أنشئ دعوة من <a href="/academic_quality/surveys/invites">صفحة الدعوات</a> وشارك الرابط مع الخريجين أو جهات العمل.
-          {% else %}
-          لا توجد نتائج خارجية معروضة لهذا النطاق بعد — انتظر اكتمال دورة الدعوة أو اختر نطاقاً آخر إن وُجد.
-          {% endif %}
-        </p>
+        <div class="col-12">
+          <div class="alert alert-secondary mb-0">
+            {% if can_manage_survey_invites %}
+            أنشئ دعوة من <a href="/academic_quality/surveys/invites" class="alert-link">صفحة الدعوات</a> وشارك الرابط مع الخريجين أو جهات العمل.
+            {% elif not external_cycles %}
+            لا توجد دورات دعوة بعد لهذا النطاق.
+            {% else %}
+            لا نتائج خارجية لهذا النطاق — اختر دورة أو قسماً آخر.
+            {% endif %}
+          </div>
+        </div>
         {% endfor %}
+        </div>
       </div>
     </div>
     {% endif %}
@@ -289,40 +362,73 @@
     {% endif %}
 
     {% if results_view != 'external' %}
-    <form method="get" action="/academic_quality/surveys/results" class="row g-2 align-items-end mb-2">
+    <div id="srKpi" class="row g-2 mb-3">
+      <div class="col-6 col-md-3">
+        <div class="border rounded p-2 text-center small bg-light">
+          <span class="text-muted d-block">استبيانات جاهزة</span>
+          <span class="fw-bold d-block fs-5">{{ rs.internal_ready|default(_agg_ready) }} / {{ rs.internal_total|default(_agg_total) }}</span>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="border rounded p-2 text-center small">
+          <span class="text-muted d-block">تقييم المقرر</span>
+          <span class="fw-bold d-block fs-5">{% if rs.course_eval_aggregated and rs.course_eval_score is not none %}{{ rs.course_eval_score }}%{% else %}—{% endif %}</span>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="border rounded p-2 text-center small">
+          <span class="text-muted d-block">شعب مجمّعة</span>
+          <span class="fw-bold d-block fs-5">{{ rs.sections_ready|default(_sec_ready) }} / {{ rs.sections_total|default(_sec_total) }}</span>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="border rounded p-2 text-center small {% if (rs.missing_sections|default(_missing_n)) > 0 %}bg-warning bg-opacity-10{% endif %}">
+          <span class="text-muted d-block">بلا تقييم</span>
+          <span class="fw-bold d-block fs-5">{{ rs.missing_sections|default(_missing_n) }}</span>
+        </div>
+      </div>
+    </div>
+    {% if rs.avg_ready_score is not none %}
+    <p class="small text-muted mb-2">متوسط النتائج الجاهزة (داخلي + مقرر): <strong dir="ltr">{{ rs.avg_ready_score }}%</strong></p>
+    {% endif %}
+
+    <form method="get" action="/academic_quality/surveys/results" id="srSemesterForm" class="row g-2 align-items-end mb-2">
+      {% if results_view == 'external' %}
+      <input type="hidden" name="view" value="external">
+      {% if external_cycle %}<input type="hidden" name="cycle" value="{{ external_cycle }}">{% endif %}
+      {% if external_department_id %}<input type="hidden" name="department_id" value="{{ external_department_id }}">{% endif %}
+      {% endif %}
       <div class="col-md-4">
-        <label class="form-label small mb-1">الفصل المعروض</label>
-        <select class="form-select form-select-sm" name="semester" onchange="this.form.submit()">
+        <label class="form-label small mb-1" for="srSemesterSelect">الفصل المعروض</label>
+        <select class="form-select form-select-sm" id="srSemesterSelect" name="semester" onchange="this.form.submit()">
           {% for s in available_semesters %}
           <option value="{{ s }}" {% if s == semester %}selected{% endif %}>{{ s }}</option>
           {% else %}
           <option value="{{ semester }}" selected>{{ semester }}</option>
           {% endfor %}
         </select>
+        <div class="form-text">يتحدّث العرض فور اختيار الفصل (أو اضغط «عرض النتائج»).</div>
       </div>
-      <div class="col-md-8 d-flex flex-wrap gap-2">
-        <button type="submit" class="btn btn-sm btn-primary">عرض النتائج</button>
-        <a class="btn btn-sm btn-info text-white" href="/academic_quality/surveys/export/package?semester={{ semester|urlencode }}" target="_blank">
-          <i class="fa-solid fa-print"></i> معاينة للطباعة
-        </a>
-        <a class="btn btn-sm btn-outline-danger" href="/academic_quality/surveys/export/package.pdf?semester={{ semester|urlencode }}">PDF</a>
-        <a class="btn btn-sm btn-outline-success" href="/academic_quality/surveys/export/package.xlsx?semester={{ semester|urlencode }}">Excel</a>
+      <div class="col-md-8 d-flex flex-wrap gap-2 align-items-center">
+        <button type="submit" class="btn btn-sm btn-primary" id="srSemesterApply">عرض النتائج</button>
         <a class="btn btn-sm btn-outline-primary" href="/academic_quality/surveys/trends">لقطات مغلقة</a>
+        <a class="btn btn-sm btn-outline-secondary" href="/academic_quality/surveys/completion?semester={{ semester|urlencode }}">تغطية التعبئة</a>
       </div>
     </form>
-    <p class="small mb-3">
-      تُعرض الآن نتائج <strong>{{ semester }}</strong>
-      {% if is_historical_semester %}(فصل سابق — الفصل التشغيلي الحالي {{ current_term }}){% endif %}.
-      للطباعة: <strong>معاينة للطباعة</strong> ثم Ctrl+P، أو نزّل PDF.
-    </p>
     {% if closed_semesters %}
-    <p class="small text-muted mb-3">
-      فصول لها لقطة محفوظة:
+    <p class="small text-muted mb-2">
+      فصول لها لقطة:
       {% for c in closed_semesters %}
       <a href="/academic_quality/surveys/results?semester={{ c.semester|urlencode }}">{{ c.semester }}</a>{% if not loop.last %} · {% endif %}
       {% endfor %}
     </p>
     {% endif %}
+    <nav class="sr-jump d-flex flex-wrap gap-2 mb-3" aria-label="أقسام الصفحة">
+      <a href="#srCourseEvalSummary">تقييم المقرر</a>
+      <a href="#srCourseEvalSections">حسب الشعبة</a>
+      <a href="#srMissingAudit">تدقيق الفجوات</a>
+      <a href="#srInternalAggregates">الاستبيانات الأخرى</a>
+    </nav>
     {% if semester_closure %}
     <div class="alert alert-success border-start border-success border-4 mb-3">
       <strong><i class="fa-solid fa-lock"></i> لقطة الاستبيانات محفوظة لهذا الفصل</strong>
@@ -386,30 +492,18 @@
     {% endif %}
     {% endif %}
 
-    <div class="alert alert-info border-start border-info border-4 mb-4">
-      <strong>أين تُدخل البيانات؟</strong>
-      <p class="mb-2 small">هذه الصفحة <strong>للعرض والتجميع فقط</strong>. الإدخال يتم من حساب كل فئة عبر
-        <a href="/academic_quality/surveys" class="alert-link">صفحة الاستبيانات</a> (ضمان الجودة والاعتماد ← الاستبيانات)،
-        أو تقييم المقرر من <a href="/academic_quality/surveys" class="alert-link">تعبئة الاستبيانات</a> (للطالب).</p>
-      <ul class="small mb-0">
-        <li><strong>طالب:</strong> خدمات الشؤون، المرافق، + تقييم كل مقرر.</li>
-        <li><strong>أستاذ / رئيس قسم (وضع أستاذ):</strong> رئيس القسم، الإدارة والسياسات العامة، العملية التعليمية.</li>
-        <li><strong>مشرف أكاديمي (وضع مشرف):</strong> جودة الإرشاد والمتابعة + التنسيق مع القسم (إضافة إلى تقرير الإرشاد الكمي).</li>
-        <li><strong>موظف (staff):</strong> بيئة العمل، جودة خدمة الطالب.</li>
-      </ul>
-    </div>
-
-    <p class="text-muted small mb-3">
-      الفصل: <strong>{{ semester }}</strong> —
-      النتائج التفصيلية تظهر بعد بلوغ الحد الأدنى (خصوصية).
-      {% if course_eval_count is defined %}
-      تقييمات المقرر المسجّلة: <strong>{{ course_eval_count }}</strong>
-      (حد التجميع: {{ course_eval_rate_percent|default(50) }}% من المسجّلين لكل شعبة).
-      {% endif %}
-    </p>
+    <details class="mb-3">
+      <summary class="small text-muted so-cursor-pointer">أين تُدخل البيانات؟ (للعرض فقط هنا)</summary>
+      <div class="alert alert-light border small mt-2 mb-0">
+        الإدخال من <a href="/academic_quality/surveys">تعبئة الاستبيانات</a> حسب الدور:
+        طالب (خدمات/مرافق + تقييم مقرر) · أستاذ · مشرف · موظف.
+        النتائج التفصيلية تظهر بعد الحد الأدنى (خصوصية).
+        حد تجميع المقرر: <strong>{{ course_eval_rate_percent|default(50) }}%</strong> من المسجّلين لكل شعبة.
+      </div>
+    </details>
 
     {% if course_eval_summary is defined and course_eval_summary %}
-    <div class="card shadow-sm mb-4 border-primary">
+    <div class="card shadow-sm mb-4 border-primary" id="srCourseEvalSummary">
       <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-2">
         <div>
           <strong><i class="fa-solid fa-chalkboard-user text-primary"></i> تقييم المقرر والأستاذ (مجمّع)</strong>
@@ -453,7 +547,7 @@
     {% endif %}
 
     {% if course_eval_sections is defined and course_eval_sections %}
-    <div class="card shadow-sm mb-4">
+    <div class="card shadow-sm mb-4" id="srCourseEvalSections">
       <div class="card-header bg-light d-flex flex-wrap justify-content-between align-items-center gap-2">
         <strong><i class="fa-solid fa-book text-primary"></i> تقييم المقرر والأستاذ — حسب الشعبة</strong>
         <div class="d-flex flex-wrap gap-2">
@@ -490,26 +584,43 @@
           <thead class="table-light">
             <tr>
               <th>المقرر</th>
-              <th>الشعبة</th>
+              <th>الشعبة / مجموعة</th>
               <th>الأستاذ</th>
               <th>القسم</th>
-              <th>مسجّلون (تقدير)</th>
-              <th>إجمالي المقرر</th>
+              <th>مسجّلون</th>
+              <th>مصدر</th>
               <th>تقييمات</th>
               <th>الحد</th>
               <th>النتيجة</th>
-              <th>معاينة / تصدير</th>
+              <th></th>
             </tr>
           </thead>
           <tbody>
             {% for s in course_eval_sections %}
             <tr>
               <td>{{ s.course_name }}</td>
-              <td><code>{{ s.section_id }}</code></td>
+              <td>
+                <code dir="ltr">{{ s.section_id }}</code>
+                {% if s.group_code_label %}
+                <span class="badge bg-light text-dark">{{ s.group_code_label }}</span>
+                {% endif %}
+              </td>
               <td>{{ s.instructor_name }}</td>
               <td class="small">{{ s.department_name }}</td>
-              <td>{% if s.enrolled_count is not none and s.enrolled_count != '' %}{{ s.enrolled_count }}{% else %}—{% endif %}</td>
-              <td>{% if s.course_registration_count is not none and s.course_registration_count != '' %}{{ s.course_registration_count }}{% else %}—{% endif %}</td>
+              <td dir="ltr">{% if s.enrolled_count is not none and s.enrolled_count != '' %}{{ s.enrolled_count }}{% else %}—{% endif %}</td>
+              <td class="small">
+                {% if s.enrollment_source == 'archive' %}
+                <span class="badge bg-info text-dark">أرشيف</span>
+                {% elif s.enrollment_source == 'grades' %}
+                <span class="badge bg-info text-dark">درجات</span>
+                {% elif s.enrollment_source == 'live' %}
+                <span class="badge bg-light text-dark">حي</span>
+                {% elif s.enrollment_source == 'historical_orphan' %}
+                <span class="badge bg-warning text-dark" title="لا مسجّلين محفوظين">تقدير*</span>
+                {% else %}
+                <span class="text-muted">—</span>
+                {% endif %}
+              </td>
               <td>
                 {{ s.response_count }}
                 {% if s.response_rate_percent is not none %}
@@ -540,6 +651,9 @@
               <td>
                 {% if s.aggregated and s.overall_score_percent is not none %}
                 <strong class="text-success">{{ s.overall_score_percent }}%</strong>
+                {% if s.compliance_status_ar %}
+                <div class="small text-muted">{{ s.compliance_status_ar }}</div>
+                {% endif %}
                 {% else %}
                 <span class="text-muted">—</span>
                 {% endif %}
@@ -549,7 +663,7 @@
                    href="/academic_quality/surveys/export/course_eval/section/{{ s.section_id }}?semester={{ semester|urlencode }}"
                    target="_blank"
                    title="معاينة / طباعة تقرير الشعبة">
-                  <i class="fa-solid fa-display"></i> معاينة
+                  <i class="fa-solid fa-display"></i>
                 </a>
                 <a class="btn btn-outline-success btn-sm py-0"
                    href="/academic_quality/surveys/export/course_eval/section/{{ s.section_id }}.xlsx?semester={{ semester|urlencode }}">
@@ -573,7 +687,7 @@
     </div>
 
     {% if results_view != 'external' and course_eval_missing_audit is defined %}
-    <div class="card shadow-sm mb-4 border-warning">
+    <div class="card shadow-sm mb-4 border-warning" id="srMissingAudit">
       <div class="card-header bg-light d-flex flex-wrap justify-content-between align-items-center gap-2">
         <strong><i class="fa-solid fa-clipboard-check text-warning"></i> تدقيق تقييم المقرر — شعب بلا تقييم</strong>
         <a class="btn btn-sm btn-outline-success"
@@ -698,7 +812,7 @@
     </div>
     {% endif %}
 
-    <div class="row g-3">
+    <div class="row g-3" id="srInternalAggregates">
       {% for agg in aggregates %}
       <div class="col-md-6 col-lg-4">
         <div class="card h-100 {% if agg.aggregated %}border-success{% else %}border-secondary{% endif %}">

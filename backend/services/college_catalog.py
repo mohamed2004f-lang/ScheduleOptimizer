@@ -1901,6 +1901,8 @@ def list_program_courses():
             cur,
             """
             SELECT pc.*, cm.title_ar AS master_title_ar,
+                   COALESCE(pc.units_override, cm.default_units, 0) AS display_units,
+                   COALESCE(cm.default_units, 0) AS master_default_units,
                    COALESCE(pc.requirement_scope, 'dept_common') AS requirement_scope,
                    COALESCE(pc.college_general_component, '') AS college_general_component,
                    CASE WHEN csd.id IS NOT NULL THEN 1 ELSE 0 END AS from_shared_catalog,

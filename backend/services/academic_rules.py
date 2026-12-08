@@ -27,24 +27,40 @@ DEFAULT_RULES = [
     },
     {
         "rule_key": "dismissal_cgpa_threshold",
-        "title": "حد الفصل بناءً على المعدل التراكمي",
-        "description": "إذا انخفض المعدل التراكمي عن هذه النسبة بعد عدد الفصول المحدد في بند (عدد الفصول قبل الفصل)، يُعرض الطالب للفصل وفق المادة 40 أو ما يعادلها، مع إمكانية منحه فرصة استثنائية واحدة.",
+        "title": "حد تنبيه المعدل التراكمي المنخفض (مرجعي)",
+        "description": "قيمة مرجعية للتنبيه عند انخفاض التراكمي بشدة. قرار الفصل التراكمي الحالي يُحسب عبر الإنذارات التراكمية المتتالية (حد الإنذار التراكمي × عدد الإنذارات التراكمية المتتالية).",
         "category": "dismissal",
         "value_number": 35.0,
         "value_text": None,
     },
     {
         "rule_key": "dismissal_min_semesters",
-        "title": "عدد الفصول قبل تطبيق الفصل",
-        "description": "عدد الفصول الدراسية من تاريخ تحاق الطالب قبل أن يُنظر في فصله بسبب انخفاض المعدل التراكمي عن الحد المسموح (مثال شائع: تجاهل أول فصلين، ثم يُنظر في الفصل بعد ذلك).",
+        "title": "عدد الفصول قبل احتساب الإنذار التراكمي",
+        "description": "يُتجاهل أول N فصلاً من التحاق الطالب عند احتساب سلسلة الإنذارات التراكمية (مثال شائع: تجاهل أول فصلين).",
         "category": "dismissal",
         "value_number": 2.0,
         "value_text": None,
     },
     {
         "rule_key": "max_consecutive_warnings",
-        "title": "الحد الأقصى لعدد الإنذارات المتتالية",
-        "description": "بعد تجاوز هذا العدد من الفصول المتتالية في حالة إنذار، تُعرض حالة الطالب على مجلس الكلية لاتخاذ قرار بالفصل أو منحه فرصة استثنائية.",
+        "title": "حد الفصل بالإنذارات الفصلية المتتالية",
+        "description": "إذا بلغت الإنذارات الفصلية المتتالية هذا العدد (معدل فصلي أقل من حد الإنذار الفصلي، عادة 50%) يُعرض الطالب للفصل. اللائحة الحالية: 4 إنذارات فصلية متتالية.",
+        "category": "warnings",
+        "value_number": 4.0,
+        "value_text": None,
+    },
+    {
+        "rule_key": "warning_cumulative_threshold",
+        "title": "حد الإنذار الأكاديمي التراكمي",
+        "description": "يُعد الطالب في إنذار تراكمي لذلك الفصل إذا كان معدله التراكمي في نهاية الفصل أقل من هذه النسبة (بعد تجاوز عدد الفصول قبل الاحتساب).",
+        "category": "warnings",
+        "value_number": 50.0,
+        "value_text": None,
+    },
+    {
+        "rule_key": "max_consecutive_cumulative_warnings",
+        "title": "حد الفصل بالإنذارات التراكمية المتتالية",
+        "description": "إذا بلغت الإنذارات التراكمية المتتالية هذا العدد يُعرض الطالب للفصل. اللائحة الحالية: 3 إنذارات تراكمية متتالية.",
         "category": "warnings",
         "value_number": 3.0,
         "value_text": None,
@@ -96,26 +112,38 @@ DEFAULT_RULES = [
 def _ensure_default_rules(conn):
     """
     ضمان وجود جميع مفاتيح DEFAULT_RULES في جدول academic_rules.
-    لا نعتمد على كون الجدول فارغاً، بل نضيف أي مفتاح مفقود (مثل البنود الجديدة التي تُضاف لاحقاً).
+    يحدّث العنوان/الوصف دائماً، ويُرحّل القيمة القديمة 3→4 للإنذارات الفصلية مرة واحدة فقط.
     """
     cur = conn.cursor()
     for r in DEFAULT_RULES:
+        key = r["rule_key"]
+        title = r["title"]
+        desc = r.get("description") or ""
+        category = r.get("category") or ""
+        value_number = r.get("value_number")
+        value_text = r.get("value_text")
         cur.execute(
             """
             INSERT INTO academic_rules
             (rule_key, title, description, category, value_number, value_text, is_active)
             VALUES (?, ?, ?, ?, ?, ?, 1)
-            ON CONFLICT (rule_key) DO NOTHING
+            ON CONFLICT (rule_key) DO UPDATE SET
+                title = EXCLUDED.title,
+                description = EXCLUDED.description,
+                category = EXCLUDED.category
             """,
-            (
-                r["rule_key"],
-                r["title"],
-                r.get("description") or "",
-                r.get("category") or "",
-                r.get("value_number"),
-                r.get("value_text"),
-            ),
+            (key, title, desc, category, value_number, value_text),
         )
+    # ترحيل لائحة الكلية: الإنذارات الفصلية المتتالية كانت 3 وأصبحت 4
+    cur.execute(
+        """
+        UPDATE academic_rules
+        SET value_number = 4
+        WHERE rule_key = 'max_consecutive_warnings'
+          AND value_number IS NOT NULL
+          AND ABS(value_number - 3) < 0.001
+        """
+    )
     conn.commit()
 
 
@@ -139,10 +167,9 @@ def list_rules():
             # إضافة جملة توضيحية افتراضية لبند عدد الفصول قبل الفصل (بدون تعديل قاعدة البيانات)
             if r["rule_key"] == "dismissal_min_semesters":
                 hint = (
-                    " في التطبيق الحالي: إذا كانت القيمة 2 مثلاً، يتم تجاهل أول فصلين دراسيين "
-                    "منذ التحاق الطالب عند حساب الفصل بسبب انخفاض المعدل التراكمي، "
-                    "ويُكتفى خلالهما بتنبيه الطالب إلى ضرورة التحسين، ثم بعد ذلك إذا استمر "
-                    "المعدل أقل من الحد المسموح يُعتبر الطالب معرّضاً للفصل مع إمكانية منحه فرصة استثنائية واحدة."
+                    " في التطبيق الحالي: تُتجاهل أول N فصول عند بناء سلسلة الإنذارات التراكمية المتتالية؛ "
+                    "بعدها كل فصل ينتهي بمعدل تراكمي دون حد الإنذار التراكمي يُحتسب إنذاراً، "
+                    "والفصل يقع عند بلوغ حد الإنذارات التراكمية المتتالية."
                 )
                 if hint.strip() not in desc:
                     desc = (desc + " " + hint).strip()

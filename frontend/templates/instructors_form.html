@@ -7,24 +7,57 @@
   <link href="/static/vendor/bootstrap/bootstrap.rtl.min.css" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
   <style>
+    .fs-page .form-label { color: #1a1a1a !important; font-weight: 700; }
+    .fs-page .table > thead.table-light > tr > th {
+      color: #1a1a1a !important; background: #eef2f6 !important; font-weight: 700;
+    }
+    .fs-chip {
+      display: inline-flex; align-items: center; gap: .3rem;
+      padding: .2rem .65rem; border-radius: .4rem;
+      background: #eef2f7; font-size: .78rem; color: #1a1a1a; border: 1px solid #d7dee8;
+    }
+    .fs-chip strong { color: #003366; }
+    .fs-stat {
+      background: #fff; border: 1px solid #d7dee8; border-radius: .65rem;
+      padding: .65rem .85rem; min-width: 7.5rem;
+    }
+    .fs-stat .k { font-size: .75rem; color: #475569; font-weight: 600; }
+    .fs-stat .v { font-size: 1.25rem; font-weight: 800; color: #0f2744; line-height: 1.2; }
+    .fs-subnav a.active { background: #003366; color: #fff !important; border-color: #003366; }
     .inst-dept-cell { min-width: 11rem; max-width: 18rem; }
     .inst-dept-cell .badge { font-weight: 600; }
+    @media (max-width: 767.98px) {
+      .fs-page .fs-actions { position: sticky; bottom: 0; z-index: 20;
+        background: #fff; border-top: 1px solid #e2e8f0; padding: .65rem; margin: 0 -.75rem -.75rem; }
+    }
   </style>
 </head>
 <body>
   {% include "base_nav.html" %}
-  <main class="container-main">
-    <div class="page-header mb-3">
+  <main class="container-main container-1400 theme-formal fs-page">
+    <div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
       <div>
-        <h1 class="page-title">أعضاء هيئة التدريس</h1>
-        <p class="page-subtitle">إدارة الأساتذة داخل القسم والمتعاونين من خارج القسم</p>
+        <h1 class="page-title h4 mb-1">أعضاء هيئة التدريس</h1>
+        <p class="page-subtitle mb-2">إدارة الأساتذة داخل القسم والمتعاونين من خارج القسم</p>
+        <div class="d-flex flex-wrap gap-1 mb-2 fs-subnav">
+          <a class="btn btn-sm btn-primary active" href="/instructors_form">أعضاء هيئة التدريس</a>
+          <a class="btn btn-sm btn-outline-primary" href="/supervision_form">الإشراف الأكاديمي</a>
+        </div>
+        <div class="d-flex flex-wrap gap-1" id="instMetaChips">
+          <span class="fs-chip">المعروض: <strong id="statShown">0</strong></span>
+          <span class="fs-chip">نشط: <strong id="statActive">0</strong></span>
+          <span class="fs-chip">متعاون: <strong id="statExternal">0</strong></span>
+        </div>
       </div>
-      <button class="btn btn-outline-info btn-sm" onclick="PageGuide.open()">❓ دليل الاستخدام</button>
+      <button type="button" class="btn btn-outline-info btn-sm" onclick="PageGuide.open()">دليل الاستخدام</button>
     </div>
 
     <div id="instructorsDeptScopeBanner" class="alert alert-info py-2 d-none mb-3" role="status"></div>
 
-    <div class="card mb-3">
+    <div class="card mb-3 shadow-sm">
+      <div class="card-header bg-white py-2">
+        <strong>إضافة / تعديل عضو</strong>
+      </div>
       <div class="card-body">
         <form id="instructor-form" class="row g-3">
           <div class="col-md-2">
@@ -98,7 +131,7 @@
               </div>
             </div>
           </div>
-          <div class="col-12 d-flex gap-2">
+          <div class="col-12 d-flex gap-2 fs-actions">
             <button type="submit" class="btn btn-primary">حفظ</button>
             <button type="button" id="btn-reset" class="btn btn-outline-secondary">تفريغ الحقول</button>
           </div>
@@ -106,7 +139,7 @@
       </div>
     </div>
 
-    <div id="extra-dept-assign-card" class="card mb-3 d-none">
+    <div id="extra-dept-assign-card" class="card mb-3 shadow-sm d-none">
       <div class="card-body">
         <h2 class="h6 mb-2">الأقسام المتعاونة للتدريس (غير القسم الرئيسي)</h2>
         <p class="small text-muted mb-2">هذه القائمة للأقسام الإضافية فقط. عند الحفظ: يُحفظ «القسم الرئيسي» منفصلاً، وتُرسل هذه القائمة كـ <code>department_assignments</code> بدون تكرار القسم الرئيسي.</p>
@@ -124,10 +157,13 @@
       </div>
     </div>
 
-    <div class="card">
+    <div class="card shadow-sm">
+      <div class="card-header bg-white py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <strong>قائمة أعضاء هيئة التدريس</strong>
+        <span class="small text-muted" id="instListHint">استخدم الفلاتر والبحث للوصول السريع</span>
+      </div>
       <div class="card-body">
-        <h2 class="h6 mb-3">قائمة أعضاء هيئة التدريس</h2>
-        <div class="row g-2 mb-2">
+        <div class="row g-2 mb-3">
           <div class="col-md-4">
             <label class="form-label small mb-1" for="inst-filter-relation">عضوية النطاق</label>
             <select id="inst-filter-relation" class="form-select form-select-sm">
@@ -148,8 +184,8 @@
           </div>
         </div>
         <div class="table-responsive">
-          <table class="table table-sm table-striped align-middle" id="instructors-table">
-            <thead>
+          <table class="table table-sm table-striped table-bordered align-middle" id="instructors-table">
+            <thead class="table-light">
               <tr>
                 <th class="so-w-10p">رقم المدرس</th>
                 <th>الاسم</th>
@@ -164,6 +200,7 @@
             </tbody>
           </table>
         </div>
+        <div id="instEmptyState" class="text-center text-muted py-4 d-none">لا أعضاء مطابقون للفلتر الحالي.</div>
       </div>
     </div>
   </main>
@@ -565,6 +602,28 @@
       renderExtraDeptList();
     }
 
+    function updateInstructorStats(rows) {
+      const shown = rows.length;
+      let active = 0;
+      let external = 0;
+      rows.forEach((inst) => {
+        if (inst.is_active) active += 1;
+        if (inst.type === "external" || inst.relation_to_scope === "collaborator") external += 1;
+      });
+      const elShown = document.getElementById("statShown");
+      const elActive = document.getElementById("statActive");
+      const elExt = document.getElementById("statExternal");
+      if (elShown) elShown.textContent = String(shown);
+      if (elActive) elActive.textContent = String(active);
+      if (elExt) elExt.textContent = String(external);
+      const empty = document.getElementById("instEmptyState");
+      const table = document.getElementById("instructors-table");
+      if (empty && table) {
+        empty.classList.toggle("d-none", shown > 0);
+        table.classList.toggle("d-none", shown === 0);
+      }
+    }
+
     async function loadInstructors() {
       try {
         const resp = await fetch("/instructors/list");
@@ -577,6 +636,7 @@
         tbody.innerHTML = "";
         const scopeFilter = (document.getElementById("inst-filter-scope")?.value || "").trim();
         const relationFilter = (document.getElementById("inst-filter-relation")?.value || "").trim();
+        const filtered = [];
         (data.instructors || []).forEach((inst) => {
           if (relationFilter && String(inst.relation_to_scope || "") !== relationFilter) return;
           if (scopeFilter === "internal_only" && inst.type !== "internal") return;
@@ -591,6 +651,7 @@
           if (scopeFilter && scopeFilter !== "internal_only" && inst.type !== "external") {
             return;
           }
+          filtered.push(inst);
           const deptLabel =
             (inst.department_name_ar && String(inst.department_name_ar).trim()) ||
             (inst.department_code && String(inst.department_code).trim()) ||
@@ -680,6 +741,7 @@
           tr.dataset.relation = inst.relation_to_scope || "";
           tbody.appendChild(tr);
         });
+        updateInstructorStats(filtered);
       } catch (e) {
         console.error(e);
       }

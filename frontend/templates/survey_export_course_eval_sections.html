@@ -50,16 +50,11 @@
 </head>
 <body>
   {% if not for_pdf %}
-  <div class="preview-banner no-print">
-    <span><strong>معاينة التقرير</strong> — للحصول على PDF بجودة عربية أفضل: اضغط «طباعة» ثم اختر «حفظ كـ PDF» من المتصفح.</span>
-    <button type="button" onclick="window.print()">طباعة / حفظ PDF</button>
-  </div>
+  {% set preview_banner_title = 'معاينة تقرير الشعب' %}
+  {% include "survey_export_preview_controls.html" %}
   {% endif %}
 
-  <div class="cover-title">{{ college_name_ar }}</div>
-  <div class="cover-dept">القسم: {{ department_label }}</div>
-  <h1>{{ title }}</h1>
-  <p class="cover-sub">الفصل الدراسي: <strong>{{ semester }}</strong> — تاريخ التصدير: <strong>{{ export_date }}</strong></p>
+  {% include "survey_export_cover.html" %}
 
   {% if for_pdf %}
   <div class="summary-panel">
@@ -211,6 +206,8 @@
   {% endif %}
   {% endif %}
 
+  {% include "survey_export_charts_section.html" %}
+
   <div class="page-break"></div>
   <h2>ملحق أ — جدول الشعب</h2>
   <table class="tbl-data">
@@ -229,7 +226,7 @@
     </thead>
     <tbody>
       {% for s in sections %}
-      <tr>
+      <tr class="{% if s.aggregated %}row-agg-ok{% else %}row-agg-miss{% endif %}">
         <td>{{ s.course_name }}</td>
         <td>{{ s.section_id }}</td>
         <td>{{ s.instructor_name }}</td>
@@ -237,8 +234,8 @@
         <td>{{ s.enrolled_count if s.enrolled_count is not none else '—' }}</td>
         <td>{{ s.response_count if s.response_count is not none else '—' }}</td>
         <td>{{ s.min_aggregate if s.min_aggregate is not none else '—' }}</td>
-        <td>{% if s.aggregated and s.overall_score_percent is not none %}{{ s.overall_score_percent }}%{% else %}—{% endif %}</td>
-        <td>{% if s.aggregated %}مكتمل{% else %}ناقص{% endif %}</td>
+        <td class="score-cell">{% if s.aggregated and s.overall_score_percent is not none %}<span class="badge-score cls-{% if s.overall_score_percent >= 80 %}excellent{% elif s.overall_score_percent >= 70 %}good{% elif s.overall_score_percent >= 50 %}needs_improvement{% else %}critical{% endif %}">{{ s.overall_score_percent }}%</span>{% else %}—{% endif %}</td>
+        <td class="agg-cell">{% if s.aggregated %}مكتمل{% else %}ناقص{% endif %}</td>
       </tr>
       {% endfor %}
     </tbody>

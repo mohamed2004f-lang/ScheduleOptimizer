@@ -57,6 +57,13 @@ def test_admin_can_list_academic_rules(auth_client, db_conn):
     assert len(rules) >= 1
     keys = {r.get("rule_key") for r in rules}
     assert "dismissal_cgpa_threshold" in keys
+    assert "max_consecutive_warnings" in keys
+    assert "max_consecutive_cumulative_warnings" in keys
+    assert "warning_cumulative_threshold" in keys
+    sem_lim = next(r for r in rules if r.get("rule_key") == "max_consecutive_warnings")
+    assert float(sem_lim.get("value_number") or 0) == 4.0
+    cum_lim = next(r for r in rules if r.get("rule_key") == "max_consecutive_cumulative_warnings")
+    assert float(cum_lim.get("value_number") or 0) == 3.0
 
 
 def test_dean_can_list_and_save_academic_rules(app, db_conn):

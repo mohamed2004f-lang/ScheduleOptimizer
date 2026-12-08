@@ -5,25 +5,53 @@
   <title>طلبات الإضافة والإسقاط</title>
   <link rel="stylesheet" href="/static/vendor/bootstrap/bootstrap.rtl.min.css">
   <link rel="stylesheet" href="/static/styles.css">
+  <style>
+    .rr-chip {
+      display: inline-flex; align-items: center; gap: .25rem;
+      padding: .15rem .55rem; border-radius: .35rem;
+      background: #eef2f7; font-size: .75rem; color: #1a1a1a;
+    }
+    .rr-page .form-label { color: #1a1a1a !important; font-weight: 700; }
+    .rr-page .table > thead.table-light > tr > th {
+      color: #1a1a1a !important; background: #eef2f6 !important; font-weight: 700;
+    }
+    .rr-decision { font-size: .78rem; color: #334155; max-width: 16rem; }
+  </style>
 </head>
 <body>
 {% include "base_nav.html" %}
-<main class="container-main container-1100">
-  <div class="page-header">
+<main class="container-main container-1400 theme-formal rr-page">
+  <div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
     <div>
-      <h1 class="page-title">طلبات الإضافة والإسقاط</h1>
-      <p class="page-subtitle">مراجعة واعتماد طلبات الطلبة على التسجيلات</p>
+      <h1 class="page-title h4 mb-1">طلبات الإضافة والإسقاط</h1>
+      <p class="page-subtitle mb-2">مراجعة واعتماد طلبات الطلبة — مع تسجيل المسؤول عن القرار</p>
+      <div class="d-flex flex-wrap gap-1 mb-2">
+        <a class="btn btn-sm btn-outline-primary" href="/registrations_form">التسجيلات الفعلية</a>
+        <a class="btn btn-sm btn-outline-primary" href="/enrollment_plans">تنزيل وإضافة وإسقاط</a>
+        <a class="btn btn-sm btn-primary" href="/registration_requests_page">طلبات الإضافة/الإسقاط</a>
+        <a class="btn btn-sm btn-outline-primary" href="/add_drop_forms_page">نماذج الإسقاط والإضافة</a>
+      </div>
+      <div class="d-flex flex-wrap gap-1">
+        <span class="rr-chip">صلاحيتك: <strong id="metaRole">—</strong></span>
+        <span class="rr-chip">النطاق: <strong id="metaScope">—</strong></span>
+      </div>
     </div>
   </div>
 
-  <div class="card mb-3">
+  <div class="alert alert-info py-2 small mb-3" id="policyBox">
+    الموافقة/الرفض: <strong>المشرف الأكاديمي</strong> (طلابه) ·
+    <strong>رئيس القسم</strong> (طلاب قسمه) ·
+    <strong>الإدارة</strong> (الكلية). يُحفظ اسم من اتخذ القرار تلقائياً.
+  </div>
+
+  <div class="card mb-3 shadow-sm">
     <div class="card-body row g-2 align-items-end">
       <div class="col-md-3">
-        <label class="form-label">رقم الطالب</label>
+        <label class="form-label small">رقم الطالب</label>
         <input id="fStudent" class="form-control form-control-sm">
       </div>
       <div class="col-md-4">
-        <label class="form-label">الفصل</label>
+        <label class="form-label small">الفصل</label>
         {% set typ_id = 'reqTermPicker' %}
         {% set typ_season_id = 'fTermSeason' %}
         {% set typ_year_id = 'fTermYear' %}
@@ -32,7 +60,7 @@
         <div class="form-text">فارغ = الكل</div>
       </div>
       <div class="col-md-2">
-        <label class="form-label">العملية</label>
+        <label class="form-label small">العملية</label>
         <select id="fAction" class="form-select form-select-sm">
           <option value="">الكل</option>
           <option value="add">إضافة</option>
@@ -40,7 +68,7 @@
         </select>
       </div>
       <div class="col-md-2">
-        <label class="form-label">الحالة</label>
+        <label class="form-label small">الحالة</label>
         <select id="fStatus" class="form-select form-select-sm">
           <option value="">الكل</option>
           <option value="pending">قيد المراجعة</option>
@@ -49,17 +77,17 @@
           <option value="rejected">مرفوض</option>
         </select>
       </div>
-      <div class="col-md-2 d-grid">
+      <div class="col-md-1 d-grid">
         <button id="btnLoad" class="btn btn-primary btn-sm">تحميل</button>
       </div>
     </div>
   </div>
 
-  <div class="card">
+  <div class="card shadow-sm">
     <div class="card-body">
       <div id="reqMsg" class="mb-2"></div>
       <div class="table-responsive">
-        <table class="table table-sm table-bordered" id="reqTable">
+        <table class="table table-sm table-bordered align-middle" id="reqTable">
           <thead class="table-light">
             <tr>
               <th>#</th>
@@ -68,7 +96,8 @@
               <th>المقرر</th>
               <th>العملية</th>
               <th>الحالة</th>
-              <th>مقدم الطلب</th>
+              <th>مقدّم الطلب</th>
+              <th>المسؤول عن القرار</th>
               <th>تاريخ الطلب</th>
               <th>إجراءات</th>
             </tr>
@@ -81,7 +110,10 @@
 </main>
 
 <script src="/static/js/term-year-picker.js"></script>
-<script>
+<script nonce="{{ csp_nonce }}">
+function esc(s){
+  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+}
 async function fetchJSON(url, opts){
   const r = await fetch(url, opts);
   const j = await r.json().catch(()=>null);
@@ -124,23 +156,33 @@ async function loadRequests(){
     setReqMsg('danger', r.json?.message || 'فشل تحميل الطلبات');
     return;
   }
+  document.getElementById('metaRole').textContent = r.json?.viewer_role_ar || r.json?.viewer_role || '—';
+  document.getElementById('metaScope').textContent = r.json?.scope_ar || r.json?.scope || '—';
+  if (r.json?.policy_ar) {
+    document.getElementById('policyBox').textContent = r.json.policy_ar;
+  }
   const items = r.json?.items || [];
   if(!items.length){
-    tbody.innerHTML = '<tr><td colspan="9" class="text-center text-muted">لا توجد طلبات</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="10" class="text-center text-muted">لا توجد طلبات ضمن نطاقك</td></tr>';
     setReqMsg('', '');
     return;
   }
   items.forEach((it,idx)=>{
     const tr = document.createElement('tr');
+    const decision = it.decision_ar
+      || (it.reviewed_by
+        ? ((it.status_ar || it.status) + ' بواسطة ' + it.reviewed_by + (it.reviewed_by_role_ar ? (' (' + it.reviewed_by_role_ar + ')') : ''))
+        : 'بانتظار المراجعة');
     tr.innerHTML = `
       <td>${idx+1}</td>
-      <td>${it.student_id}</td>
-      <td>${it.term||''}</td>
-      <td>${it.course_name}</td>
-      <td>${it.action==='add'?'إضافة':'إسقاط'}</td>
-      <td>${it.status}</td>
-      <td>${it.requested_by||''}</td>
-      <td>${it.created_at||''}</td>
+      <td dir="ltr">${esc(it.student_id)}</td>
+      <td dir="ltr">${esc(it.term||'')}</td>
+      <td>${esc(it.course_name)}</td>
+      <td>${esc(it.action_ar || (it.action==='add'?'إضافة':'إسقاط'))}</td>
+      <td>${esc(it.status_ar || it.status)}</td>
+      <td class="small" dir="ltr">${esc(it.requested_by||'')}</td>
+      <td class="rr-decision">${esc(decision)}</td>
+      <td class="small" dir="ltr">${esc(String(it.created_at||'').replace('T',' ').slice(0,16))}</td>
       <td></td>
     `;
     const tdAct = tr.lastElementChild;
@@ -154,9 +196,9 @@ async function loadRequests(){
       btnReject.textContent='رفض';
       btnReject.onclick = ()=> rejectRequest(it.id);
       tdAct.appendChild(btnOk);
-      tdAct.appendChild(btnReject);
+      if (it.status === 'pending') tdAct.appendChild(btnReject);
     } else {
-      tdAct.textContent = '-';
+      tdAct.innerHTML = '<span class="small text-muted">—</span>';
     }
     tbody.appendChild(tr);
   });
@@ -170,7 +212,10 @@ async function approveRequest(id, executeNow){
     body: JSON.stringify({id, execute_now: executeNow, note})
   });
   if(r.ok){
-    setReqMsg('success', r.json?.message || 'تم الاعتماد');
+    const who = r.json?.reviewed_by
+      ? (` بواسطة ${r.json.reviewed_by}` + (r.json.reviewed_by_role_ar ? ` (${r.json.reviewed_by_role_ar})` : ''))
+      : '';
+    setReqMsg('success', (r.json?.message || 'تم الاعتماد') + who);
     loadRequests();
   } else {
     setReqMsg('danger', formatApprovalError(r.json?.message || 'فشل الاعتماد'));
@@ -184,7 +229,10 @@ async function rejectRequest(id){
     body: JSON.stringify({id, note})
   });
   if(r.ok){
-    setReqMsg('success', r.json?.message || 'تم الرفض');
+    const who = r.json?.reviewed_by
+      ? (` بواسطة ${r.json.reviewed_by}` + (r.json.reviewed_by_role_ar ? ` (${r.json.reviewed_by_role_ar})` : ''))
+      : '';
+    setReqMsg('success', (r.json?.message || 'تم الرفض') + who);
     loadRequests();
   } else {
     setReqMsg('danger', r.json?.message || 'فشل الرفض');
@@ -209,4 +257,3 @@ document.getElementById('btnLoad').addEventListener('click', loadRequests);
 </script>
 </body>
 </html>
-

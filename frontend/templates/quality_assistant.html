@@ -7,76 +7,108 @@
   <link href="/static/vendor/bootstrap/bootstrap.rtl.min.css" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
   <style>
-    .qa-mode-card { cursor: pointer; border: 1px solid #dee2e6; transition: border-color .15s, box-shadow .15s; }
-    .qa-mode-card.active { border-color: #0d6efd; box-shadow: 0 0 0 .15rem rgba(13,110,253,.2); }
-    .qa-mode-card:hover { border-color: #0d6efd; }
+    .qa-page .card > .card-header {
+      background: #f1f5f9 !important;
+      background-image: none !important;
+      color: #0f2744 !important;
+      border-bottom: 1px solid #e2e8f0;
+      font-weight: 700;
+    }
+    .qa-page .form-label { color: #1a1a1a !important; font-weight: 600; }
+    .qa-chip {
+      display: inline-flex; align-items: center; gap: .25rem;
+      padding: .15rem .55rem; border-radius: .35rem;
+      background: #eef2f7; font-size: .75rem; color: #1a1a1a;
+    }
+    .qa-mode-card {
+      cursor: pointer; border: 1px solid #e2e8f0; border-radius: .5rem;
+      transition: border-color .15s, box-shadow .15s; background: #fff; height: 100%;
+    }
+    .qa-mode-card.active { border-color: #003366; box-shadow: 0 0 0 .12rem rgba(0,51,102,.18); }
+    .qa-mode-card:hover { border-color: #003366; }
+    .qa-mode-card .card-body { color: #0f2744; }
     .topic-chip { margin: .15rem; }
     .chat-shell {
-      background: linear-gradient(180deg, #f3f6fa 0%, #eef2f7 100%);
-      border: 1px solid #dee2e6;
-      border-radius: .5rem;
-      min-height: 22rem;
-      max-height: 28rem;
+      background: #f5f8fc;
+      border: 1px solid #e2e8f0;
+      border-radius: .65rem;
+      min-height: 18rem;
+      max-height: min(52vh, 28rem);
       overflow-y: auto;
-      padding: 1rem;
+      -webkit-overflow-scrolling: touch;
+      padding: .85rem;
     }
     .chat-row { display: flex; margin-bottom: .75rem; }
     .chat-row.me { justify-content: flex-start; }
     .chat-row.bot { justify-content: flex-end; }
     .chat-bubble {
-      max-width: min(92%, 40rem);
-      padding: .65rem .85rem;
+      max-width: min(94%, 42rem);
+      padding: .7rem .9rem;
       border-radius: .85rem;
       white-space: pre-wrap;
       font-size: .9rem;
-      line-height: 1.45;
+      line-height: 1.5;
       box-shadow: 0 1px 2px rgba(15, 23, 42, .06);
     }
-    .chat-row.me .chat-bubble { background: #0d6efd; color: #fff; border-bottom-right-radius: .2rem; }
-    .chat-row.bot .chat-bubble { background: #fff; border: 1px solid #e5e7eb; border-bottom-left-radius: .2rem; }
-    .chat-meta { font-size: .72rem; opacity: .75; margin-bottom: .2rem; }
+    .chat-row.me .chat-bubble { background: #003366; color: #fff; border-bottom-right-radius: .2rem; }
+    .chat-row.bot .chat-bubble { background: #fff; border: 1px solid #e5e7eb; color: #1a1a1a; border-bottom-left-radius: .2rem; }
+    .chat-meta { font-size: .72rem; opacity: .8; margin-bottom: .25rem; }
     .chat-channel .btn.active { pointer-events: none; }
     .chat-actions { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .45rem; }
     .chat-feedback { margin-top: .4rem; display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
     .welcome-tasks { list-style: none; padding: 0; margin: 0; }
-    .welcome-tasks li { padding: .35rem 0; border-bottom: 1px dashed #e5e7eb; }
+    .welcome-tasks li { padding: .4rem 0; border-bottom: 1px dashed #e5e7eb; }
     .welcome-tasks li:last-child { border-bottom: 0; }
+    .qa-composer {
+      border: 1px solid #e2e8f0; border-radius: .65rem; background: #fff; padding: .75rem;
+    }
+    .qa-panel-soft { border: 1px solid #e2e8f0; border-radius: .5rem; background: #fff; padding: .75rem .85rem; }
+    @media (max-width: 767.98px) {
+      .chat-shell { min-height: 14rem; max-height: min(46vh, 22rem); }
+      .qa-page .page-actions .btn { flex: 1 1 auto; }
+      .qa-composer { position: sticky; bottom: 0; z-index: 5; box-shadow: 0 -6px 16px rgba(15,39,68,.08); }
+      .chat-bubble { max-width: 96%; font-size: .88rem; }
+    }
   </style>
 </head>
 <body>
   {% include "base_nav.html" %}
-  <main class="container-main container-1100 theme-formal mt-4">
+  <main class="container-main container-1400 theme-formal mt-4 qa-page">
     {% set qa_crumb_title = 'المساعد الذكي للجودة' %}
     {% include 'partials/quality_breadcrumb.html' %}
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
       <div>
         <h1 class="page-title h4 mb-1"><i class="fa-solid fa-robot text-primary"></i> المساعد الذكي لضمان الجودة</h1>
-        <p class="text-muted small mb-0">دردشة أسئلة · مساعدة استخدام المنظومة · صياغة جودة · مراجع معتمدة</p>
+        <p class="text-muted small mb-1">دردشة أسئلة · مساعدة استخدام المنظومة · صياغة جودة · مراجع معتمدة</p>
+        <div class="d-flex flex-wrap gap-1">
+          <span class="qa-chip">اقتراح فقط — لا يعتمد تلقائياً</span>
+          {% if bootstrap.llm and bootstrap.llm.enabled %}
+          <span class="qa-chip">LLM: {{ bootstrap.llm.model }}</span>
+          {% else %}
+          <span class="qa-chip">LLM غير مفعّل</span>
+          {% endif %}
+        </div>
       </div>
-      <div class="d-flex flex-wrap gap-2">
-        <button type="button" class="btn btn-outline-info btn-sm" onclick="PageGuide.open()">❓ دليل الاستخدام</button>
+      <div class="d-flex flex-wrap gap-2 page-actions">
+        <button type="button" class="btn btn-outline-info btn-sm" onclick="PageGuide.open()">دليل الاستخدام</button>
         <a class="btn btn-outline-primary btn-sm" href="/academic_quality/assistant/knowledge">مكتبة المعرفة</a>
-        <a class="btn btn-outline-dark btn-sm" href="/academic_quality/assistant/export/committee.docx">ملخص لجنة Word</a>
-        <a class="btn btn-outline-dark btn-sm" href="/academic_quality/assistant/export/committee.pdf">ملخص لجنة PDF</a>
-        <a class="btn btn-outline-secondary btn-sm" href="/academic_quality/assistant/export/style-pack.zip" title="حزمة أسلوب لوثائقكم المعتمدة — تدريب مستقبلي اختياري">حزمة أسلوب</a>
-        <a class="btn btn-outline-secondary btn-sm" href="/academic_quality/dashboard">لوحة الجودة</a>
-        <a class="btn btn-outline-secondary btn-sm" href="/academic_quality/glossary">المصطلحات</a>
-        <a class="btn btn-outline-primary btn-sm" href="/academic_quality/archive">أرشيف القسم</a>
+        <div class="dropdown">
+          <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">المزيد</button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><a class="dropdown-item" href="/academic_quality/assistant/export/committee.docx">ملخص لجنة Word</a></li>
+            <li><a class="dropdown-item" href="/academic_quality/assistant/export/committee.pdf">ملخص لجنة PDF</a></li>
+            <li><a class="dropdown-item" href="/academic_quality/assistant/export/style-pack.zip">حزمة أسلوب</a></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item" href="/academic_quality/dashboard">لوحة الجودة</a></li>
+            <li><a class="dropdown-item" href="/academic_quality/glossary">المصطلحات</a></li>
+            <li><a class="dropdown-item" href="/academic_quality/archive">أرشيف القسم</a></li>
+          </ul>
+        </div>
       </div>
     </div>
 
-    <div class="alert alert-warning small">
+    <div class="alert alert-warning small py-2">
       <strong>سياسة:</strong> {{ bootstrap.policy_ar }}
-    </div>
-    <div class="alert alert-info small">
-      <strong>تحميل المراجع:</strong>
-      {{ bootstrap.references_downloads.note_ar if bootstrap.references_downloads else 'بطاقات الروابط والنصائح المعتمدة في المنظومة.' }}
-      الملفات تشمل أقسام MECH / CIVIL / ELEC / RENEW / GENERAL + بطاقات كلية (ABET / Washington / EUR-ACE / CDIO …).
-      {% if bootstrap.llm and bootstrap.llm.enabled %}
-      · <strong>LLM:</strong> مفعّل ({{ bootstrap.llm.model }}) — اقتراح فقط.
-      {% else %}
-      · <strong>LLM:</strong> غير مفعّل (يمكن تفعيله عبر متغيرات البيئة).
-      {% endif %}
     </div>
 
     <div class="row g-3 mb-3">
@@ -124,25 +156,25 @@
       {% endfor %}
     </div>
 
-    <div class="card mb-3">
-      <div class="card-header bg-light d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div class="card mb-3 shadow-sm">
+      <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
         <strong id="activeModeTitle">الدردشة</strong>
         <div class="d-flex flex-wrap gap-2">
-          <div class="btn-group btn-group-sm chat-channel" role="group">
-            <button type="button" class="btn btn-outline-primary active" id="btnChannelQuality" data-channel="quality">دردشة الجودة</button>
+          <div class="btn-group btn-group-sm chat-channel" role="group" aria-label="قناة المساعد">
+            <button type="button" class="btn btn-primary" id="btnChannelQuality" data-channel="quality">دردشة الجودة</button>
             <button type="button" class="btn btn-outline-primary" id="btnChannelUsage" data-channel="usage">مساعدة المنظومة</button>
           </div>
           <button type="button" class="btn btn-sm btn-outline-secondary" id="btnLoadEscalations">تصعيدات واردة</button>
         </div>
       </div>
       <div class="card-body">
-        <div class="border rounded p-2 mb-3 bg-white small" id="welcomeBox">
+        <div class="qa-panel-soft small mb-3" id="welcomeBox">
           <strong class="d-block mb-1" id="welcomeGreeting">مرحباً</strong>
           <div class="text-muted mb-1">أهم 3 مهام الآن:</div>
           <ul class="welcome-tasks small" id="welcomeTasks"></ul>
         </div>
 
-        <div class="border rounded p-2 mb-3 bg-white small" id="discussGuideBox">
+        <div class="qa-panel-soft small mb-3" id="discussGuideBox">
           <strong class="d-block mb-1" id="guideTitle">كيف تستخدم الدردشة؟</strong>
           <ul class="mb-2 ps-3" id="discussHowList"></ul>
           <div class="text-muted mb-1">أمثلة أسئلة:</div>
@@ -150,34 +182,36 @@
         </div>
 
         <div class="mb-2">
-          <div class="small text-muted mb-1">مواضيع سريعة</div>
+          <div class="small fw-semibold mb-1">مواضيع سريعة</div>
           <div id="topicChips"></div>
         </div>
 
         <div class="chat-shell mb-3" id="chatShell" aria-live="polite"></div>
         <div id="assistantLinks" class="mb-3 d-flex flex-wrap gap-2"></div>
 
-        <div class="row g-2 align-items-end">
-          <div class="col-md-3">
-            <label class="form-label small mb-1">عنوان اختياري</label>
-            <input type="text" class="form-control form-control-sm" id="qaTopic" placeholder="للمسودات/التصعيد">
-          </div>
-          <div class="col-md-7">
-            <label class="form-label small mb-1">رسالتك</label>
-            <textarea class="form-control form-control-sm" id="qaNotes" rows="2" placeholder="اكتب سؤالك هنا…"></textarea>
-          </div>
-          <div class="col-md-2 d-grid gap-1">
-            <button type="button" class="btn btn-primary btn-sm" id="btnSend">
-              <i class="fa-solid fa-paper-plane"></i> إرسال
-            </button>
-            <button type="button" class="btn btn-outline-secondary btn-sm" id="btnClearThread">مسح</button>
+        <div class="qa-composer">
+          <div class="row g-2 align-items-end">
+            <div class="col-md-3">
+              <label class="form-label small mb-1" for="qaTopic">عنوان اختياري</label>
+              <input type="text" class="form-control form-control-sm" id="qaTopic" placeholder="للمسودات/التصعيد" autocomplete="off">
+            </div>
+            <div class="col-md-7">
+              <label class="form-label small mb-1" for="qaNotes">رسالتك</label>
+              <textarea class="form-control form-control-sm" id="qaNotes" rows="2" placeholder="اكتب سؤالك هنا…"></textarea>
+            </div>
+            <div class="col-md-2 d-grid gap-1">
+              <button type="button" class="btn btn-primary btn-sm" id="btnSend">
+                <i class="fa-solid fa-paper-plane"></i> إرسال
+              </button>
+              <button type="button" class="btn btn-outline-secondary btn-sm" id="btnClearThread">مسح</button>
+            </div>
           </div>
         </div>
       </div>
     </div>
 
-    <div class="card mb-3">
-      <div class="card-header bg-light d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div class="card mb-3 shadow-sm">
+      <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
         <strong>المراجع العالمية المعتمدة في المساعد</strong>
         <a class="btn btn-sm btn-outline-primary" href="/academic_quality/assistant/knowledge">فتح مكتبة المعرفة</a>
       </div>
@@ -213,8 +247,8 @@
       </div>
     </div>
 
-    <div class="card mb-4 d-none" id="escalationCard">
-      <div class="card-header bg-light"><strong>مسودات التصعيد</strong></div>
+    <div class="card mb-4 d-none shadow-sm" id="escalationCard">
+      <div class="card-header"><strong>مسودات التصعيد</strong></div>
       <div class="card-body p-0">
         <div class="table-responsive">
           <table class="table table-sm mb-0 align-middle">
@@ -241,9 +275,21 @@
 
     function $(id) { return document.getElementById(id); }
 
+    function csrfHeaders() {
+      var h = { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
+      var token = (window.__CSRF_TOKEN__
+        || (document.querySelector('meta[name="csrf-token"]') || {}).content
+        || '').trim();
+      if (token) {
+        h['X-CSRFToken'] = token;
+        h['X-CSRF-Token'] = token;
+      }
+      return h;
+    }
+
     function welcomeMessage() {
       if (channel === 'usage') {
-        return 'مرحباً — اسأل عن استخدام المنظومة (أرشيف، شواهد، استبيانات، درجات…) أو اختر موضوعاً سريعاً.';
+        return 'مرحباً — اسأل عن أي صفحة لديك: دورها، عملها، كيف تعمل، كيف تستخدمها، والمشاكل وحلولها. أو اختر صفحة من الأزرار.';
       }
       return 'مرحباً — اسأل عن الجودة والصياغة والمراجع، أو اختر موضوعاً سريعاً حسب دورك.';
     }
@@ -286,21 +332,23 @@
       how.innerHTML = '';
       ex.innerHTML = '';
       if (channel === 'usage') {
-        $('guideTitle').textContent = 'مساعدة استخدام المنظومة';
+        $('guideTitle').textContent = 'دليل صفحات دورك';
         [
-          'اختر تبويب «مساعدة المنظومة» ثم اكتب سؤالاً مثل: كيف أربط شاهداً؟',
-          'أو اضغط موضوعاً سريعاً أدناه لفتح خطوات وروابط الصفحة.',
-          'يمكنك العودة لتبويب «دردشة الجودة» للصياغة والمعايير.'
+          'اختر تبويب «مساعدة المنظومة» واسأل عن أي صفحة ظاهرة لك حسب دورك.',
+          'الرد يشرح: دور الصفحة، عملها، كيف تعمل، كيف تستخدمها، والمشاكل الشائعة وحلولها.',
+          'من الزر العائم في الصفحة: اضغط «عن هذه الصفحة» للمساعدة السياقية.'
         ].forEach(function (line) {
           var li = document.createElement('li');
           li.textContent = line;
           how.appendChild(li);
         });
-        [
-          'كيف أفتح أرشيف القسم؟',
-          'أين خريطة الاعتماد البرامجي؟',
-          'كيف أرفع وثيقة لمكتبة المعرفة؟'
-        ].forEach(function (p) {
+        var gUsage = discussGuides[activeMode] || boot.active_discussion_guide || {};
+        var usageEx = gUsage.usage_examples_ar || [
+          'ما دور هذه الصفحة وكيف أستخدمها؟',
+          'ما المشاكل الشائعة في مقرراتي؟',
+          'كيف أفتح أرشيف القسم؟'
+        ];
+        usageEx.forEach(function (p) {
           var b = document.createElement('button');
           b.type = 'button';
           b.className = 'btn btn-sm btn-outline-dark';
@@ -341,7 +389,10 @@
       box.innerHTML = '';
       var items = [];
       if (channel === 'usage') {
-        items = usageTopics.map(function (t) {
+        var modeTopics = (m.usage_topics && m.usage_topics.length)
+          ? m.usage_topics
+          : usageTopics;
+        items = modeTopics.map(function (t) {
           return {
             code: 'system_help',
             label_ar: t.label_ar,
@@ -438,7 +489,7 @@
         await fetch('/academic_quality/api/assistant/feedback', {
           method: 'POST',
           credentials: 'include',
-          headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+          headers: csrfHeaders(),
           body: JSON.stringify({
             reply_id: replyId,
             rating: rating,
@@ -609,13 +660,15 @@
         department_id: $('qaDepartment').value || null,
         topic: topic,
         notes: notes,
-        history: hist
+        history: hist,
+        page_path: (window.location && window.location.pathname) || '/academic_quality/assistant',
+        channel: 'assistant'
       };
       try {
         var r = await fetch('/academic_quality/api/assistant/run', {
           method: 'POST',
           credentials: 'include',
-          headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+          headers: csrfHeaders(),
           body: JSON.stringify(body)
         });
         var j = await r.json();

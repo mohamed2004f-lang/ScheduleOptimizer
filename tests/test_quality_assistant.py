@@ -181,10 +181,11 @@ def test_discuss_and_references_export(db_conn):
 
 
 def test_system_help_chat(db_conn):
-    cat = catalog_for_client()
+    cat = catalog_for_client("instructor")
     assert cat.get("topic_label_ar") == "موضوع"
     assert any(t["code"] == "system_help" for t in cat["modes"][0]["intents"])
     assert len(cat.get("system_usage_topics") or []) >= 5
+    assert any(t.get("code") == "my_courses" for t in (cat.get("role_page_topics") or []))
 
     r = run_quality_assistant(
         db_conn,
@@ -210,6 +211,31 @@ def test_system_help_chat(db_conn):
     )
     assert r2["status"] == "ok"
     assert r2.get("matched_topic") == "knowledge_library"
+
+    r3 = run_quality_assistant(
+        db_conn,
+        mode="instructor",
+        intent="system_help",
+        semester="اختبار-استخدام",
+        notes="ما دور صفحة مقرراتي وكيف أستخدمها؟",
+        page_path="/my_courses",
+    )
+    assert r3["status"] == "ok"
+    assert r3.get("matched_topic") == "my_courses"
+    blob = "\n".join(str(b) for b in (r3.get("bullets") or []))
+    assert "دور الصفحة" in blob
+    assert "مشاكل شائعة" in blob or "كيف تستخدمها" in blob
+
+    r4 = run_quality_assistant(
+        db_conn,
+        mode="head_of_department",
+        intent="system_help",
+        semester="اختبار-استخدام",
+        notes="ما دور هذه الصفحة؟",
+        page_path="/registration_requests",
+    )
+    assert r4["status"] == "ok"
+    assert r4.get("matched_topic") == "registration_requests"
 
 
 def test_history_welcome_feedback_actions(db_conn):

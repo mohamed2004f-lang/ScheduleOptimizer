@@ -1,0 +1,215 @@
+<!doctype html>
+{% set _exam_entry = (initial_exam_type | default('midterm') | string | lower) %}
+{% if _exam_entry not in ('midterm', 'final') %}{% set _exam_entry = 'midterm' %}{% endif %}
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>جدول امتحانات القسم</title>
+  <link href="/static/vendor/bootstrap/bootstrap.rtl.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css">
+  <style>
+    .exam-browse { --eb-ink:#0f2744; --eb-muted:#5b6b7c; --eb-line:#d7dee8; --eb-soft:#f4f7fb; --eb-accent:#003366; }
+    .exam-browse .page-subtitle { color: var(--eb-muted); }
+    .exam-browse-subnav button.active { background: var(--eb-accent); color:#fff !important; border-color: var(--eb-accent); }
+    .exam-browse-hero {
+      border: 1px solid var(--eb-line); border-radius: .85rem;
+      background: linear-gradient(135deg, #f7fafc 0%, #eef4fa 55%, #e8eef6 100%);
+      padding: 1rem 1.15rem; margin-bottom: 1rem;
+    }
+    .exam-stat {
+      display:inline-flex; align-items:center; gap:.35rem;
+      padding:.28rem .7rem; border-radius:.45rem; background:#fff;
+      border:1px solid var(--eb-line); font-size:.8rem; color:var(--eb-ink); font-weight:700;
+    }
+    .exam-browse-table thead th {
+      background:#f4f7fa; color:var(--eb-ink); font-weight:700; white-space:nowrap;
+    }
+    .exam-browse-table tbody tr:hover { background:#f8fafc; }
+    .exam-browse-empty {
+      text-align:center; color:var(--eb-muted); padding:2.5rem 1rem;
+      border:1px dashed var(--eb-line); border-radius:.75rem; background:#fff;
+    }
+    .exam-date-chip {
+      font-family: ui-monospace, Menlo, Consolas, monospace;
+      direction: ltr; unicode-bidi: isolate;
+    }
+  </style>
+</head>
+<body>
+  {% include "base_nav.html" %}
+  <main class="container-main container-1100 theme-formal exam-browse">
+    <div class="exam-browse-hero">
+      <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+        <div>
+          <h1 class="page-title h4 mb-1" id="examBrowseTitle">جدول امتحانات القسم</h1>
+          <p class="page-subtitle mb-2 mb-md-3">
+            عرض جدول امتحانات القسم — قراءة فقط، بلا تعديل أو تصدير.
+            مقرراتك الشخصية عبر <a href="/my_exams">امتحاناتي</a>.
+          </p>
+          <div class="d-flex flex-wrap gap-1 mb-2 exam-browse-subnav" role="group" aria-label="نوع الامتحان">
+            <button type="button" class="btn btn-sm btn-outline-primary" data-exam-type="midterm" id="btnExamMidterm">امتحانات جزئية</button>
+            <button type="button" class="btn btn-sm btn-outline-primary" data-exam-type="final" id="btnExamFinal">امتحانات نهائية</button>
+          </div>
+          <div class="d-flex flex-wrap gap-1" id="examBrowseStats"></div>
+        </div>
+        <button type="button" class="btn btn-outline-info btn-sm" onclick="PageGuide.open()">دليل الاستخدام</button>
+      </div>
+    </div>
+
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+      <input id="filterInput" class="form-control form-control-sm" style="max-width:280px" placeholder="ابحث بالمقرر أو القاعة أو التاريخ…">
+    </div>
+
+    <div id="examBrowseEmpty" class="exam-browse-empty d-none">لا يوجد جدول امتحانات معروض حالياً للقسم.</div>
+    <div id="examBrowseLoading" class="text-muted small py-3">جاري تحميل الجدول…</div>
+
+    <div class="card shadow-sm d-none" id="examBrowseCard">
+      <div class="card-header bg-white py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <strong id="examBrowseCardTitle">جدول القسم</strong>
+        <span class="small text-muted" id="examBrowseCount"></span>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm mb-0 align-middle exam-browse-table">
+            <thead>
+              <tr>
+                <th>التاريخ</th>
+                <th>الوقت</th>
+                <th>المقرر</th>
+                <th>القاعة</th>
+                <th>الأستاذ</th>
+              </tr>
+            </thead>
+            <tbody id="examBrowseBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+<script>
+let EXAM_TYPE = {{ _exam_entry | tojson }};
+let ALL_ROWS = [];
+
+function esc(s){
+  return String(s||'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+}
+
+function typeLabel(t){
+  return t === 'final' ? 'الامتحانات النهائية' : 'الامتحانات الجزئية';
+}
+
+function sortRows(rows){
+  return [...rows].sort((a,b)=>{
+    const da = String(a.exam_date||'');
+    const db = String(b.exam_date||'');
+    if (da !== db) return da.localeCompare(db);
+    const ta = String(a.exam_time||'');
+    const tb = String(b.exam_time||'');
+    if (ta !== tb) return ta.localeCompare(tb);
+    return String(a.course_name||'').localeCompare(String(b.course_name||''), 'ar');
+  });
+}
+
+function uniqueDays(rows){
+  return new Set(rows.map(r => String(r.exam_date||'').trim()).filter(Boolean)).size;
+}
+
+function syncTypeButtons(){
+  document.querySelectorAll('[data-exam-type]').forEach(btn => {
+    const on = btn.getAttribute('data-exam-type') === EXAM_TYPE;
+    btn.classList.toggle('active', on);
+    btn.classList.toggle('btn-primary', on);
+    btn.classList.toggle('btn-outline-primary', !on);
+  });
+  const cardTitle = document.getElementById('examBrowseCardTitle');
+  if (cardTitle) cardTitle.textContent = 'جدول القسم — ' + typeLabel(EXAM_TYPE);
+}
+
+function render(rows){
+  const body = document.getElementById('examBrowseBody');
+  const card = document.getElementById('examBrowseCard');
+  const empty = document.getElementById('examBrowseEmpty');
+  const loading = document.getElementById('examBrowseLoading');
+  const stats = document.getElementById('examBrowseStats');
+  const countEl = document.getElementById('examBrowseCount');
+  if (loading) loading.classList.add('d-none');
+
+  if (!rows.length){
+    card?.classList.add('d-none');
+    empty?.classList.remove('d-none');
+    if (stats) stats.innerHTML = '<span class="exam-stat">لا امتحانات</span>';
+    if (countEl) countEl.textContent = '';
+    return;
+  }
+  empty?.classList.add('d-none');
+  card?.classList.remove('d-none');
+  if (stats){
+    stats.innerHTML = `
+      <span class="exam-stat">امتحانات: ${rows.length}</span>
+      <span class="exam-stat">أيام: ${uniqueDays(rows)}</span>`;
+  }
+  if (countEl) countEl.textContent = `${rows.length} سجل`;
+  body.innerHTML = rows.map(r => `
+    <tr>
+      <td><span class="exam-date-chip">${esc(r.exam_date || '—')}</span></td>
+      <td dir="ltr">${esc(r.exam_time || '—')}</td>
+      <td class="fw-semibold">${esc(r.course_name || '—')}</td>
+      <td>${esc(r.room || '—')}</td>
+      <td>${esc(r.instructor || '—')}</td>
+    </tr>`).join('');
+}
+
+function filtered(){
+  const q = (document.getElementById('filterInput')?.value || '').trim().toLowerCase();
+  if (!q) return ALL_ROWS;
+  return ALL_ROWS.filter(r =>
+    String(r.course_name||'').toLowerCase().includes(q)
+    || String(r.room||'').toLowerCase().includes(q)
+    || String(r.exam_date||'').toLowerCase().includes(q)
+    || String(r.instructor||'').toLowerCase().includes(q)
+  );
+}
+
+async function loadRows(){
+  const loading = document.getElementById('examBrowseLoading');
+  const empty = document.getElementById('examBrowseEmpty');
+  const card = document.getElementById('examBrowseCard');
+  if (loading) loading.classList.remove('d-none');
+  empty?.classList.add('d-none');
+  card?.classList.add('d-none');
+  syncTypeButtons();
+  try {
+    const r = await fetch(`/exams/${EXAM_TYPE}/rows`, { credentials:'include', cache:'no-store' });
+    const j = r.ok ? await r.json() : [];
+    ALL_ROWS = sortRows(Array.isArray(j) ? j : []);
+  } catch (_e) {
+    ALL_ROWS = [];
+  }
+  render(filtered());
+}
+
+function setExamType(next){
+  const t = (next === 'final') ? 'final' : 'midterm';
+  if (t === EXAM_TYPE && ALL_ROWS.length) {
+    syncTypeButtons();
+    return;
+  }
+  EXAM_TYPE = t;
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.set('type', EXAM_TYPE);
+    window.history.replaceState({}, '', url.pathname + '?' + url.searchParams.toString());
+  } catch (_e) {}
+  loadRows();
+}
+
+document.querySelectorAll('[data-exam-type]').forEach(btn => {
+  btn.addEventListener('click', () => setExamType(btn.getAttribute('data-exam-type')));
+});
+document.getElementById('filterInput')?.addEventListener('input', () => render(filtered()));
+loadRows();
+</script>
+</body>
+</html>

@@ -66,6 +66,13 @@ def test_student_portal_path_allowlist():
     assert student_portal_path_allowed("/grades/student/term_grades") is True
     assert student_portal_path_allowed("/students/me") is True
     assert student_portal_path_allowed("/change_password") is True
+    assert student_portal_path_allowed("/courses_form") is True
+    assert student_portal_path_allowed("/prereqs_form") is True
+    assert student_portal_path_allowed("/prereqs_flowchart") is True
+    assert student_portal_path_allowed("/courses/list") is True
+    assert student_portal_path_allowed("/list_courses") is True
+    assert student_portal_path_allowed("/courses/prereqs/list") is True
+    assert student_portal_path_allowed("/courses/prereqs/flowchart/png") is True
     assert student_portal_path_allowed("/students/list") is False
     assert student_portal_path_allowed("/grades/drafts/mine") is False
     assert student_portal_path_allowed("/dashboard") is False

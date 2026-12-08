@@ -3,19 +3,47 @@
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1"/>
-  <title>إدارة المتطلبات Prereqs</title>
+  <title>المتطلبات السابقة</title>
   <link href="/static/vendor/bootstrap/bootstrap.rtl.min.css" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
+  <style>
+    .cat-page .form-label { color: #1a1a1a !important; font-weight: 700; }
+    .cat-page .page-subtitle { color: #475569; }
+    .cat-subnav a.active { background: #003366; color: #fff !important; border-color: #003366; }
+    .cat-chip {
+      display: inline-flex; align-items: center; gap: .3rem;
+      padding: .2rem .65rem; border-radius: .4rem;
+      background: #eef2f7; font-size: .78rem; color: #1a1a1a; border: 1px solid #d7dee8;
+    }
+    .pr-item {
+      border: 1px solid #e2e8f0; border-radius: .55rem; margin-bottom: .45rem;
+      background: #fff; padding: .7rem .85rem !important;
+    }
+  </style>
 </head>
-<body> {% include "base_nav.html" %} <main class="container-main">
-  <div class="page-header">
-    <div>
-      <h1 class="page-title">إدارة المتطلبات بين المقررات</h1>
-      <p class="page-subtitle">إضافة/حذف المتطلبات المسبقة للمقررات</p>
+<body>
+  {% include "base_nav.html" %}
+  <main class="container-main container-1100 theme-formal cat-page">
+    <div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+      <div>
+        <h1 class="page-title h4 mb-1">إدارة المتطلبات</h1>
+        <p class="page-subtitle mb-2" id="prereqsPageSubtitle">إضافة وحذف المتطلبات المسبقة بين المقررات</p>
+        <div class="d-flex flex-wrap gap-1 mb-2 cat-subnav">
+          <a class="btn btn-sm btn-outline-primary" href="/courses_form">إدارة المقررات</a>
+          <a class="btn btn-sm btn-primary active" href="/prereqs_form">إدارة المتطلبات</a>
+          <a class="btn btn-sm btn-outline-primary" href="/prereqs_flowchart">خريطة المتطلبات</a>
+        </div>
+        <div class="d-flex flex-wrap gap-1">
+          <span class="cat-chip" id="prereqsModeChip">وضع الإدارة</span>
+        </div>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-outline-info btn-sm" onclick="PageGuide.open()" title="دليل استخدام الصفحة">دليل الاستخدام</button>
+      </div>
     </div>
-  </div>
 
-    <div class="card mb-3">
+    <div class="card mb-3 shadow-sm" id="prereqCreateCard">
+      <div class="card-header bg-white py-2"><strong>إضافة متطلبات</strong></div>
       <div class="card-body">
         <div class="row g-2 align-items-end">
           <div class="col-md-4">
@@ -32,36 +60,35 @@
           </div>
         </div>
         <div id="pr_msg" class="mt-2"></div>
-        <div class="mt-2 small mono small-muted">
+        <div class="mt-2 small text-muted">
           ملاحظة: لا يمكن إضافة متطلب لنفس المقرر، وسيتم التحذير من العلاقات الدائرية المباشرة (A ⇄ B).
         </div>
       </div>
     </div>
 
-    <div class="card">
-      <div class="card-body">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-          <h6 class="mb-0">قائمة المتطلبات</h6>
-          <div class="d-flex gap-2">
-            <input id="filterInput" class="form-control form-control-sm so-max-240" placeholder="فلترة بالاسم">
-            <button id="btnExportCSV" class="btn btn-outline-secondary btn-sm">تصدير CSV</button>
-          </div>
+    <div class="card shadow-sm">
+      <div class="card-header bg-white py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <strong>قائمة المتطلبات</strong>
+        <div class="d-flex flex-wrap gap-2">
+          <input id="filterInput" class="form-control form-control-sm so-max-240" placeholder="فلترة بالاسم">
+          <button id="btnExportCSV" class="btn btn-outline-secondary btn-sm">تصدير CSV</button>
         </div>
-        <div id="prCount" class="small mono small-muted mb-2"></div>
+      </div>
+      <div class="card-body">
+        <div id="prCount" class="small text-muted mb-2"></div>
         <div id="prList" class="list-group"></div>
       </div>
     </div>
-  </div>
+  </main>
 
 <script>
-/* state */
 let COURSES = [];
-let PREREQS = []; // {course_name, required_course_name}
+let PREREQS = [];
 let IS_VIEW_ONLY_ROLE = false;
 
-/* helpers */
 function setMsg(kind, html){
   const el = document.getElementById('pr_msg');
+  if (!el) return;
   el.innerHTML = `<div class="alert alert-${kind} p-2 mb-0">${html}</div>`;
   setTimeout(()=>{ if(el) el.innerHTML=''; }, 5000);
 }
@@ -71,11 +98,11 @@ async function fetchJSON(url, opts){
   return {ok: r.ok, status: r.status, json: j};
 }
 
-/* load courses */
 async function loadCourses(){
   const r = await fetchJSON('/list_courses');
   COURSES = Array.isArray(r.json) ? r.json : [];
   const cs = document.getElementById('courseSelect'), rs = document.getElementById('reqSelect');
+  if (!cs || !rs) return;
   cs.innerHTML = '<option value="">-- اختر --</option>';
   rs.innerHTML = '';
   COURSES.forEach(c=>{
@@ -85,7 +112,6 @@ async function loadCourses(){
   });
 }
 
-/* load prereqs */
 async function loadPrereqs(){
   const r = await fetchJSON('/courses/prereqs/list');
   if (!r.ok || !Array.isArray(r.json)) {
@@ -111,20 +137,21 @@ function renderPrereqs(list){
   countEl.textContent = `عدد المتطلبات: ${list.length}`;
   list.forEach(r=>{
     const item = document.createElement('div');
-    item.className = 'list-group-item d-flex justify-content-between align-items-center';
-    item.innerHTML = `<div>${escapeHtml(r.course_name)} ← <em class="text-primary">${escapeHtml(r.required_course_name)}</em></div>`;
-    const btn = document.createElement('button');
-    btn.className = 'btn btn-sm btn-danger';
-    btn.textContent = 'حذف';
-    btn.addEventListener('click', ()=> deletePrereq(r));
-    item.appendChild(btn);
+    item.className = 'list-group-item pr-item d-flex justify-content-between align-items-center';
+    item.innerHTML = `<div><strong>${escapeHtml(r.course_name)}</strong> ← <em class="text-primary">${escapeHtml(r.required_course_name)}</em></div>`;
+    if (!IS_VIEW_ONLY_ROLE) {
+      const btn = document.createElement('button');
+      btn.className = 'btn btn-sm btn-outline-danger';
+      btn.textContent = 'حذف';
+      btn.addEventListener('click', ()=> deletePrereq(r));
+      item.appendChild(btn);
+    }
     listEl.appendChild(item);
   });
 }
 
 function escapeHtml(s){ return String(s||'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'); }
 
-/* simple checks */
 function existsPrereq(course, req){
   return PREREQS.some(r=> r.course_name === course && r.required_course_name === req);
 }
@@ -132,15 +159,14 @@ function isImmediateCycle(course, req){
   return PREREQS.some(r=> r.course_name === req && r.required_course_name === course);
 }
 
-/* add prereq (batch) */
 document.getElementById('btnAddPrereq').addEventListener('click', async ()=>{
+  if (IS_VIEW_ONLY_ROLE) return;
   const course = document.getElementById('courseSelect').value;
   const reqSelect = document.getElementById('reqSelect');
   const selected = Array.from(reqSelect.selectedOptions).map(o=> o.value);
 
   if(!course || selected.length === 0){ setMsg('warning','اختر المقرر والمقرر/المقررات المطلوبة'); return; }
 
-  // filter out any same-as-course and already-existing
   const items = [];
   const localConflicts = [];
   for(const req of selected){
@@ -160,14 +186,12 @@ document.getElementById('btnAddPrereq').addEventListener('click', async ()=>{
     return;
   }
 
-  // detect immediate cycles and warn per-request (but still allow user to proceed)
   const cycles = items.filter(it => isImmediateCycle(it.course_name, it.required_course_name));
   if(cycles.length){
     const proceed = confirm(`تنبيه: إضافة بعض هذه الأزواج ستُنشئ علاقات دائرية مباشرة: ${cycles.map(c=>c.required_course_name).join(', ')}. المتابعة؟`);
     if(!proceed) return;
   }
 
-  // send batch payload to /courses/prereqs/add (which يدعم items[])
   const payload = { items: items };
   const res = await fetchJSON('/courses/prereqs/add', {
     method:'POST', headers:{'Content-Type':'application/json'},
@@ -189,8 +213,8 @@ document.getElementById('btnAddPrereq').addEventListener('click', async ()=>{
   }
 });
 
-/* delete prereq */
 async function deletePrereq(row){
+  if (IS_VIEW_ONLY_ROLE) return;
   if(!confirm('حذف المتطلب؟')) return;
   const res = await fetchJSON('/courses/prereqs/delete', {
     method:'POST', headers:{'Content-Type':'application/json'},
@@ -203,7 +227,6 @@ async function deletePrereq(row){
   }
 }
 
-/* filter UI */
 document.getElementById('filterInput').addEventListener('input', (e)=>{
   const q = e.target.value.trim().toLowerCase();
   if(!q) return renderPrereqs(PREREQS);
@@ -214,8 +237,8 @@ document.getElementById('filterInput').addEventListener('input', (e)=>{
   renderPrereqs(filtered);
 });
 
-/* export CSV */
 document.getElementById('btnExportCSV').addEventListener('click', ()=>{
+  if (IS_VIEW_ONLY_ROLE) return;
   if(!PREREQS.length){ return alert('لا توجد بيانات للتصدير'); }
   const rows = [['course_name','required_course_name']];
   PREREQS.forEach(r=> rows.push([r.course_name||'', r.required_course_name||'']));
@@ -225,30 +248,51 @@ document.getElementById('btnExportCSV').addEventListener('click', ()=>{
   const a=document.createElement('a'); a.href=url; a.download='prereqs.csv'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
 });
 
-/* startup */
-(async function init(){ await loadCourses(); await loadPrereqs(); })();
+function applyViewOnlyUi(){
+  const createCard = document.getElementById('prereqCreateCard');
+  const btnExportCsv = document.getElementById('btnExportCSV');
+  const subtitle = document.getElementById('prereqsPageSubtitle');
+  const chip = document.getElementById('prereqsModeChip');
+  if (IS_VIEW_ONLY_ROLE) {
+    createCard?.classList.add('d-none');
+    btnExportCsv?.classList.add('d-none');
+    if (subtitle) subtitle.textContent = 'استعراض المتطلبات السابقة للمقررات — بلا تعديل';
+    if (chip) chip.textContent = 'عرض فقط · بلا تعديل';
+  } else {
+    createCard?.classList.remove('d-none');
+    btnExportCsv?.classList.remove('d-none');
+    if (subtitle) subtitle.textContent = 'إضافة وحذف المتطلبات المسبقة بين المقررات';
+    if (chip) chip.textContent = 'إدارة المتطلبات';
+  }
+}
 
-window.addEventListener('load', async ()=>{
+(async function init(){
   try {
     const auth = await fetchJSON('/auth/check');
     const role = auth.ok ? (auth.json?.role || '') : '';
-    const isSupervisor = (role === 'supervisor') || (role === 'instructor' && Number(auth.json?.is_supervisor || 0) === 1);
-    IS_VIEW_ONLY_ROLE = (role === 'instructor') || isSupervisor;
+    const caps = auth.ok ? (auth.json?.capabilities) : null;
+    const isSupervisor = (caps && caps.v >= 1)
+      ? !!caps.is_supervisor_effective
+      : ((role === 'supervisor') || (role === 'instructor' && Number(auth.json?.is_supervisor || 0) === 1));
+    const canEditCourses = (caps && caps.v >= 1)
+      ? (window.CapabilityUI ? window.CapabilityUI.has(caps, 'can_manage_courses_edit') : caps.can_manage_courses_edit === true)
+      : (role === 'admin' || role === 'admin_main' || role === 'head_of_department');
+    IS_VIEW_ONLY_ROLE = !canEditCourses || role === 'student' || role === 'instructor' || isSupervisor;
   } catch(e) {
-    IS_VIEW_ONLY_ROLE = false;
+    IS_VIEW_ONLY_ROLE = true;
   }
-
-  if (IS_VIEW_ONLY_ROLE) {
-    const btnAdd = document.getElementById('btnAddPrereq');
-    if (btnAdd) btnAdd.style.display = 'none';
-    const courseSelect = document.getElementById('courseSelect');
-    const reqSelect = document.getElementById('reqSelect');
-    if (courseSelect) courseSelect.disabled = true;
-    if (reqSelect) reqSelect.disabled = true;
-    const btnExportCsv = document.getElementById('btnExportCSV');
-    if (btnExportCsv) btnExportCsv.style.display = 'none';
-  }
-});
+  applyViewOnlyUi();
+  await loadCourses();
+  try {
+    const pre = (new URLSearchParams(window.location.search).get('course') || '').trim();
+    const cs = document.getElementById('courseSelect');
+    if (pre && cs) {
+      const hit = Array.from(cs.options || []).some(o => o.value === pre);
+      if (hit) cs.value = pre;
+    }
+  } catch (_e) {}
+  await loadPrereqs();
+})();
 </script>
 </body>
 </html>

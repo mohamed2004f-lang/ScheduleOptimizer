@@ -177,6 +177,9 @@ def list_courses():
         admin_scoped = scope_dep is not None and role_n in (
             "admin",
             "admin_main",
+            "system_admin",
+            "college_dean",
+            "academic_vice_dean",
             "head_of_department",
         )
         cur = conn.cursor()
@@ -209,7 +212,8 @@ def list_courses():
             if has_archived:
                 sel += " AND COALESCE(is_archived,0) = 0"
             q_params: tuple = ()
-            if scope_dep is not None and has_owning_dept:
+            # نطاق القسم لرئيس القسم/الإدارة عند تفعيله فقط
+            if admin_scoped and has_owning_dept:
                 scope_sql, scope_params = courses_department_scope_filter(conn, int(scope_dep))
                 sel += scope_sql
                 q_params = scope_params
@@ -1288,7 +1292,14 @@ def _load_courses_and_prereqs(conn):
     cur = conn.cursor()
     role_n = _normalize_role((session.get("user_role") or "").strip())
     scope_dep = _effective_department_scope_id(conn)
-    admin_scoped = scope_dep is not None and role_n in ("admin", "admin_main", "head_of_department")
+    admin_scoped = scope_dep is not None and role_n in (
+        "admin",
+        "admin_main",
+        "system_admin",
+        "college_dean",
+        "academic_vice_dean",
+        "head_of_department",
+    )
 
     courses = []
     try:
@@ -1685,7 +1696,10 @@ def prereqs_flowchart_png():
 
 
 @courses_bp.route("/prereqs/flowchart/pdf")
-@role_required("admin", "admin_main", "head_of_department", "supervisor", "instructor", "student")
+@role_required(
+    "admin", "admin_main", "system_admin", "college_dean", "academic_vice_dean",
+    "head_of_department", "supervisor", "instructor", "student",
+)
 def prereqs_flowchart_pdf():
     course = (request.args.get("course") or "").strip()
     direction = (request.args.get("direction") or "both").strip()
@@ -1725,7 +1739,10 @@ def prereqs_flowchart_pdf():
 
 
 @courses_bp.route("/prereqs/flowchart/pptx")
-@role_required("admin", "admin_main", "head_of_department", "supervisor", "instructor", "student")
+@role_required(
+    "admin", "admin_main", "system_admin", "college_dean", "academic_vice_dean",
+    "head_of_department", "supervisor", "instructor", "student",
+)
 def prereqs_flowchart_pptx():
     course = (request.args.get("course") or "").strip()
     direction = (request.args.get("direction") or "both").strip()

@@ -3,19 +3,34 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>إغلاق الفصل</title>
+  <title>أرشيف إغلاق الفصل</title>
   <link href="/static/vendor/bootstrap/bootstrap.rtl.min.css" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
+  <style>
+    .tc-meta-chip{display:inline-flex;align-items:center;gap:.25rem;padding:.15rem .55rem;border-radius:.35rem;background:#eef2f7;font-size:.75rem;margin-left:.25rem;}
+    [data-bs-theme="dark"] .tc-meta-chip{background:#2b3035;}
+    #tcKpi .border{min-height:4.25rem;}
+    #tcStagesTable thead th{position:sticky;top:0;z-index:1;background:#f8f9fa;}
+    #tcStagesWrap{max-height:min(22rem,50vh);overflow:auto;}
+    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;direction:ltr;unicode-bidi:isolate;}
+  </style>
 </head>
 <body>
   {% include "base_nav.html" %}
-  <main class="container-fluid mt-4 px-3 so-max-1100">
-    {% set qa_crumb_title = 'إغلاق الفصل' %}
+  <main class="container-main container-1400 theme-formal">
+    {% set qa_crumb_title = 'أرشيف إغلاق الفصل' %}
     {% include 'partials/quality_breadcrumb.html' %}
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+
+    <div class="page-header d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
       <div>
-        <h4 class="mb-1">أرشيف إغلاق الفصل</h4>
-        <p class="text-muted small mb-0">بناء الأرشيف والتنزيل من هنا. إغلاق/إعادة فتح المراحل اليومية من <a href="/term_ops">لوحة تشغيل الفصل</a>.</p>
+        <h1 class="page-title mb-1"><i class="fa-solid fa-box-archive"></i> أرشيف إغلاق الفصل</h1>
+        <p class="page-subtitle mb-1">بناء ZIP + لقطة شاشة إلزامية + حفظ في أرشيف القسم/الكلية</p>
+        <div id="tcMetaBar" class="small text-muted">
+          <span class="tc-meta-chip">الفصل: <strong id="tcMetaSemester">—</strong></span>
+          <span class="tc-meta-chip">النطاق: <strong id="tcMetaScope">—</strong></span>
+          <span class="tc-meta-chip" id="tcMetaOpsWrap"><span id="tcMetaOpsBadge" class="badge bg-secondary">—</span></span>
+          <span class="tc-meta-chip d-none" id="tcMetaArchWrap">أرشيف: <code id="tcMetaArchName" class="mono" dir="ltr">—</code></span>
+        </div>
       </div>
       <div class="d-flex flex-wrap gap-2 align-items-end">
         <div class="so-min-16rem">
@@ -27,63 +42,124 @@
           <input type="hidden" id="tcSemester" value="">
         </div>
         <a class="btn btn-sm btn-outline-primary" href="/term_ops">لوحة تشغيل الفصل</a>
-        <button type="button" class="btn btn-sm btn-outline-primary" id="tcReload">تحديث الحالة</button>
+        <a class="btn btn-sm btn-outline-secondary" href="/academic_quality/archive">أرشيف القسم</a>
+        <button type="button" class="btn btn-sm btn-outline-primary" id="tcReload">تحديث</button>
         <button type="button" class="btn btn-sm btn-success" id="tcBuildArchive" disabled>بناء الأرشيف</button>
-        <a id="tcArchiveLink" class="btn btn-sm btn-outline-secondary d-none" href="#">تنزيل الأرشيف</a>
+        <a id="tcArchiveLink" class="btn btn-sm btn-outline-success d-none" href="#" download>تنزيل الأرشيف</a>
       </div>
     </div>
 
     <div id="tcMsg"></div>
 
-    <div class="row g-3 mb-3">
-      <div class="col-md-4">
-        <div class="border rounded p-3 bg-light h-100">
-          <div class="small text-muted">النطاق</div>
-          <div class="fw-semibold" id="tcScopeLabel">—</div>
-          <div class="small mono" id="tcScopeKey"></div>
+    <div class="alert alert-light border small mb-3" id="tcHelpBar">
+      الإغلاق اليومي للمراحل من <a href="/term_ops">تشغيل الفصل</a>.
+      عند اكتمال المراحل وبناء الأرشيف تُلتقط <strong>لقطة شاشة إجبارية</strong> للوحة وتُحفظ داخل ZIP وفي
+      <a href="/academic_quality/archive">أرشيف القسم</a>
+      (أو السجل المشترك للكلية إن كان النطاق كليّاً).
+      <span class="text-muted" id="tcScopeKeyHint"></span>
+    </div>
+
+    <div id="tcCaptureRoot">
+    <div id="tcKpi" class="row g-2 mb-3">
+      <div class="col-6 col-md-3">
+        <div class="border rounded p-2 text-center small bg-light">
+          <span class="text-muted d-block">المراحل التشغيلية</span>
+          <span class="fw-bold d-block fs-5" id="tcStatStages">—</span>
         </div>
       </div>
-      <div class="col-md-4">
-        <div class="border rounded p-3 bg-light h-100">
-          <div class="small text-muted">اكتمال المراحل التشغيلية</div>
-          <div class="fw-semibold" id="tcOpsComplete">—</div>
-          <div class="small text-muted" id="tcFacultyLock"></div>
+      <div class="col-6 col-md-3">
+        <div class="border rounded p-2 text-center small" id="tcStatArchiveCard">
+          <span class="text-muted d-block">الأرشيف</span>
+          <span class="fw-bold d-block fs-6" id="tcStatArchive">—</span>
         </div>
       </div>
-      <div class="col-md-4">
-        <div class="border rounded p-3 bg-light h-100">
-          <div class="small text-muted">سياسة الدرجات</div>
-          <div class="small" id="tcGradesPolicy">مستثناة من الإغلاق التشغيلي</div>
+      <div class="col-6 col-md-3">
+        <div class="border rounded p-2 text-center small">
+          <span class="text-muted d-block">قفل هيئة التدريس</span>
+          <span class="fw-bold d-block fs-6" id="tcStatFaculty">—</span>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="border rounded p-2 text-center small">
+          <span class="text-muted d-block">مسودات درجات</span>
+          <span class="fw-bold d-block fs-6" id="tcStatGrades">—</span>
         </div>
       </div>
     </div>
 
-    <div class="table-responsive">
-      <table class="table table-bordered align-middle">
-        <thead class="table-light">
-          <tr>
-            <th>المرحلة</th>
-            <th>الحالة</th>
-            <th>ملاحظات / نشر</th>
-            <th class="text-center so-w-14rem">إجراءات</th>
-          </tr>
-        </thead>
-        <tbody id="tcStagesBody">
-          <tr><td colspan="4" class="text-muted text-center">جاري التحميل…</td></tr>
-        </tbody>
-      </table>
+    <div class="card shadow-sm mb-3 d-none" id="tcArchivePanel">
+      <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-2 py-2">
+        <div>
+          <strong class="small"><i class="fa-solid fa-file-zipper text-success"></i> أرشيف الفصل الحالي</strong>
+          <div class="small text-muted" id="tcArchiveMeta">—</div>
+          <div class="small text-muted d-none" id="tcQualityArchiveMeta"></div>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+          <a id="tcArchiveLinkPanel" class="btn btn-sm btn-success" href="#">تنزيل ZIP</a>
+          <a id="tcDeptArchiveLink" class="btn btn-sm btn-outline-primary d-none" href="/academic_quality/archive">أرشيف القسم</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="card shadow-sm mb-4" id="tcStagesCard">
+      <div class="card-header fw-semibold d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span>لوحة المراحل</span>
+        <span class="small text-muted">لقطة الشاشة تُؤخذ من هذه اللوحة عند بناء الأرشيف</span>
+      </div>
+      <div class="table-responsive" id="tcStagesWrap">
+        <table class="table table-sm table-hover align-middle mb-0" id="tcStagesTable">
+          <thead class="table-light">
+            <tr>
+              <th>المرحلة</th>
+              <th>الحالة</th>
+              <th>ملاحظات / نشر</th>
+              <th class="text-center so-w-14rem">إجراءات</th>
+            </tr>
+          </thead>
+          <tbody id="tcStagesBody">
+            <tr><td colspan="4" class="text-muted text-center">جاري التحميل…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    </div><!-- /#tcCaptureRoot -->
+
+    <div class="card shadow-sm mb-4" id="tcRecentPanel">
+      <div class="card-header fw-semibold">أرشيفات سابقة لنفس النطاق</div>
+      <div class="table-responsive">
+        <table class="table table-sm table-hover mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>الفصل</th>
+              <th>بُني في</th>
+              <th>المراحل</th>
+              <th>الملف</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="tcRecentBody">
+            <tr><td colspan="5" class="text-muted text-center small">لا أرشيفات بعد</td></tr>
+          </tbody>
+        </table>
+      </div>
     </div>
   </main>
 
+<script src="/static/vendor/html2canvas/html2canvas.min.js"></script>
 <script src="/static/js/term-year-picker.js"></script>
 <script>
 (function(){
   const elSem = document.getElementById('tcSemester');
   const elBody = document.getElementById('tcStagesBody');
   const elMsg = document.getElementById('tcMsg');
+  const REQUIRED = ['registrations','schedule','exams','surveys'];
   let STATE = null;
   let CAN_REOPEN = false;
   let TC_PICKER = null;
+
+  function esc(s){
+    return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
 
   function syncSemesterHidden(){
     const s = (document.getElementById('tcSeason')||{}).value || '';
@@ -110,9 +186,9 @@
       });
       const seasonEl = document.getElementById('tcSeason');
       const yearEl = document.getElementById('tcYear');
-      const sync = () => syncSemesterHidden();
-      seasonEl?.addEventListener('change', sync);
-      yearEl?.addEventListener('change', sync);
+      const sync = () => { syncSemesterHidden(); };
+      seasonEl?.addEventListener('change', () => { sync(); load(); });
+      yearEl?.addEventListener('change', () => { sync(); load(); });
       sync();
     } catch (e) {
       console.warn(e);
@@ -120,7 +196,7 @@
   }
 
   function setMsg(text, kind){
-    elMsg.innerHTML = text ? `<div class="alert alert-${kind||'info'} py-2">${text}</div>` : '';
+    elMsg.innerHTML = text ? `<div class="alert alert-${kind||'info'} py-2 mb-3">${text}</div>` : '';
   }
 
   async function fetchJSON(url, opts){
@@ -129,68 +205,179 @@
     return { ok:r.ok, status:r.status, json:j };
   }
 
+  function renderRecent(){
+    const body = document.getElementById('tcRecentBody');
+    const rows = (STATE && STATE.recent_archives) || [];
+    if (!rows.length) {
+      body.innerHTML = '<tr><td colspan="5" class="text-muted text-center small py-3">لا أرشيفات محفوظة لهذا النطاق بعد.</td></tr>';
+      return;
+    }
+    body.innerHTML = rows.map(r => {
+      const built = r.archive_built_at || r.updated_at || '—';
+      const stages = (r.stages_closed != null)
+        ? `${r.stages_closed}/${r.stages_required || 4}`
+        : '—';
+      return `<tr>
+        <td><strong>${esc(r.semester)}</strong></td>
+        <td class="small" dir="ltr">${esc(built)}</td>
+        <td dir="ltr">${esc(stages)}</td>
+        <td><code class="mono small" dir="ltr">${esc(r.archive_filename||'')}</code></td>
+        <td class="text-nowrap">
+          <a class="btn btn-sm btn-outline-success py-0" href="${esc(r.archive_url||'#')}">تنزيل</a>
+          <button type="button" class="btn btn-sm btn-outline-primary py-0 tc-open-sem" data-sem="${esc(r.semester)}">عرض</button>
+        </td>
+      </tr>`;
+    }).join('');
+  }
+
   function render(){
     if(!STATE) return;
-    document.getElementById('tcScopeLabel').textContent = STATE.department_label || '—';
-    document.getElementById('tcScopeKey').textContent = STATE.scope_key || '';
-    document.getElementById('tcOpsComplete').textContent = STATE.operational_complete ? 'مكتمل — جاهز للأرشيف' : 'غير مكتمل';
+    const sem = STATE.semester || '—';
+    const scopeLabel = STATE.department_label || '—';
+    const scopeKey = STATE.scope_key || '';
+    document.getElementById('tcMetaSemester').textContent = sem;
+    document.getElementById('tcMetaScope').textContent = scopeLabel;
+    document.getElementById('tcScopeKeyHint').textContent = scopeKey ? (' · ' + scopeKey) : '';
+
+    const closed = Number(STATE.stages_closed || 0);
+    const required = Number(STATE.stages_required || 4);
+    document.getElementById('tcStatStages').textContent = closed + ' / ' + required;
+
+    const opsBadge = document.getElementById('tcMetaOpsBadge');
+    if (STATE.operational_complete) {
+      opsBadge.className = 'badge bg-success';
+      opsBadge.textContent = 'جاهز للأرشيف';
+    } else {
+      opsBadge.className = 'badge bg-warning text-dark';
+      opsBadge.textContent = 'مراحل ناقصة';
+    }
+
+    const archName = STATE.archive_filename || '';
+    const archUrl = STATE.archive_url || '';
+    const archAt = STATE.archive_built_at || '';
+    const archWrap = document.getElementById('tcMetaArchWrap');
+    const archCard = document.getElementById('tcStatArchiveCard');
+    const archStat = document.getElementById('tcStatArchive');
+    const archPanel = document.getElementById('tcArchivePanel');
+    const link = document.getElementById('tcArchiveLink');
+    const linkPanel = document.getElementById('tcArchiveLinkPanel');
+
+    const qaMeta = document.getElementById('tcQualityArchiveMeta');
+    const deptLink = document.getElementById('tcDeptArchiveLink');
+    if (archUrl && archName) {
+      archWrap.classList.remove('d-none');
+      document.getElementById('tcMetaArchName').textContent = archName;
+      archStat.textContent = 'جاهز';
+      archCard.classList.add('bg-success', 'bg-opacity-10');
+      document.getElementById('tcArchiveMeta').textContent =
+        (archAt ? ('بُني: ' + archAt + ' · ') : '') + archName;
+      archPanel.classList.remove('d-none');
+      link.href = archUrl;
+      link.classList.remove('d-none');
+      linkPanel.href = archUrl;
+      const qa = STATE.quality_archive || (STATE.built && STATE.built.quality_archive) || null;
+      if (qa && qaMeta) {
+        const shotId = qa.screenshot_item && qa.screenshot_item.id;
+        const zipId = qa.zip_item && qa.zip_item.id;
+        const target = qa.archive_target === 'college_shared' ? 'السجل المشترك للكلية' : 'أرشيف القسم';
+        qaMeta.classList.remove('d-none');
+        qaMeta.textContent = 'حُفظ في ' + target +
+          (shotId ? (' · لقطة #' + shotId) : '') +
+          (zipId ? (' · ZIP #' + zipId) : '');
+        if (deptLink) {
+          deptLink.href = qa.archive_target === 'college_shared'
+            ? '/academic_quality/college-archive'
+            : '/academic_quality/archive';
+          deptLink.textContent = qa.archive_target === 'college_shared' ? 'أرشيف الكلية' : 'أرشيف القسم';
+          deptLink.classList.remove('d-none');
+        }
+      }
+    } else if (STATE.operational_complete) {
+      archWrap.classList.add('d-none');
+      archStat.textContent = 'جاهز للبناء';
+      archCard.classList.remove('bg-success', 'bg-opacity-10');
+      archCard.classList.add('bg-warning', 'bg-opacity-10');
+      archPanel.classList.add('d-none');
+      link.classList.add('d-none');
+    } else {
+      archWrap.classList.add('d-none');
+      archStat.textContent = 'بانتظار المراحل';
+      archCard.classList.remove('bg-success', 'bg-opacity-10', 'bg-warning', 'bg-opacity-10');
+      archPanel.classList.add('d-none');
+      link.classList.add('d-none');
+    }
+
     const fl = STATE.faculty_cycle_lock || {};
-    document.getElementById('tcFacultyLock').textContent = fl.locked
-      ? 'قفل دورة أعضاء هيئة التدريس: مفعّل (مستقل)'
-      : 'قفل دورة أعضاء هيئة التدريس: غير مفعّل';
+    document.getElementById('tcStatFaculty').textContent = fl.locked ? 'مفعّل' : 'غير مفعّل';
     const gp = STATE.grades_policy || {};
-    document.getElementById('tcGradesPolicy').textContent = gp.note_ar || 'مستثناة من الموجة الأولى';
+    const drafts = gp.draft_count;
+    document.getElementById('tcStatGrades').textContent =
+      (drafts != null && drafts !== '') ? String(drafts) : 'مستثناة';
 
     const archBtn = document.getElementById('tcBuildArchive');
     archBtn.disabled = !STATE.operational_complete;
-    const link = document.getElementById('tcArchiveLink');
-    if (STATE.archive_url) {
-      link.href = STATE.archive_url;
-      link.classList.remove('d-none');
-      link.textContent = 'تنزيل الأرشيف';
-    } else {
-      link.classList.add('d-none');
-    }
+    archBtn.textContent = archName ? 'إعادة بناء الأرشيف' : 'بناء الأرشيف';
 
     const board = STATE.stage_board || [];
     elBody.innerHTML = '';
     board.forEach(item => {
       const tr = document.createElement('tr');
-      const closed = !!item.closed;
-      const badge = closed
+      const closedSt = !!item.closed;
+      const badge = closedSt
         ? '<span class="badge text-bg-success">مغلقة</span>'
-        : (item.optional ? '<span class="badge text-bg-secondary">اختيارية / مفتوحة</span>' : '<span class="badge text-bg-warning text-dark">مفتوحة</span>');
+        : (item.optional ? '<span class="badge text-bg-secondary">اختيارية</span>' : '<span class="badge text-bg-warning text-dark">مفتوحة</span>');
       let hints = '';
       if (item.publish_hint) {
         const ph = item.publish_hint;
         if (item.stage === 'schedule') {
-          hints = ph.published ? `منشور${ph.published_at ? ' — '+ph.published_at : ''}` : 'غير منشور بعد';
+          hints = ph.published
+            ? (`منشور${ph.published_at ? ' — <span dir="ltr">'+esc(ph.published_at)+'</span>' : ''}`)
+            : 'غير منشور بعد';
         } else if (item.stage === 'exams') {
           hints = `نصفي: ${ph.midterm_published?'منشور':'لا'} · نهائي: ${ph.final_published?'منشور':'لا'}`;
+          if (ph.midterm_at || ph.final_at) {
+            hints += `<div class="text-muted" dir="ltr">${esc(ph.midterm_at||'—')} / ${esc(ph.final_at||'—')}</div>`;
+          }
         }
       }
-      if (item.note) hints = (hints ? hints+' · ' : '') + item.note;
-      if (item.closed_at) hints = (hints ? hints+' · ' : '') + `أُغلق: ${item.closed_at}` + (item.closed_by?` بواسطة ${item.closed_by}`:'');
+      if (item.stage === 'surveys' && item.survey_closure) {
+        const sc = item.survey_closure;
+        hints = (hints ? hints+' · ' : '') +
+          `لقطة استبيانات${sc.archive_filename ? ' · '+esc(sc.archive_filename) : ''}`;
+      }
+      if (item.stage === 'grades' && item.grades_hint) {
+        const gh = item.grades_hint;
+        hints = (gh.note_ar || '') +
+          (gh.draft_count != null ? ` · مسودات: ${gh.draft_count}` : '');
+      }
+      if (item.note) hints = (hints ? hints+' · ' : '') + esc(item.note);
+      if (item.closed_at) {
+        hints = (hints ? hints+' · ' : '') +
+          `أُغلق: <span dir="ltr">${esc(item.closed_at)}</span>` +
+          (item.closed_by ? ` بواسطة ${esc(item.closed_by)}` : '');
+      }
 
       let actions = '';
-      if (!closed) {
-        actions += `<button type="button" class="btn btn-sm btn-primary tc-close" data-stage="${item.stage}">إغلاق</button>`;
+      if (!closedSt) {
+        actions += `<button type="button" class="btn btn-sm btn-primary tc-close" data-stage="${esc(item.stage)}">إغلاق</button>`;
       } else if (CAN_REOPEN) {
-        actions += `<button type="button" class="btn btn-sm btn-outline-danger tc-reopen" data-stage="${item.stage}">إعادة فتح</button>`;
+        actions += `<button type="button" class="btn btn-sm btn-outline-danger tc-reopen" data-stage="${esc(item.stage)}">إعادة فتح</button>`;
       } else {
         actions += '<span class="text-muted small">—</span>';
       }
-      if (item.optional && !closed) {
+      if (item.optional && !closedSt) {
         actions += ' <span class="small text-muted">لاحقًا</span>';
       }
 
       tr.innerHTML = `
-        <td><strong>${item.label_ar||item.stage}</strong><div class="small text-muted mono">${item.stage}</div></td>
+        <td><strong>${esc(item.label_ar||item.stage)}</strong><div class="small text-muted mono">${esc(item.stage)}</div></td>
         <td>${badge}</td>
         <td class="small">${hints||'—'}</td>
         <td class="text-center">${actions}</td>`;
       elBody.appendChild(tr);
     });
+
+    renderRecent();
   }
 
   async function load(){
@@ -213,13 +400,51 @@
     render();
   }
 
+  function willCompleteArchive(stage){
+    const board = (STATE && STATE.stage_board) || [];
+    const closed = {};
+    board.forEach(it => { closed[it.stage] = !!it.closed; });
+    closed[stage] = true;
+    return REQUIRED.every(s => closed[s]);
+  }
+
+  async function captureBoardPngB64(){
+    if (typeof html2canvas !== 'function') {
+      throw new Error('مكتبة التقاط اللقطة غير محمّلة');
+    }
+    const root = document.getElementById('tcCaptureRoot') || document.getElementById('tcStagesCard');
+    if (!root) throw new Error('تعذر تحديد لوحة الإغلاق للالتقاط');
+    setMsg('جاري التقاط لقطة شاشة إلزامية للوحة…','info');
+    const canvas = await html2canvas(root, {
+      backgroundColor: '#ffffff',
+      scale: Math.min(2, window.devicePixelRatio || 1),
+      useCORS: true,
+      logging: false,
+    });
+    const dataUrl = canvas.toDataURL('image/png');
+    if (!dataUrl || dataUrl.length < 100) throw new Error('فشل التقاط اللقطة');
+    return dataUrl;
+  }
+
   async function closeStage(stage){
     syncSemesterHidden();
-    if (!confirm(`إغلاق مرحلة «${stage}» لهذا الفصل/النطاق؟`)) return;
+    const needsShot = willCompleteArchive(stage);
+    const confirmMsg = needsShot
+      ? `إغلاق مرحلة «${stage}» سيكمل المراحل ويبني الأرشيف مع لقطة شاشة إلزامية تُحفظ في أرشيف الجودة. المتابعة؟`
+      : `إغلاق مرحلة «${stage}» لهذا الفصل/النطاق؟`;
+    if (!confirm(confirmMsg)) return;
     const body = {
       stage,
       semester: (elSem.value||'').trim() || (STATE&&STATE.semester) || '',
     };
+    try {
+      if (needsShot) {
+        body.screenshot_png_b64 = await captureBoardPngB64();
+      }
+    } catch (e) {
+      setMsg((e && e.message) || 'تعذر التقاط لقطة الشاشة — أعد المحاولة','danger');
+      return;
+    }
     setMsg('جاري الإغلاق…','info');
     const r = await fetchJSON('/academic_quality/term_closure/close_stage', {
       method:'POST',
@@ -232,7 +457,11 @@
     }
     STATE = r.json;
     if (STATE.semester) elSem.value = STATE.semester;
-    setMsg(STATE.archive_filename ? 'تم الإغلاق وبناء الأرشيف.' : 'تم إغلاق المرحلة.','success');
+    let okMsg = STATE.archive_filename ? 'تم الإغلاق وبناء الأرشيف مع اللقطة.' : 'تم إغلاق المرحلة.';
+    if (STATE.quality_archive && STATE.quality_archive.screenshot_item) {
+      okMsg += ' حُفظت اللقطة في أرشيف الجودة.';
+    }
+    setMsg(okMsg,'success');
     render();
   }
 
@@ -266,8 +495,15 @@
   document.getElementById('tcReload').addEventListener('click', load);
   document.getElementById('tcBuildArchive').addEventListener('click', async ()=>{
     syncSemesterHidden();
+    if (!confirm('بناء الأرشيف يتطلّب لقطة شاشة إلزامية للوحة وتُحفظ في أرشيف القسم/الكلية. المتابعة؟')) return;
     const body = { semester: (elSem.value||'').trim() || (STATE&&STATE.semester) || '' };
-    setMsg('جاري بناء الأرشيف…','info');
+    try {
+      body.screenshot_png_b64 = await captureBoardPngB64();
+    } catch (e) {
+      setMsg((e && e.message) || 'تعذر التقاط لقطة الشاشة','danger');
+      return;
+    }
+    setMsg('جاري بناء الأرشيف وحفظه في أرشيف الجودة…','info');
     const r = await fetchJSON('/academic_quality/term_closure/build_archive', {
       method:'POST',
       headers:{'Content-Type':'application/json'},
@@ -278,7 +514,13 @@
       return;
     }
     STATE = r.json;
-    setMsg('تم بناء الأرشيف.','success');
+    let msg = 'تم بناء الأرشيف.';
+    if (STATE.quality_archive && STATE.quality_archive.screenshot_item) {
+      msg += ' اللقطة وZIP (إن أمكن) في أرشيف الجودة.';
+    } else if (STATE.built && STATE.built.quality_archive_error) {
+      msg += ' تنبيه: ' + STATE.built.quality_archive_error;
+    }
+    setMsg(msg,'success');
     render();
   });
   elBody.addEventListener('click', (ev)=>{
@@ -286,6 +528,15 @@
     if (closeBtn) { closeStage(closeBtn.dataset.stage); return; }
     const reopenBtn = ev.target.closest('.tc-reopen');
     if (reopenBtn) reopenStage(reopenBtn.dataset.stage);
+  });
+  document.getElementById('tcRecentBody').addEventListener('click', async (ev)=>{
+    const btn = ev.target.closest('.tc-open-sem');
+    if (!btn) return;
+    const sem = btn.getAttribute('data-sem') || '';
+    if (!sem) return;
+    elSem.value = sem;
+    await ensureTcPicker(sem);
+    await load();
   });
 
   (async function init(){

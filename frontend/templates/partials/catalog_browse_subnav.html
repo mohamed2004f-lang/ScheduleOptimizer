@@ -1,0 +1,6 @@
+{# partial: catalog browse subnav — expects active in {'courses','prereqs','map'} #}
+<div class="d-flex flex-wrap gap-1 mb-2 cat-browse-subnav">
+  <a class="btn btn-sm {% if active == 'courses' %}btn-primary active{% else %}btn-outline-primary{% endif %}" href="/courses_form">دليل المقررات</a>
+  <a class="btn btn-sm {% if active == 'prereqs' %}btn-primary active{% else %}btn-outline-primary{% endif %}" href="/prereqs_form">سلسلة المتطلبات</a>
+  <a class="btn btn-sm {% if active == 'map' %}btn-primary active{% else %}btn-outline-primary{% endif %}" href="/prereqs_flowchart">خريطة التسلسل</a>
+</div>

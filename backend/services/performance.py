@@ -16,6 +16,7 @@ from backend.services.grades import (
     _load_transcript_data,
     _load_all_transcripts_bulk,
     _student_in_effective_scope,
+    build_semester_cumulative_gpas,
 )
 
 
@@ -166,60 +167,197 @@ def _load_rule_number(conn, rule_key: str, default: float) -> float:
         return float(default)
 
 
-def _compute_status(ordered_semesters, semester_gpas, cumulative_gpa):
-    """
-    حساب حالة الطالب (جيد، إنذار أول، إنذار ثانٍ، أكثر) بشكل تقريبي بناءً على المادة 43.
-    - نتجاهل أول فصل قُيّد فيه الطالب (لا يصدر فيه إنذار).
-    - نعتبر الفصل "منخفضاً" إذا كان معدله الفصلي أقل من الحد المحدد في لائحة الإنذار (افتراضياً 50%).
-    - نحسب عدد الفصول المنخفضة المتتالية في النهاية:
-        0 -> good
-        1 -> warning_1
-        2 -> warning_2
-        3+ -> warning_3
-    - إذا كان المعدل التراكمي أقل من حد الفصل (افتراضياً 35%) بعد مرور فصلين أو أكثر، نضيف ملاحظة عن احتمال الفصل.
-    """
-    if not ordered_semesters:
-        return {"code": "no_data", "label": "لا توجد بيانات درجات"}
+def _build_semester_cumulative_gpas(ordered_semesters, transcript: dict | None) -> dict[str, float]:
+    """تغليف متوافق مع استدعاءات الأداء الداخلية."""
+    return build_semester_cumulative_gpas(ordered_semesters, transcript)
 
-    # قراءة الحدود الرقمية من جدول academic_rules (مع قيم افتراضية إذا لم توجد)
+
+def _count_trailing_true(flags: list[bool]) -> int:
+    n = 0
+    for flag in reversed(flags):
+        if not flag:
+            break
+        n += 1
+    return n
+
+
+def _equated_semester_set(
+    equated_semesters: list | set | None,
+    transcript: dict | None,
+) -> set[str]:
+    out = {str(s).strip() for s in (equated_semesters or []) if str(s).strip()}
+    if out:
+        return out
+    for sem, courses in (transcript or {}).items():
+        if any(bool(c.get("is_equated")) for c in (courses or [])):
+            key = str(sem or "").strip()
+            if key:
+                out.add(key)
+    return out
+
+
+def _semester_warning_start_index(
+    ordered_semesters: list,
+    *,
+    transfer: dict | None = None,
+    equated_semesters: list | set | None = None,
+    transcript: dict | None = None,
+) -> tuple[int, bool]:
+    """
+    فهرس أول فصل يُحتسب فيه إنذار فصلي.
+    الانتقال الداخلي بين أقسام الكلية (وسم منتقل/معادلة داخلية) يصفّر الإنذارات الفصلية السابقة.
+    التنسيب/الانتقال الخارجي لا يصفّر السلسلة الفصلية.
+    """
+    # افتراضي: تجاهل أول فصل قيد فقط
+    start = 1 if ordered_semesters else 0
+    kind = str((transfer or {}).get("kind") or "").strip().lower()
+    if kind != "internal":
+        return start, False
+
+    eq_set = _equated_semester_set(equated_semesters, transcript)
+    last_eq_idx = -1
+    for idx, sem in enumerate(ordered_semesters or []):
+        if str(sem or "").strip() in eq_set:
+            last_eq_idx = idx
+    if last_eq_idx < 0:
+        return start, False
+    # ابدأ العد من الفصل التالي لآخر فصل معادلة داخلية
+    return max(last_eq_idx + 1, 0), True
+
+
+def _compute_status(
+    ordered_semesters,
+    semester_gpas,
+    cumulative_gpa,
+    *,
+    semester_cumulative_gpas: dict | None = None,
+    transcript: dict | None = None,
+    transfer: dict | None = None,
+    equated_semesters: list | set | None = None,
+):
+    """
+    حالة أكاديمية وفق لائحة الكلية الحالية:
+    - إنذار فصلي: معدل فصلي < حد الإنذار الفصلي (افتراضي 50%) بعد أول فصل.
+    - فصل فصلي: 4 إنذارات فصلية متتالية (قابلة للضبط عبر max_consecutive_warnings).
+    - إنذار تراكمي: معدل تراكمي جارٍ < حد الإنذار التراكمي بعد تجاوز فصول الاستثناء الأولى.
+    - فصل تراكمي: 3 إنذارات تراكمية متتالية (max_consecutive_cumulative_warnings).
+    - الانتقال الداخلي داخل الكلية يصفّر الإنذارات الفصلية فقط ويبقي التراكمية.
+    """
+    empty = {
+        "code": "no_data",
+        "label": "لا توجد بيانات درجات",
+        "semester_warning_count": 0,
+        "cumulative_warning_count": 0,
+        "semester_warning_limit": 4,
+        "cumulative_warning_limit": 3,
+        "dismissal_track": None,
+        "internal_transfer_semester_reset": False,
+    }
+    if not ordered_semesters:
+        return empty
+
     with get_connection() as conn:
         warning_threshold = _load_rule_number(conn, "warning_semester_threshold", 50.0)
+        cum_warning_threshold = _load_rule_number(conn, "warning_cumulative_threshold", 50.0)
         dismissal_cgpa_threshold = _load_rule_number(conn, "dismissal_cgpa_threshold", 35.0)
-        dismissal_min_semesters = int(_load_rule_number(conn, "dismissal_min_semesters", 2.0))
-        # حدود مدة الدراسة
+        dismissal_min_semesters = max(0, int(_load_rule_number(conn, "dismissal_min_semesters", 2.0)))
+        sem_limit = max(1, int(_load_rule_number(conn, "max_consecutive_warnings", 4.0)))
+        cum_limit = max(1, int(_load_rule_number(conn, "max_consecutive_cumulative_warnings", 3.0)))
         study_normal_max = int(_load_rule_number(conn, "study_normal_max_semesters", 10.0))
         study_abs_max = int(_load_rule_number(conn, "study_absolute_max_semesters", 14.0))
         study_extra_semesters = int(_load_rule_number(conn, "study_extra_semesters_once", 2.0))
         study_extra_min_units = int(_load_rule_number(conn, "study_extra_semesters_min_units", 130.0))
 
-    lows = []
+    running_cgpa = dict(semester_cumulative_gpas or {})
+    if not running_cgpa and transcript:
+        running_cgpa = _build_semester_cumulative_gpas(ordered_semesters, transcript)
+
+    sem_start_idx, internal_reset = _semester_warning_start_index(
+        ordered_semesters,
+        transfer=transfer,
+        equated_semesters=equated_semesters,
+        transcript=transcript,
+    )
+
+    sem_flags: list[bool] = []
     for idx, sem in enumerate(ordered_semesters):
-        g = semester_gpas.get(sem, 0.0)
-        if idx == 0:
-            lows.append(False)
+        try:
+            g = float(semester_gpas.get(sem) or 0.0)
+        except (TypeError, ValueError):
+            g = 0.0
+        # قبل نقطة احتساب الإنذار الفصلي (أول فصل أو بعد انتقال داخلي): لا إنذار
+        if idx < sem_start_idx:
+            sem_flags.append(False)
         else:
-            lows.append(g < warning_threshold)
+            sem_flags.append(g < warning_threshold)
 
-    consecutive_lows = 0
-    for idx in range(len(lows) - 1, -1, -1):
-        if not lows[idx]:
-            break
-        if idx == 0:
-            break
-        consecutive_lows += 1
+    cum_flags: list[bool] = []
+    for idx, sem in enumerate(ordered_semesters):
+        if idx < dismissal_min_semesters:
+            cum_flags.append(False)
+            continue
+        try:
+            if sem in running_cgpa:
+                cg = float(running_cgpa.get(sem) or 0.0)
+            elif idx == len(ordered_semesters) - 1:
+                cg = float(cumulative_gpa or 0.0)
+            else:
+                cg = 0.0
+                # بدون تراكمي جارٍ لا نحتسب إنذاراً تراكمياً للفصول الوسطى
+                cum_flags.append(False)
+                continue
+        except (TypeError, ValueError):
+            cum_flags.append(False)
+            continue
+        cum_flags.append(cg < cum_warning_threshold and cg > 0)
 
-    if consecutive_lows == 0:
+    sem_count = _count_trailing_true(sem_flags)
+    cum_count = _count_trailing_true(cum_flags)
+
+    dismissal_tracks = []
+    if sem_count >= sem_limit:
+        dismissal_tracks.append("semester")
+    if cum_count >= cum_limit:
+        dismissal_tracks.append("cumulative")
+    dismissal_track = (
+        "both" if len(dismissal_tracks) == 2
+        else (dismissal_tracks[0] if dismissal_tracks else None)
+    )
+
+    if dismissal_track:
+        status_code = "dismissal_risk"
+        parts = []
+        if "semester" in dismissal_tracks or dismissal_track == "semester":
+            parts.append(
+                f"إنذارات فصلية متتالية {sem_count}/{sem_limit} (معدل فصلي < {warning_threshold:.0f}%)"
+            )
+        if "cumulative" in dismissal_tracks or dismissal_track == "cumulative":
+            parts.append(
+                f"إنذارات تراكمية متتالية {cum_count}/{cum_limit} (تراكمي < {cum_warning_threshold:.0f}%)"
+            )
+        label = "معرّض للفصل — " + " · ".join(parts)
+    elif sem_count > 0 or cum_count > 0:
+        # رمز الحالة يعتمد المسار الأشد؛ العدد يظهر صراحة في التسمية
+        primary = sem_count if sem_count >= cum_count else cum_count
+        if primary >= 3:
+            status_code = "warning_3"
+        elif primary == 2:
+            status_code = "warning_2"
+        else:
+            status_code = "warning_1"
+        bits = []
+        if sem_count > 0:
+            bits.append(f"إنذار فصلي {sem_count}/{sem_limit}")
+        if cum_count > 0:
+            bits.append(f"إنذار تراكمي {cum_count}/{cum_limit}")
+        label = " · ".join(bits)
+        if sem_count > 0:
+            label += f" (فصلي < {warning_threshold:.0f}%)"
+        if cum_count > 0 and sem_count == 0:
+            label += f" (تراكمي < {cum_warning_threshold:.0f}%)"
+    else:
         status_code = "good"
         label = "طالب في وضع أكاديمي سليم"
-    elif consecutive_lows == 1:
-        status_code = "warning_1"
-        label = f"إنذار أكاديمي أول (معدل فصلي أقل من {warning_threshold:.0f}%)"
-    elif consecutive_lows == 2:
-        status_code = "warning_2"
-        label = "إنذار أكاديمي ثانٍ (فصلان متتاليان دون إزالة الإنذار)"
-    else:
-        status_code = "warning_3"
-        label = "أكثر من إنذارين متتاليين (يستدعي دراسة حالة للفصل المحتمل)"
 
     extra_notes = []
     try:
@@ -228,21 +366,11 @@ def _compute_status(ordered_semesters, semester_gpas, cumulative_gpa):
         cgpa = 0.0
 
     semesters_count = len(ordered_semesters)
-    if semesters_count and cgpa < dismissal_cgpa_threshold:
-        if semesters_count < dismissal_min_semesters:
-            # مرحلة مبكرة: تنبيه فقط دون حديث مباشر عن الفصل
-            extra_notes.append(
-                f"المعدل التراكمي أقل من {dismissal_cgpa_threshold:.0f}% في هذه المرحلة المبكرة من الدراسة؛ "
-                f"يُنصح الطالب بتحسين أدائه لتفادي الوصول إلى حد الفصل وفق اللائحة."
-            )
-        else:
-            # بعد تجاوز عدد الفصول المحدد: إشارة صريحة لاحتمال الفصل
-            extra_notes.append(
-                f"المعدل التراكمي أقل من {dismissal_cgpa_threshold:.0f}% بعد {semesters_count} فصل/فصول دراسية منذ الالتحاق؛ "
-                f"وفق المادة 40 أو ما يعادلها قد يُعرض الطالب للفصل، مع إمكانية منحه فرصة استثنائية واحدة حسب اللوائح."
-            )
+    if semesters_count and cgpa > 0 and cgpa < dismissal_cgpa_threshold:
+        extra_notes.append(
+            f"المعدل التراكمي الحالي ({cgpa:.2f}%) أقل من الحد المرجعي {dismissal_cgpa_threshold:.0f}%."
+        )
 
-    # تنبيهات خاصة بمدة الدراسة (عدد الفصول منذ الالتحاق)
     if semesters_count:
         if semesters_count >= study_abs_max:
             extra_notes.append(
@@ -262,10 +390,25 @@ def _compute_status(ordered_semesters, semester_gpas, cumulative_gpa):
                 f"لطالب اجتاز {study_extra_min_units} وحدة دراسية على الأقل وبتوصية من القسم."
             )
 
+    if internal_reset:
+        extra_notes.insert(
+            0,
+            "صُفِّرت الإنذارات الفصلية بعد الانتقال الداخلي بين أقسام الكلية (التراكمية مستمرة).",
+        )
+
     if extra_notes:
         label = f"{label} — " + " ".join(extra_notes)
 
-    return {"code": status_code, "label": label}
+    return {
+        "code": status_code,
+        "label": label,
+        "semester_warning_count": int(sem_count),
+        "cumulative_warning_count": int(cum_count),
+        "semester_warning_limit": int(sem_limit),
+        "cumulative_warning_limit": int(cum_limit),
+        "dismissal_track": dismissal_track,
+        "internal_transfer_semester_reset": bool(internal_reset),
+    }
 
 
 def _override_status_by_enrollment(enrollment_status: str, academic_status: dict) -> dict:
@@ -278,13 +421,36 @@ def _override_status_by_enrollment(enrollment_status: str, academic_status: dict
     except Exception:
         es = ""
 
+    base = academic_status or {}
+    counts = {
+        "semester_warning_count": int(base.get("semester_warning_count") or 0),
+        "cumulative_warning_count": int(base.get("cumulative_warning_count") or 0),
+        "semester_warning_limit": int(base.get("semester_warning_limit") or 4),
+        "cumulative_warning_limit": int(base.get("cumulative_warning_limit") or 3),
+        "dismissal_track": base.get("dismissal_track"),
+    }
+
     if es == "withdrawn":
-        return {"code": "withdrawn", "label": "سحب ملف"}
+        return {"code": "withdrawn", "label": "سحب ملف", **counts}
     if es == "suspended":
-        return {"code": "suspended", "label": "إيقاف قيد"}
+        return {"code": "suspended", "label": "إيقاف قيد", **counts}
     if es == "graduated":
-        return {"code": "graduated", "label": "خريج"}
-    return academic_status
+        return {"code": "graduated", "label": "خريج", **counts}
+    return base
+
+
+def _status_payload(status: dict) -> dict:
+    """حقول الحالة الأكاديمية المشتركة في تقارير الأداء."""
+    return {
+        "status_code": status.get("code"),
+        "status_label": status.get("label") or "",
+        "semester_warning_count": int(status.get("semester_warning_count") or 0),
+        "cumulative_warning_count": int(status.get("cumulative_warning_count") or 0),
+        "semester_warning_limit": int(status.get("semester_warning_limit") or 4),
+        "cumulative_warning_limit": int(status.get("cumulative_warning_limit") or 3),
+        "dismissal_track": status.get("dismissal_track"),
+        "internal_transfer_semester_reset": bool(status.get("internal_transfer_semester_reset")),
+    }
 
 
 def _parse_csv_set(value: str) -> set[str]:
@@ -384,12 +550,14 @@ def _build_filter_summary_ar(
     parts = []
     status_labels = {
         "good": "سليم أكاديمياً",
-        "warning_1": "إنذار أول",
-        "warning_2": "إنذار ثانٍ",
-        "warning_3": "أكثر من إنذارين",
+        "warning_1": "إنذار (1)",
+        "warning_2": "إنذار (2)",
+        "warning_3": "إنذار (3)",
+        "dismissal_risk": "معرّض للفصل",
         "no_data": "لا توجد بيانات درجات",
         "withdrawn": "سحب ملف (حالة قيد)",
         "suspended": "إيقاف قيد (حالة قيد)",
+        "graduated": "خريج",
     }
     if status_codes:
         parts.append("الحالة الظاهرة في التقرير: " + "، ".join(sorted(status_labels.get(s, s) for s in status_codes)))
@@ -474,6 +642,8 @@ def _build_performance_export_rows(conn) -> list[dict]:
         sem_gpas = tr.get("semester_gpas", {}) or {}
         cumulative_gpa = tr.get("cumulative_gpa", 0.0)
         completed_units = int(tr.get("completed_units") or 0)
+        run_cgpa = tr.get("semester_cumulative_gpas") or {}
+        transcript = tr.get("transcript") or {}
 
         last_semester = ordered[-1] if len(ordered) >= 1 else ""
         prev_semester = ordered[-2] if len(ordered) >= 2 else ""
@@ -483,37 +653,43 @@ def _build_performance_export_rows(conn) -> list[dict]:
         prev_gpa = sem_gpas.get(prev_semester, None) if prev_semester else None
         third_gpa = sem_gpas.get(third_semester, None) if third_semester else None
 
-        status = _compute_status(ordered, sem_gpas, cumulative_gpa)
+        status = _compute_status(
+            ordered,
+            sem_gpas,
+            cumulative_gpa,
+            semester_cumulative_gpas=run_cgpa,
+            transcript=transcript,
+            transfer=tr.get("transfer") or {},
+            equated_semesters=tr.get("equated_semesters") or [],
+        )
         status = _override_status_by_enrollment(enrollment_status, status)
 
         exc_info = exceptions_map.get(sid)
         has_extra = bool(exc_info and exc_info["is_active"])
         extra_note = exc_info["note"] if exc_info else ""
 
-        data_rows.append(
-            {
-                "student_id": sid,
-                "student_name": name,
-                "join_year": join_year,
-                "enrollment_status": enrollment_status,
-                "status_changed_at": status_changed_at,
-                "status_reason": status_reason,
-                "status_changed_term": status_changed_term,
-                "status_changed_year": status_changed_year,
-                "last_semester": last_semester,
-                "last_semester_gpa": last_gpa,
-                "prev_semester": prev_semester,
-                "prev_semester_gpa": prev_gpa,
-                "third_semester": third_semester,
-                "third_semester_gpa": third_gpa,
-                "cumulative_gpa": cumulative_gpa,
-                "completed_units": completed_units,
-                "status_code": status["code"],
-                "status_label": status["label"],
-                "extra_chance": has_extra,
-                "extra_chance_note": extra_note or "",
-            }
-        )
+        row = {
+            "student_id": sid,
+            "student_name": name,
+            "join_year": join_year,
+            "enrollment_status": enrollment_status,
+            "status_changed_at": status_changed_at,
+            "status_reason": status_reason,
+            "status_changed_term": status_changed_term,
+            "status_changed_year": status_changed_year,
+            "last_semester": last_semester,
+            "last_semester_gpa": last_gpa,
+            "prev_semester": prev_semester,
+            "prev_semester_gpa": prev_gpa,
+            "third_semester": third_semester,
+            "third_semester_gpa": third_gpa,
+            "cumulative_gpa": cumulative_gpa,
+            "completed_units": completed_units,
+            "extra_chance": has_extra,
+            "extra_chance_note": extra_note or "",
+        }
+        row.update(_status_payload(status))
+        data_rows.append(row)
     return data_rows
 
 
@@ -671,6 +847,12 @@ def performance_report():
 
     with get_connection() as conn:
         cur = conn.cursor()
+        try:
+            from backend.services.academic_rules import _ensure_default_rules
+
+            _ensure_default_rules(conn)
+        except Exception:
+            pass
 
         term_name, term_year = get_current_term(conn=conn)
         current_term = f"{(term_name or '').strip()} {(term_year or '').strip()}".strip()
@@ -777,6 +959,8 @@ def performance_report():
             sem_units = data.get("semester_completed_units", {}) or {}
             cumulative_gpa = data.get("cumulative_gpa", 0.0)
             completed_units = int(data.get("completed_units") or 0)
+            run_cgpa = data.get("semester_cumulative_gpas") or {}
+            transcript = data.get("transcript") or {}
 
             last_semester = ordered[-1] if len(ordered) >= 1 else ""
             prev_semester = ordered[-2] if len(ordered) >= 2 else ""
@@ -786,7 +970,15 @@ def performance_report():
             prev_gpa = sem_gpas.get(prev_semester, None) if prev_semester else None
             third_gpa = sem_gpas.get(third_semester, None) if third_semester else None
 
-            status = _compute_status(ordered, sem_gpas, cumulative_gpa)
+            status = _compute_status(
+                ordered,
+                sem_gpas,
+                cumulative_gpa,
+                semester_cumulative_gpas=run_cgpa,
+                transcript=transcript,
+                transfer=data.get("transfer") or {},
+                equated_semesters=data.get("equated_semesters") or [],
+            )
             status = _override_status_by_enrollment(enrollment_status, status)
 
             exc_info = exceptions_map.get(sid)
@@ -836,12 +1028,11 @@ def performance_report():
                     "current_term_units": current_term_units,
                     "cumulative_gpa": cumulative_gpa,
                     "completed_units": completed_units,
-                    "status_code": status["code"],
-                    "status_label": status["label"],
                     "extra_chance": has_extra,
                     "extra_chance_note": extra_note or "",
                 }
             )
+            results[-1].update(_status_payload(status))
 
     semester_top = _rank_semester_honors(
         results,
@@ -971,7 +1162,15 @@ def performance_status(student_id: str):
         cumulative_gpa = data.get("cumulative_gpa", 0.0)
         completed_units = int(data.get("completed_units") or 0)
 
-        status = _compute_status(ordered, sem_gpas, cumulative_gpa)
+        status = _compute_status(
+            ordered,
+            sem_gpas,
+            cumulative_gpa,
+            semester_cumulative_gpas=data.get("semester_cumulative_gpas") or {},
+            transcript=data.get("transcript") or {},
+            transfer=data.get("transfer") or {},
+            equated_semesters=data.get("equated_semesters") or [],
+        )
 
         enrollment_status = "active"
         if has_enrollment_status:
@@ -995,17 +1194,15 @@ def performance_status(student_id: str):
         has_extra = bool(exc_row and exc_row[3])
         extra_note = exc_row[2] if exc_row else ""
 
-    return jsonify(
-        {
-            "student_id": sid,
-            "status_code": status["code"],
-            "status_label": status["label"],
-            "cumulative_gpa": cumulative_gpa,
-            "completed_units": completed_units,
-            "extra_chance": has_extra,
-            "extra_chance_note": extra_note or "",
-        }
-    )
+    payload = {
+        "student_id": sid,
+        "cumulative_gpa": cumulative_gpa,
+        "completed_units": completed_units,
+        "extra_chance": has_extra,
+        "extra_chance_note": extra_note or "",
+    }
+    payload.update(_status_payload(status))
+    return jsonify(payload)
 
 
 @performance_bp.route("/extra_chance", methods=["POST"])

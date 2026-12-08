@@ -23,6 +23,7 @@ html.nav-shell-student-pending .app-navbar .navbar-nav > .nav-item:not(#navStude
 .nav-shell-student #navInsMyAttendanceWrap,
 .nav-shell-student #navInsScheduleWrap,
 .nav-shell-student #navInsCalendarWrap,
+.nav-shell-student #navInsDeptExamsWrap,
 .nav-shell-student #navInsMidtermsWrap,
 .nav-shell-student #navInsFinalsWrap,
 .nav-shell-student #navInsAttendanceWrap,
@@ -37,7 +38,7 @@ html.nav-shell-student-pending .app-navbar .navbar-nav > .nav-item:not(#navStude
 .nav-shell-student #navStudentMoreWrap { display: list-item !important; }
 
 /* navShellInstructorCritical */
-html.nav-shell-instructor-pending .app-navbar .navbar-nav > .nav-item:not(#navMyCoursesWrap):not(#navInstructorGradeDraftsWrap):not(#navInsLibraryWrap):not(#navInsQualityHubWrap):not(#navInsIloCatalogWrap):not(#navInstructorRowBreak):not(#navInsMyScheduleWrap):not(#navInsMyExamsWrap):not(#navInsMyAttendanceWrap):not(#navInsCalendarWrap):not(#navInsMidtermsWrap):not(#navInsFinalsWrap):not(#navInsAttendanceWrap):not(#navInsSupervisorWrap):not(#navInsQualityAssistantWrap):not(#navInsStudentLoWrap):not(#navArchivesMenuWrap),
+html.nav-shell-instructor-pending .app-navbar .navbar-nav > .nav-item:not(#navMyCoursesWrap):not(#navInstructorGradeDraftsWrap):not(#navInsLibraryWrap):not(#navInsQualityHubWrap):not(#navInsIloCatalogWrap):not(#navInstructorRowBreak):not(#navInsMyScheduleWrap):not(#navInsMyExamsWrap):not(#navInsMyAttendanceWrap):not(#navInsCalendarWrap):not(#navInsDeptExamsWrap):not(#navInsAttendanceWrap):not(#navInsSupervisorWrap):not(#navInsQualityAssistantWrap):not(#navInsStudentLoWrap):not(#navArchivesMenuWrap),
 .nav-shell-instructor #navDashboardWrap,
 .nav-shell-instructor #navStudentAffairsWrap,
 .nav-shell-instructor #navAcademicRecordsMenuWrap,
@@ -82,8 +83,7 @@ html.nav-shell-instructor-pending .app-navbar .navbar-nav > .nav-item:not(#navMy
 .nav-shell-instructor #navInsMyExamsWrap,
 .nav-shell-instructor #navInsMyAttendanceWrap,
 .nav-shell-instructor #navInsCalendarWrap,
-.nav-shell-instructor #navInsMidtermsWrap,
-.nav-shell-instructor #navInsFinalsWrap,
+.nav-shell-instructor #navInsDeptExamsWrap,
 .nav-shell-instructor #navInsAttendanceWrap {
   display: list-item !important;
 }
@@ -123,6 +123,7 @@ html.nav-shell-supervisor-pending .app-navbar .navbar-nav > .nav-item:not(#navSu
 .nav-shell-supervisor #navInsMyAttendanceWrap,
 .nav-shell-supervisor #navInsScheduleWrap,
 .nav-shell-supervisor #navInsCalendarWrap,
+.nav-shell-supervisor #navInsDeptExamsWrap,
 .nav-shell-supervisor #navInsMidtermsWrap,
 .nav-shell-supervisor #navInsFinalsWrap,
 .nav-shell-supervisor #navInsAttendanceWrap,

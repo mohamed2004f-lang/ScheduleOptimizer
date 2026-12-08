@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>دليل المقررات</title>
+  <link href="/static/vendor/bootstrap/bootstrap.rtl.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css">
+  <style>
+    .cat-browse { --cb-ink:#0f2744; --cb-muted:#5b6b7c; --cb-line:#d7dee8; --cb-soft:#f4f7fb; --cb-accent:#003366; }
+    .cat-browse .page-subtitle { color: var(--cb-muted); }
+    .cat-browse-subnav a.active { background: var(--cb-accent); color:#fff !important; border-color: var(--cb-accent); }
+    .cat-browse-hero {
+      border: 1px solid var(--cb-line); border-radius: .85rem; background:
+        linear-gradient(135deg, #f7fafc 0%, #eef4fa 55%, #e8eef6 100%);
+      padding: 1rem 1.15rem; margin-bottom: 1rem;
+    }
+    .cat-browse-hero h1 { color: var(--cb-ink); letter-spacing: -.01em; }
+    .cat-stat {
+      display:inline-flex; align-items:center; gap:.35rem;
+      padding:.28rem .7rem; border-radius:.45rem; background:#fff;
+      border:1px solid var(--cb-line); font-size:.8rem; color:var(--cb-ink); font-weight:700;
+    }
+    .cat-filter-pill {
+      border:1px solid var(--cb-line); background:#fff; color:var(--cb-ink);
+      border-radius:999px; padding:.28rem .85rem; font-size:.8rem; font-weight:700;
+    }
+    .cat-filter-pill.active { background:var(--cb-accent); color:#fff; border-color:var(--cb-accent); }
+    .cat-course-card {
+      border:1px solid var(--cb-line); border-radius:.75rem; background:#fff;
+      padding:.9rem 1rem; height:100%;
+      transition: border-color .15s ease, box-shadow .15s ease;
+    }
+    .cat-course-card:hover { border-color:#9eb3cb; box-shadow:0 4px 14px rgba(15,39,68,.07); }
+    .cat-course-code { font-family: ui-monospace, Menlo, Consolas, monospace; color:#334155; }
+    .cat-prereq-chip {
+      display:inline-flex; padding:.15rem .5rem; border-radius:.35rem;
+      background:var(--cb-soft); border:1px solid var(--cb-line);
+      font-size:.72rem; color:#334155; margin:.1rem;
+    }
+    .cat-empty { color:var(--cb-muted); padding:2rem 1rem; text-align:center; }
+  </style>
+</head>
+<body>
+  {% include "base_nav.html" %}
+  <main class="container-main container-1100 theme-formal cat-browse">
+    <div class="cat-browse-hero">
+      <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+        <div>
+          <h1 class="page-title h4 mb-1">دليل المقررات</h1>
+          <p class="page-subtitle mb-2 mb-md-3">استعراض مقررات القسم: الرمز، الوحدات، النوع، والمتطلبات السابقة — للقراءة فقط</p>
+          {% set active = 'courses' %}
+          {% include "partials/catalog_browse_subnav.html" %}
+          <div class="d-flex flex-wrap gap-1 mt-1" id="coursesStats"></div>
+        </div>
+        <button type="button" class="btn btn-outline-info btn-sm" onclick="PageGuide.open()">دليل الاستخدام</button>
+      </div>
+    </div>
+
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+      <input id="filterInput" class="form-control form-control-sm" style="max-width:280px" placeholder="ابحث بالاسم أو الرمز…">
+      <div class="d-flex flex-wrap gap-1" id="typeFilters">
+        <button type="button" class="cat-filter-pill active" data-type="">الكل</button>
+        <button type="button" class="cat-filter-pill" data-type="required">إجباري</button>
+        <button type="button" class="cat-filter-pill" data-type="elective_major">اختياري تخصصي</button>
+        <button type="button" class="cat-filter-pill" data-type="elective_free">اختياري حر</button>
+      </div>
+    </div>
+
+    <div id="coursesGrid" class="row g-3"></div>
+    <div id="coursesEmpty" class="cat-empty d-none">لا توجد مقررات مطابقة.</div>
+  </main>
+
+<script>
+let ALL = [];
+let PREREQS_BY = {};
+let TYPE_FILTER = '';
+
+function esc(s){ return String(s||'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'); }
+function catLabel(c){
+  if(c==='elective_major') return 'اختياري تخصصي';
+  if(c==='elective_free') return 'اختياري حر';
+  return 'إجباري';
+}
+function assessLabel(t){
+  if(t==='practical') return 'عملي';
+  if(t==='training') return 'تدريب';
+  return 'نظري';
+}
+function kindBadge(c){
+  const k = c.course_kind || 'department';
+  if(k==='college_general') return '<span class="badge text-bg-secondary">اتجاه عام</span>';
+  if(k==='shared') return '<span class="badge text-bg-info">مشترك كلية</span>';
+  return '';
+}
+
+async function boot(){
+  const [cr, pr] = await Promise.all([
+    fetch('/courses/list').then(r=>r.json()).catch(()=>[]),
+    fetch('/courses/prereqs/list').then(r=>r.json()).catch(()=>[]),
+  ]);
+  ALL = (Array.isArray(cr)?cr:[]).filter(c => Number(c.is_archived||0)!==1);
+  PREREQS_BY = {};
+  (Array.isArray(pr)?pr:[]).forEach(row=>{
+    const k = row.course_name||'';
+    if(!k) return;
+    (PREREQS_BY[k] ||= []).push(row.required_course_name||'');
+  });
+  const req = ALL.filter(c=> (c.category||'required')==='required').length;
+  const em = ALL.filter(c=> c.category==='elective_major').length;
+  const ef = ALL.filter(c=> c.category==='elective_free').length;
+  document.getElementById('coursesStats').innerHTML = `
+    <span class="cat-stat">الإجمالي: ${ALL.length}</span>
+    <span class="cat-stat">إجباري: ${req}</span>
+    <span class="cat-stat">اختياري تخصصي: ${em}</span>
+    <span class="cat-stat">اختياري حر: ${ef}</span>`;
+  render();
+}
+
+function filtered(){
+  const q = (document.getElementById('filterInput')?.value||'').trim().toLowerCase();
+  return ALL.filter(c=>{
+    if(TYPE_FILTER && (c.category||'required') !== TYPE_FILTER) return false;
+    if(!q) return true;
+    const code = (c.display_code||c.dept_plan_code||c.course_code||'').toLowerCase();
+    return (c.course_name||'').toLowerCase().includes(q) || code.includes(q);
+  });
+}
+
+function render(){
+  const list = filtered();
+  const grid = document.getElementById('coursesGrid');
+  const empty = document.getElementById('coursesEmpty');
+  grid.innerHTML = '';
+  if(!list.length){ empty.classList.remove('d-none'); return; }
+  empty.classList.add('d-none');
+  list.forEach(c=>{
+    const name = c.course_name||'';
+    const code = c.display_code||c.dept_plan_code||c.course_code||'—';
+    const units = (typeof c.units==='number'?c.units:(c.units||0));
+    const reqs = (PREREQS_BY[name]||[]).filter(Boolean);
+    const mapHref = '/prereqs_flowchart?course=' + encodeURIComponent(name);
+    const col = document.createElement('div');
+    col.className = 'col-12 col-md-6 col-lg-4';
+    col.innerHTML = `
+      <article class="cat-course-card">
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+          <div>
+            <div class="fw-bold" style="color:#0f2744">${esc(name)}</div>
+            <div class="cat-course-code small" dir="ltr">${esc(code)}</div>
+          </div>
+          ${kindBadge(c)}
+        </div>
+        <div class="d-flex flex-wrap gap-1 mb-2">
+          <span class="badge text-bg-light border">${esc(catLabel(c.category))}</span>
+          <span class="badge text-bg-light border">${units} وحدة</span>
+          <span class="badge text-bg-light border">${esc(assessLabel(c.assessment_type))}</span>
+          <span class="badge text-bg-light border" dir="ltr">${esc((c.coursework_weight??10)+'/'+(c.midterm_weight??30)+'/'+(c.final_exam_weight??60))}</span>
+        </div>
+        <div class="small text-muted mb-1">المتطلبات السابقة</div>
+        <div class="mb-2">
+          ${reqs.length ? reqs.map(r=>`<span class="cat-prereq-chip">${esc(r)}</span>`).join('') : '<span class="text-muted small">لا متطلبات</span>'}
+        </div>
+        <a class="btn btn-sm btn-outline-primary" href="${mapHref}">عرض على الخريطة</a>
+      </article>`;
+    grid.appendChild(col);
+  });
+}
+
+document.getElementById('filterInput')?.addEventListener('input', render);
+document.getElementById('typeFilters')?.addEventListener('click', (e)=>{
+  const btn = e.target.closest('[data-type]');
+  if(!btn) return;
+  TYPE_FILTER = btn.getAttribute('data-type')||'';
+  document.querySelectorAll('#typeFilters .cat-filter-pill').forEach(b=> b.classList.toggle('active', b===btn));
+  render();
+});
+boot();
+</script>
+</body>
+</html>

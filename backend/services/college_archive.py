@@ -24,7 +24,19 @@ from backend.services.archive_shares import SOURCE_COLLEGE, user_can_read_shared
 from backend.services.quality_metrics import _row_val, term_label_from_conn
 
 ALLOWED_EXTENSIONS = frozenset(
-    {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".png", ".jpg", ".jpeg", ".webp", ".txt"}
+    {
+        ".pdf",
+        ".doc",
+        ".docx",
+        ".xls",
+        ".xlsx",
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".webp",
+        ".txt",
+        ".zip",
+    }
 )
 MAX_FILE_BYTES = 15 * 1024 * 1024
 

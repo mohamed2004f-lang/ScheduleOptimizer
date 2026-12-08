@@ -5,7 +5,8 @@
 {% macro open_text_block(title, rows) %}
   {% if rows %}
   <h4>{{ title }}</h4>
-  {# تنسيق 1: مع الأسماء — جدول مراجعة داخلية #}
+  {# تنسيق 1: مع الأسماء — للأدمن الرئيسي فقط (لا يُرسل HTML لباقي الأدوار) #}
+  {% if not preview_hide_names_toggle %}
   <div class="open-text-named">
     <table class="open-text-table">
       <thead><tr><th class="so-w-28p">الاسم</th><th>النص</th></tr></thead>
@@ -19,6 +20,7 @@
       </tbody>
     </table>
   </div>
+  {% endif %}
   {# تنسيق 2: بدون أسماء — قائمة مرقّمة لشواهد الاعتماد #}
   <div class="open-text-anon">
     <ol class="open-text-quotes">

@@ -27,7 +27,11 @@ BASELINE_DRAFT = "draft"
 BASELINE_PENDING = "pending_hod"
 BASELINE_APPROVED = "approved"
 BASELINE_SUPERSEDED = "superseded"
-INCOMPLETE_PCT_THRESHOLD = 50.0  # ما لم يُنجز = نسبة أقل من 50%
+# مفردة غير منجزة بالكامل → تتطلب سبباً من الأستاذ (أي نسبة أقل من 100%)
+INCOMPLETE_PCT_THRESHOLD = 100.0
+# حد متابعة رئيس القسم للتقرير الجزئي فقط؛ النهائي بلا حد (0 = عرض النسبة كما هي)
+DEFAULT_PARTIAL_MIN_PCT = 40.0
+DEFAULT_FINAL_MIN_PCT = 0.0
 MIN_BOOK_REFERENCES = 2
 REF_TYPE_BOOK = "book"
 
@@ -39,6 +43,15 @@ def _now_iso() -> str:
 def _current_semester_label(conn) -> str:
     tname, tyear = get_current_term(conn=conn)
     return f"{(tname or '').strip()} {(tyear or '').strip()}".strip()
+
+
+def _semester_for_teaching_group(conn, group: dict | None) -> str:
+    """فصل مجموعة التدريس أولاً — لا نفرض فصل النظام الحالي إن اختلف."""
+    if group:
+        sem = str(group.get("semester") or "").strip()
+        if sem:
+            return sem
+    return _current_semester_label(conn)
 
 
 def _row_dict(row) -> dict:
@@ -151,8 +164,8 @@ def ensure_course_delivery_schema(conn) -> None:
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             department_id INTEGER,
             semester_label TEXT DEFAULT '',
-            partial_min_pct REAL NOT NULL DEFAULT 50,
-            final_min_pct REAL NOT NULL DEFAULT 80,
+            partial_min_pct REAL NOT NULL DEFAULT 40,
+            final_min_pct REAL NOT NULL DEFAULT 0,
             updated_by TEXT DEFAULT '',
             updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
             UNIQUE (department_id, semester_label)
@@ -280,6 +293,19 @@ def ensure_course_delivery_schema(conn) -> None:
             )
     except Exception:
         pass
+    try:
+        # مواءمة السياسات القديمة (50/80) مع المعيار التشغيلي: جزئي 40 — نهائي بلا حد
+        cur.execute(
+            """
+            UPDATE grade_gate_policies
+            SET partial_min_pct = ?, final_min_pct = ?
+            WHERE COALESCE(partial_min_pct, 50) = 50
+              AND COALESCE(final_min_pct, 80) = 80
+            """,
+            (DEFAULT_PARTIAL_MIN_PCT, DEFAULT_FINAL_MIN_PCT),
+        )
+    except Exception:
+        pass
     _ensure_grade_drafts_phase_unique(conn)
     conn.commit()
 
@@ -336,11 +362,22 @@ def get_gate_policy(conn, department_id: int | None, semester: str) -> dict:
             (semester,),
         ).fetchone()
     if not row:
-        return {"partial_min_pct": 50.0, "final_min_pct": 80.0}
+        return {
+            "partial_min_pct": DEFAULT_PARTIAL_MIN_PCT,
+            "final_min_pct": DEFAULT_FINAL_MIN_PCT,
+        }
     d = _row_dict(row)
+    try:
+        partial = float(d.get("partial_min_pct"))
+    except (TypeError, ValueError):
+        partial = DEFAULT_PARTIAL_MIN_PCT
+    try:
+        final = float(d.get("final_min_pct"))
+    except (TypeError, ValueError):
+        final = DEFAULT_FINAL_MIN_PCT
     return {
-        "partial_min_pct": float(d.get("partial_min_pct") or 50),
-        "final_min_pct": float(d.get("final_min_pct") or 80),
+        "partial_min_pct": partial if d.get("partial_min_pct") is not None else DEFAULT_PARTIAL_MIN_PCT,
+        "final_min_pct": final if d.get("final_min_pct") is not None else DEFAULT_FINAL_MIN_PCT,
     }
 
 
@@ -378,17 +415,19 @@ def get_active_baseline(conn, course_name: str) -> dict | None:
 
 
 def list_incomplete_topics(items: list[dict], topics_by_id: dict[int, dict] | None = None) -> list[dict]:
-    """مفردات نسبة إنجازها أقل من 50%."""
+    """مفردات غير منجزة بالكامل (نسبة < 100% أو بلا نسبة) — تتطلب سبباً."""
     out = []
     for it in items or []:
         pct = it.get("completion_pct")
-        if pct is None:
-            continue
-        try:
-            pct_f = float(pct)
-        except (TypeError, ValueError):
-            continue
-        if pct_f >= INCOMPLETE_PCT_THRESHOLD:
+        pct_f: float | None
+        if pct is None or pct == "":
+            pct_f = None
+        else:
+            try:
+                pct_f = float(pct)
+            except (TypeError, ValueError):
+                pct_f = None
+        if pct_f is not None and pct_f >= INCOMPLETE_PCT_THRESHOLD:
             continue
         tid = int(it.get("topic_id") or 0)
         title = (it.get("topic_title") or "").strip()
@@ -481,7 +520,10 @@ def validate_quality_report_for_submit(rep: dict, *, require_books: bool = True,
     for it in incomplete:
         if not (it.get("incomplete_reason") or "").strip():
             title = it.get("topic_title") or f"#{it.get('topic_id')}"
-            return f"أدخل سبب عدم الإنجاز للمفردة «{title}» (نسبة أقل من {int(INCOMPLETE_PCT_THRESHOLD)}%)"
+            return (
+                f"أدخل سبب عدم إنجاز المفردة «{title}» "
+                f"(المطلوب إنجاز جميع المفردات؛ أي نسبة أقل من {int(INCOMPLETE_PCT_THRESHOLD)}% تحتاج سبباً)"
+            )
     for ex in rep.get("extra_topics") or []:
         if (ex.get("title") or "").strip() and not (ex.get("reason") or "").strip():
             return f"برّر أهمية المفردة خارج المقرر: «{(ex.get('title') or '').strip()}»"
@@ -629,8 +671,11 @@ def _phase_analysis_bits(rep: dict | None, *, phase_label: str, follow_min: floa
     bits.append(f"تقرير {phase_label}: {st}" + (f" — نسبة {ov}%" if ov is not None else ""))
     incomplete = rep.get("incomplete_topics") or []
     if incomplete:
-        bits.append(f"فجوات إنجاز (أقل من {int(INCOMPLETE_PCT_THRESHOLD)}٪) في {phase_label}: {len(incomplete)} مفردة.")
-    if ov is not None and float(ov) < float(follow_min):
+        bits.append(
+            f"مفردات غير منجزة بالكامل (أقل من {int(INCOMPLETE_PCT_THRESHOLD)}٪) في {phase_label}: "
+            f"{len(incomplete)} مفردة."
+        )
+    if follow_min and ov is not None and float(ov) < float(follow_min):
         bits.append(f"النسبة دون حد متابعة {phase_label} ({follow_min}٪) — للمتابعة الإدارية فقط.")
     books = int(rep.get("book_reference_count") or 0)
     if books < MIN_BOOK_REFERENCES:
@@ -672,7 +717,7 @@ def build_executive_summary_lines(
             bit += f" — نسبة الإنجاز {ov}%"
         lines.append(bit)
         gaps = len(primary.get("incomplete_topics") or [])
-        lines.append(f"فجوات أقل من {int(INCOMPLETE_PCT_THRESHOLD)}٪: {gaps} مفردة.")
+        lines.append(f"مفردات غير منجزة بالكامل (< {int(INCOMPLETE_PCT_THRESHOLD)}٪): {gaps} مفردة.")
         books = int(primary.get("book_reference_count") or 0)
         lines.append(f"كتب مرجعية: {books}/{MIN_BOOK_REFERENCES}.")
         follow = (
@@ -680,10 +725,16 @@ def build_executive_summary_lines(
             if primary_phase == PHASE_FINAL
             else policy.get("partial_min_pct")
         )
-        if ov is not None and follow is not None and float(ov) < float(follow):
-            lines.append(f"دون حد المتابعة ({follow}٪).")
+        try:
+            follow_f = float(follow) if follow is not None else 0.0
+        except (TypeError, ValueError):
+            follow_f = 0.0
+        if follow_f <= 0:
+            lines.append("لا حد متابعة لهذا التقرير — تُعرض النسبة كما هي.")
+        elif ov is not None and float(ov) < follow_f:
+            lines.append(f"دون حد المتابعة ({follow_f}٪).")
         else:
-            lines.append(f"ضمن/فوق حد المتابعة ({follow}٪)." if follow is not None else "")
+            lines.append(f"ضمن/فوق حد المتابعة ({follow_f}٪).")
     else:
         lines.append("لم يُنشأ تقرير جزئي أو نهائي بعد.")
     p_st = report_status_label_ar(partial.get("status")) if partial else "غير موجود"
@@ -720,7 +771,7 @@ def build_operational_recommendations(
             hint = (" — منها: " + "؛ ".join(titles)) if titles else ""
             recs.append(
                 f"معالجة فجوات إنجاز تقرير {phase_label} "
-                f"({len(incomplete)} مفردة دون {int(INCOMPLETE_PCT_THRESHOLD)}٪){hint} "
+                f"({len(incomplete)} مفردة غير منجزة بالكامل){hint} "
                 "بإعادة جدولة أو جلسة تعويضية مع توثيق السبب."
             )
         ov = rep.get("overall_pct")
@@ -762,7 +813,7 @@ def build_course_report_view(
     g = tg.get_teaching_group(conn, tgid)
     if not g:
         return None
-    sem = (semester or "").strip() or _current_semester_label(conn)
+    sem = (semester or "").strip() or _semester_for_teaching_group(conn, g)
     cn = (g.get("course_name") or "").strip()
     dept_id = int(g.get("department_id") or 0) or None
     policy = get_gate_policy(conn, dept_id, sem)
@@ -2039,8 +2090,8 @@ def api_report_get():
         from backend.services import teaching_groups as tg
         from backend.services.course_pages import delivery_source_bundle
 
-        sem = _current_semester_label(conn)
         g = tg.get_teaching_group(conn, tgid)
+        sem = _semester_for_teaching_group(conn, g)
         cn = (g.get("course_name") or "").strip() if g else ""
         iid = session.get("instructor_id")
         try:
@@ -2133,12 +2184,13 @@ def api_report_save():
             iid_i = int(instructor_id) if instructor_id else int(g.get("instructor_id") or 0)
         except (TypeError, ValueError):
             iid_i = int(g.get("instructor_id") or 0) or None
+        sem = _semester_for_teaching_group(conn, g)
         page = delivery_source_bundle(
             conn,
             course_name=cn,
             teaching_group_id=tgid,
             instructor_id=iid_i,
-            semester=_current_semester_label(conn),
+            semester=sem,
         )
         if not page.get("ready_for_report"):
             return jsonify(
@@ -2170,7 +2222,6 @@ def api_report_save():
         # إن لم تُرسل مراجع، استخدم لقطة الصفحة
         if not references and page.get("references_parsed"):
             references = list(page["references_parsed"])
-        sem = _current_semester_label(conn)
         dept_id = int(g.get("department_id") or 0) or None
         policy = get_gate_policy(conn, dept_id, sem)
         cur = conn.cursor()
@@ -2282,7 +2333,11 @@ def api_report_submit(report_id: int):
         g = tg.get_teaching_group(conn, tgid)
         dept_id = int(g.get("department_id") or 0) if g else None
         policy = get_gate_policy(conn, dept_id, sem)
-        min_pct = policy["partial_min_pct"] if phase == PHASE_PARTIAL else policy["final_min_pct"]
+        # النهائي بلا حد متابعة (0) — تُعرض النسبة كما هي؛ الجزئي حدّه 40% افتراضياً
+        if phase == PHASE_FINAL:
+            min_pct = float(policy.get("final_min_pct") or 0)
+        else:
+            min_pct = float(policy.get("partial_min_pct") or DEFAULT_PARTIAL_MIN_PCT)
         overall = float(rep.get("overall_pct") or 0)
         require_books = phase == PHASE_FINAL
         err = validate_quality_report_for_submit(
@@ -2295,7 +2350,8 @@ def api_report_submit(report_id: int):
             return jsonify({"status": "error", "message": err}), 400
         now = _now_iso()
         # حالات المتابعة لرئيس القسم فقط — لا تفتح الدرجات
-        if overall >= min_pct:
+        # النهائي (حد 0): يُقبل الإرسال دون تبرير انخفاض النسبة
+        if min_pct <= 0 or overall >= min_pct:
             st = "auto_approved"
         else:
             if not reason:
@@ -2397,7 +2453,7 @@ def api_gate_status():
         g = tg.get_teaching_group(conn, tgid)
         if not g:
             return jsonify({"status": "error", "message": "not found"}), 404
-        sem = _current_semester_label(conn)
+        sem = _semester_for_teaching_group(conn, g)
         st = grade_draft_gate_status(
             conn,
             teaching_group_id=tgid,
@@ -2575,8 +2631,16 @@ def api_gate_policy():
             pol = get_gate_policy(conn, dept_id, sem)
             return jsonify({"status": "ok", "semester": sem, "department_id": dept_id, **pol}), 200
         data = request.get_json(force=True) or {}
-        partial_min = float(data.get("partial_min_pct") or 50)
-        final_min = float(data.get("final_min_pct") or 80)
+        partial_min = float(
+            data.get("partial_min_pct")
+            if data.get("partial_min_pct") is not None
+            else DEFAULT_PARTIAL_MIN_PCT
+        )
+        final_min = float(
+            data.get("final_min_pct")
+            if data.get("final_min_pct") is not None
+            else DEFAULT_FINAL_MIN_PCT
+        )
         actor = (session.get("user") or "").strip()
         now = _now_iso()
         cur = conn.cursor()
@@ -2617,7 +2681,11 @@ def api_hod_progress_board():
         )
         dept_id = None if college_wide else _delivery_department_scope_id(conn)
         rows = build_progress_board_rows(conn, semester=sem, department_id=dept_id)
-        low = sum(1 for r in rows if (r.get("overall_pct") is not None and float(r["overall_pct"]) < 50))
+        low = sum(
+            1
+            for r in rows
+            if (r.get("overall_pct") is not None and float(r["overall_pct"]) < INCOMPLETE_PCT_THRESHOLD)
+        )
         unlocked_partial = sum(1 for r in rows if r.get("partial_lock_open"))
         unlocked_final = sum(1 for r in rows if r.get("final_lock_open"))
     return jsonify({
@@ -2785,7 +2853,11 @@ def api_college_reports_overview():
         "summary": {
             "groups_total": len(rows),
             "departments": len(dept_summary),
-            "low_completion": sum(1 for r in rows if r.get("overall_pct") is not None and float(r["overall_pct"]) < 50),
+            "low_completion": sum(
+                1
+                for r in rows
+                if r.get("overall_pct") is not None and float(r["overall_pct"]) < INCOMPLETE_PCT_THRESHOLD
+            ),
             "missing_books": sum(1 for r in rows if not r.get("books_ok")),
         },
         "by_department": dept_summary,

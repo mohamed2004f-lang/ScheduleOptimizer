@@ -44,8 +44,7 @@
   {% include "survey_export_preview_controls.html" %}
   {% endif %}
 
-  <div class="cover-dept">{{ college_name_ar or 'كلية الهندسة' }}</div>
-  <h1>{{ title }}</h1>
+  {% include "survey_export_cover.html" %}
 
   <h2>بيانات التقرير</h2>
   {% if report.scope_note_ar %}
@@ -80,7 +79,9 @@
 
   <p class="footer-note">
     أُنشئ من منظومة الإدارة الأكاديمية — ضمان الجودة والاعتماد.
+    {% if not preview_hide_names_toggle %}
     <span class="open-text-named">وضع المراجعة الداخلية قد يعرض أسماء المستجيبين في النصوص الحرة.</span>
+    {% endif %}
     <span class="open-text-anon">هذا العرض يخفي الأسماء في النصوص الحرة (مناسب لشواهد الاعتماد).</span>
   </p>
 </body>

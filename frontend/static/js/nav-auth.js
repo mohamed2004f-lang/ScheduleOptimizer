@@ -51,7 +51,7 @@
     const INSTRUCTOR_FLAT_WRAP_IDS = [
       'navInsLibraryWrap', 'navInsMyContactWrap', 'navInsQualityHubWrap', 'navInsIloCatalogWrap', 'navInstructorRowBreak',
       'navInsMyScheduleWrap', 'navInsMyExamsWrap', 'navInsMyAttendanceWrap',
-      'navInsScheduleWrap', 'navInsCalendarWrap', 'navInsMidtermsWrap', 'navInsFinalsWrap',
+      'navInsScheduleWrap', 'navInsCalendarWrap', 'navInsDeptExamsWrap',
       'navInsAttendanceWrap', 'navInsSupervisorWrap', 'navInsQualityAssistantWrap', 'navInsStudentLoWrap',
     ];
 
@@ -62,27 +62,45 @@
       });
       const more = document.getElementById('navInstructorMoreWrap');
       if (more) { navHide(more); }
+      const insCat = document.getElementById('navInsCatalogWrap');
+      if (insCat) { navHide(insCat); }
     }
 
     function hideStudentNavShell() {
-      ['navStudentPortalWrap', 'navStudentRegistrationsWrap', 'navStudentMoreWrap'].forEach(id => {
+      ['navStudentPortalWrap', 'navStudentRegistrationsWrap', 'navStudentCatalogWrap', 'navStudentMoreWrap'].forEach(id => {
         const el = document.getElementById(id);
         if (el) { navHide(el); }
+      });
+    }
+
+    function revealCatalogBrowseNav() {
+      // قائمة الإدارة الثانوية — فقط للموظفين (رئيس قسم…)
+      const wrap = document.getElementById('navCatalogWrap');
+      if (wrap) navShow(wrap);
+      ['navCourses', 'navPrereqs', 'navPrereqsFlowchart'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) navShow(el);
+      });
+      [
+        'navCollegeCatalogCourses', 'navCollegeSharedCatalogCourses', 'navCollegeCatalogCoursesDivider',
+      ].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) navHide(el);
       });
     }
 
     function enforceStudentNavShell() {
       const hideIds = [
         'navDashboardWrap', 'navAnalyticsWrap', 'navStudentAffairsWrap', 'navAcademicRecordsMenuWrap', 'navDeptReportsMenuWrap',
-        'navPlanningMenuWrap', 'navCatalogWrap', 'navFacultySupervisionWrap',
+        'navPlanningMenuWrap', 'navFacultySupervisionWrap', 'navCatalogWrap',
         'navAdminSettingsWrap', 'navQualityAccreditationWrap', 'navArchivesMenuWrap',
-        'navMyCoursesWrap', 'navInstructorMoreWrap', 'navInstructorGradeDraftsWrap',
+        'navMyCoursesWrap', 'navInstructorMoreWrap', 'navInstructorGradeDraftsWrap', 'navInsCatalogWrap',
       ].concat(INSTRUCTOR_FLAT_WRAP_IDS);
       hideIds.forEach(id => {
         const el = document.getElementById(id);
         if (el) { navHide(el); }
       });
-      ['navStudentPortalWrap', 'navStudentRegistrationsWrap', 'navStudentMoreWrap'].forEach(id => {
+      ['navStudentPortalWrap', 'navStudentRegistrationsWrap', 'navStudentCatalogWrap', 'navStudentMoreWrap'].forEach(id => {
         const el = document.getElementById(id);
         if (el) { navShow(el); }
       });
@@ -97,7 +115,7 @@
       hideStudentNavShell();
       const hideIds = [
         'navDashboardWrap', 'navAnalyticsWrap', 'navStudentAffairsWrap', 'navAcademicRecordsMenuWrap', 'navDeptReportsMenuWrap',
-        'navPlanningMenuWrap', 'navCatalogWrap', 'navFacultySupervisionWrap',
+        'navPlanningMenuWrap', 'navFacultySupervisionWrap', 'navCatalogWrap',
         'navAdminSettingsWrap', 'navQualityAccreditationWrap',
         'navSupervisorPortalWrap', 'navSupervisorSurveysWrap',
         'navSupCollegeStoryWrap', 'navSupQualityReportWrap', 'navSupTranscriptWrap',
@@ -110,10 +128,10 @@
         if (el) { navHide(el); }
       });
       const showIds = [
-        'navMyCoursesWrap', 'navInstructorGradeDraftsWrap',
+        'navMyCoursesWrap', 'navInstructorGradeDraftsWrap', 'navInsCatalogWrap',
         'navInsLibraryWrap', 'navInsMyContactWrap', 'navInsQualityHubWrap', 'navInsIloCatalogWrap', 'navInstructorRowBreak',
         'navInsMyScheduleWrap', 'navInsMyExamsWrap', 'navInsMyAttendanceWrap',
-        'navInsCalendarWrap', 'navInsMidtermsWrap', 'navInsFinalsWrap',
+        'navInsCalendarWrap', 'navInsDeptExamsWrap',
         'navInsAttendanceWrap', 'navArchivesMenuWrap',
       ];
       showIds.forEach(id => {
@@ -137,7 +155,7 @@
       hideInstructorFlatNav();
       const hideIds = [
         'navDashboardWrap', 'navAnalyticsWrap', 'navStudentAffairsWrap', 'navAcademicRecordsMenuWrap', 'navDeptReportsMenuWrap',
-        'navPlanningMenuWrap', 'navCatalogWrap', 'navFacultySupervisionWrap',
+        'navPlanningMenuWrap', 'navFacultySupervisionWrap', 'navCatalogWrap',
         'navAdminSettingsWrap', 'navQualityAccreditationWrap', 'navArchivesMenuWrap',
         'navMyCoursesWrap', 'navInstructorMoreWrap', 'navInstructorGradeDraftsWrap',
         'navHodCourseDeliveryWrap',
@@ -146,6 +164,8 @@
         const el = document.getElementById(id);
         if (el) { navHide(el); }
       });
+      const wrapInsCat = document.getElementById('navInsCatalogWrap');
+      if (wrapInsCat) navShow(wrapInsCat);
       const SUPERVISOR_FLAT_WRAP_IDS = [
         'navSupervisorPortalWrap', 'navSupervisorSurveysWrap',
         'navSupQualityReportWrap', 'navSupTranscriptWrap',
@@ -212,6 +232,16 @@
       window.SO_AUTH = data;
       window.SO_CAPS = caps || null;
 
+      function syncSystemAlertsStrip() {
+        const strip = document.getElementById('appSystemAlerts');
+        if (!strip) return;
+        const anyVisible = Array.from(strip.querySelectorAll('.app-system-alert')).some(
+          (el) => !el.classList.contains('d-none')
+        );
+        strip.classList.toggle('is-empty', !anyVisible);
+        strip.hidden = !anyVisible;
+      }
+
       (function showMfaSoftNag() {
         const ban = document.getElementById('mfaSoftNagBanner');
         if (!ban) return;
@@ -220,22 +250,201 @@
         } else {
           ban.classList.add('d-none');
         }
+        syncSystemAlertsStrip();
       })();
 
-      fetch('/notifications/?unread=1', { credentials: 'include', cache: 'no-store' })
-        .then(r => r.json().catch(() => ({})))
-        .then(j => {
-          const n = Array.isArray(j.notifications) ? j.notifications.length : 0;
-          const badge = document.getElementById('navNotificationsBadge');
+      (function initNotificationsPanel() {
+        const wrap = document.getElementById('navNotificationsWrap');
+        const toggle = document.getElementById('navNotificationsTop');
+        const listEl = document.getElementById('navNotificationsList');
+        const badge = document.getElementById('navNotificationsBadge');
+        const markAllBtn = document.getElementById('navNotificationsMarkAll');
+        if (!wrap || !toggle || !listEl) return;
+
+        const PANEL_LIMIT = 8;
+        let cacheItems = [];
+        let loading = false;
+
+        function esc(s) {
+          return String(s == null ? '' : s)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+        }
+
+        function prettyDate(raw) {
+          const s = String(raw || '');
+          try {
+            const dt = s ? new Date(s) : null;
+            if (dt && !isNaN(dt.getTime())) {
+              return dt.toLocaleString('ar-LY', {
+                year: 'numeric', month: 'short', day: 'numeric',
+                hour: '2-digit', minute: '2-digit',
+              });
+            }
+          } catch (_) {}
+          return s ? s.replace('T', ' ').replace('Z', '').slice(0, 16) : '—';
+        }
+
+        function setBadge(count) {
           if (!badge) return;
-          if (n > 0) {
-            badge.textContent = String(n > 99 ? '99+' : n);
+          if (count > 0) {
+            badge.textContent = String(count > 99 ? '99+' : count);
             badge.classList.remove('d-none');
           } else {
             badge.classList.add('d-none');
           }
-        })
-        .catch(() => {});
+        }
+
+        function csrfHeaders() {
+          const h = { 'Content-Type': 'application/json' };
+          const token = (window.__CSRF_TOKEN__
+            || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
+            || '').trim();
+          if (token) {
+            h['X-CSRFToken'] = token;
+            h['X-CSRF-Token'] = token;
+          }
+          return h;
+        }
+
+        function renderList(items) {
+          cacheItems = Array.isArray(items) ? items : [];
+          const unread = cacheItems.filter((n) => !n.is_read).length;
+          setBadge(unread);
+          if (!cacheItems.length) {
+            listEl.innerHTML = '<div class="so-notif-panel__empty text-muted small">لا توجد إشعارات حالياً.</div>';
+            return;
+          }
+          const slice = cacheItems.slice(0, PANEL_LIMIT);
+          listEl.innerHTML = slice.map((n) => {
+            const unreadCls = n.is_read ? '' : ' is-unread';
+            const badgeHtml = n.is_read
+              ? ''
+              : '<span class="so-notif-item__badge">غير مقروء</span>';
+            return (
+              `<button type="button" class="so-notif-item${unreadCls}" data-notif-id="${esc(n.id)}" role="listitem">` +
+              `<p class="so-notif-item__title">${esc(n.title || 'إشعار')}</p>` +
+              `<p class="so-notif-item__body">${esc(n.body || '')}</p>` +
+              `<div class="so-notif-item__meta"><span dir="ltr">${esc(prettyDate(n.created_at))}</span>${badgeHtml}</div>` +
+              `</button>`
+            );
+          }).join('');
+        }
+
+        async function refreshBadgeOnly() {
+          try {
+            const r = await fetch('/notifications/?unread=1', { credentials: 'include', cache: 'no-store' });
+            const j = await r.json().catch(() => ({}));
+            const n = Array.isArray(j.notifications) ? j.notifications.length : 0;
+            setBadge(n);
+          } catch (_) {}
+        }
+
+        async function loadPanel({ force } = {}) {
+          if (loading) return;
+          if (!force && cacheItems.length) {
+            renderList(cacheItems);
+            return;
+          }
+          loading = true;
+          listEl.innerHTML = '<div class="so-notif-panel__empty text-muted small">جاري التحميل…</div>';
+          try {
+            const r = await fetch('/notifications/', { credentials: 'include', cache: 'no-store' });
+            const j = await r.json().catch(() => ({}));
+            if (!r.ok) {
+              listEl.innerHTML = '<div class="so-notif-panel__empty text-danger small">تعذر تحميل الإشعارات.</div>';
+              return;
+            }
+            renderList(Array.isArray(j.notifications) ? j.notifications : []);
+          } catch (_) {
+            listEl.innerHTML = '<div class="so-notif-panel__empty text-danger small">تعذر تحميل الإشعارات.</div>';
+          } finally {
+            loading = false;
+          }
+        }
+
+        async function markIdsRead(ids) {
+          const uniq = Array.from(new Set((ids || []).map((x) => Number(x)).filter((x) => x > 0)));
+          if (!uniq.length) return;
+          try {
+            await fetch('/notifications/mark_read', {
+              method: 'POST',
+              credentials: 'include',
+              headers: csrfHeaders(),
+              body: JSON.stringify({ ids: uniq }),
+            });
+          } catch (_) {}
+          cacheItems = cacheItems.map((n) => (
+            uniq.includes(Number(n.id)) ? Object.assign({}, n, { is_read: true }) : n
+          ));
+          renderList(cacheItems);
+        }
+
+        const menu = wrap.querySelector('.so-notif-panel');
+
+        function placeMobilePanel() {
+          if (!menu) return;
+          const isMobile = window.matchMedia('(max-width: 767.98px)').matches;
+          menu.classList.toggle('so-notif-panel--mobile', isMobile);
+          if (!isMobile) {
+            menu.style.top = '';
+            menu.style.left = '';
+            menu.style.right = '';
+            menu.style.width = '';
+            menu.style.maxWidth = '';
+            menu.style.transform = '';
+            menu.style.position = '';
+            return;
+          }
+          const rect = toggle.getBoundingClientRect();
+          const top = Math.min(
+            Math.round(rect.bottom + 8),
+            Math.max(56, window.innerHeight - 80)
+          );
+          menu.style.position = 'fixed';
+          menu.style.top = `${top}px`;
+          menu.style.left = '0.5rem';
+          menu.style.right = '0.5rem';
+          menu.style.width = 'auto';
+          menu.style.maxWidth = 'none';
+          menu.style.transform = 'none';
+        }
+
+        toggle.addEventListener('show.bs.dropdown', () => {
+          loadPanel({ force: true });
+          placeMobilePanel();
+        });
+        toggle.addEventListener('shown.bs.dropdown', placeMobilePanel);
+        window.addEventListener('resize', () => {
+          if (toggle.getAttribute('aria-expanded') === 'true') placeMobilePanel();
+        });
+
+        listEl.addEventListener('click', (ev) => {
+          const btn = ev.target.closest('[data-notif-id]');
+          if (!btn) return;
+          const id = Number(btn.getAttribute('data-notif-id'));
+          if (!id) return;
+          markIdsRead([id]);
+        });
+
+        if (markAllBtn) {
+          markAllBtn.addEventListener('click', async (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            const ids = cacheItems.filter((n) => !n.is_read).map((n) => n.id);
+            if (!ids.length) {
+              await loadPanel({ force: true });
+              return;
+            }
+            await markIdsRead(ids);
+          });
+        }
+
+        refreshBadgeOnly();
+      })();
 
       // إخفاء بعض الروابط — يُفضّل capabilities من الخادم؛ احتياطياً منطق الأدوار القديم
       let navUsers = false, navSup = false, navRules = false, navCollegeCatalog = false, navCollegeSharedCatalog = false;
@@ -627,9 +836,11 @@
       if (elArchiveScheduleVersions) navSetVisible(elArchiveScheduleVersions, showScheduleVersions);
       const elArchiveExamScheduleVersions = document.getElementById('navArchiveExamScheduleVersions');
       if (elArchiveExamScheduleVersions) navSetVisible(elArchiveExamScheduleVersions, showExamArch);
+      const elArchiveTermClosure = document.getElementById('navArchiveTermClosure');
+      if (elArchiveTermClosure) navSetVisible(elArchiveTermClosure, showTermClosure);
       const elArchivesOpsDivider = document.getElementById('navArchivesOpsDivider');
       const elArchivesOpsHeader = document.getElementById('navArchivesOpsHeader');
-      const showArchivesOps = !!(showScheduleVersions || showExamArch);
+      const showArchivesOps = !!(showScheduleVersions || showExamArch || showTermClosure);
       if (elArchivesOpsDivider) navSetVisible(elArchivesOpsDivider, showArchivesOps);
       if (elArchivesOpsHeader) navSetVisible(elArchivesOpsHeader, showArchivesOps);
       const elGradeDrafts = document.getElementById('navGradeDrafts');
@@ -761,8 +972,6 @@
           'navAnalytics',
           'navInstructors',
           'navSupervision',
-          'navPrereqs',
-          'navPrereqsFlowchart',
           'navElectivesReport',
           'navAddDropForms',
           'navRegistrationChangesReport',
@@ -781,7 +990,6 @@
           'navCollegeCatalogCourses',
           'navCollegeSharedCatalog',
           'navCollegeSharedCatalogCourses',
-          'navCatalogWrap',
           'navQualityAccreditationWrap',
           'navAdminSettingsWrap',
         ];
@@ -840,7 +1048,7 @@
       const instructorAlwaysFlat = [
         'navInsLibraryWrap', 'navInsMyContactWrap', 'navInsQualityHubWrap', 'navInsIloCatalogWrap', 'navInstructorRowBreak',
         'navInsMyScheduleWrap', 'navInsMyExamsWrap', 'navInsMyAttendanceWrap',
-        'navInsCalendarWrap', 'navInsMidtermsWrap', 'navInsFinalsWrap',
+        'navInsCalendarWrap', 'navInsDeptExamsWrap',
         'navInsAttendanceWrap',
       ];
       instructorAlwaysFlat.forEach(id => {
@@ -856,8 +1064,8 @@
       if (wrapInsSchedFlat) {
         navHide(wrapInsSchedFlat);
       }
-      // إشراف / مساعد ذكي / مخرجات تعليمية — شرطي داخل شريط الأستاذ
-      const showInsSupervisorLink = useInstructorMore && dualInstructorSupervisor && inInstructorPortal;
+      // تنزيل/إضافة/إسقاط للمقررات = وظيفة مشرف فقط → تظهر عبر navSupervisorPortalWrap عند التبديل لوضع المشرف
+      const showInsSupervisorLink = false;
       const showInsStudentLo = useInstructorMore && !!showStudentLo && role !== 'student';
       function applyInstructorConditionalExtras() {
         if (!useInstructorMore) return;
@@ -865,8 +1073,7 @@
         const elInsSup = document.getElementById('navInsSupervisor');
         if (elInsSup) navSetVisible(elInsSup, showInsSupervisorLink);
         if (wrapInsSup) {
-          if (showInsSupervisorLink) { navShow(wrapInsSup); }
-          else { navHide(wrapInsSup); }
+          navHide(wrapInsSup);
         }
         const wrapInsQA = document.getElementById('navInsQualityAssistantWrap');
         if (wrapInsQA) {
@@ -903,7 +1110,7 @@
       if (supervisorSlimNav) {
         [
           'navMyCoursesWrap', 'navInstructorGradeDraftsWrap', 'navInstructorMoreWrap',
-          'navPlanningMenuWrap', 'navStudentAffairsWrap', 'navCatalogWrap',
+          'navPlanningMenuWrap', 'navStudentAffairsWrap',
           'navFacultySupervisionWrap', 'navAdminSettingsWrap', 'navDashboardWrap', 'navAnalyticsWrap',
           'navHodCourseDeliveryWrap', 'navQualityAccreditationWrap',
         ].forEach(id => {
@@ -986,7 +1193,7 @@
         [
           'navInsMySchedule', 'navInsMyExams', 'navInsMyAttendance',
           'navInsSupervisor', 'navInsQualityHub', 'navInsQualityAssistant', 'navInsIloCatalog', 'navInsStudentLo',
-          'navInsLibrary', 'navInsMyContact', 'navInsSchedule', 'navInsCalendar', 'navInsMidterms', 'navInsFinals', 'navInsAttendance',
+          'navInsLibrary', 'navInsMyContact', 'navInsSchedule', 'navInsCalendar', 'navInsDeptExams', 'navInsAttendance',
         ].forEach(id => {
           const el = document.getElementById(id);
           if (el) navHide(el);
@@ -1370,7 +1577,7 @@
         }
         const ids = [
           'navDeptArchive', 'navCollegeArchive', 'navArchiveShared', 'navDeptArchiveGuide',
-          'navArchiveScheduleVersions', 'navArchiveExamScheduleVersions',
+          'navArchiveTermClosure', 'navArchiveScheduleVersions', 'navArchiveExamScheduleVersions',
         ];
         let any = false;
         ids.forEach(function (id) {
@@ -1415,7 +1622,6 @@
       ]);
       if (isStudentUi) {
         skipAutoShow.add('navStudentAffairsWrap');
-        skipAutoShow.add('navCatalogWrap');
         skipAutoShow.add('navFacultySupervisionWrap');
         skipAutoShow.add('navAdminSettingsWrap');
         skipAutoShow.add('navStudentMoreWrap');
@@ -1430,7 +1636,6 @@
         skipAutoShow.add('navAcademicRecordsMenuWrap');
         skipAutoShow.add('navDeptReportsMenuWrap');
         skipAutoShow.add('navPlanningMenuWrap');
-        skipAutoShow.add('navCatalogWrap');
         skipAutoShow.add('navFacultySupervisionWrap');
         skipAutoShow.add('navAdminSettingsWrap');
         skipAutoShow.add('navQualityAccreditationWrap');
@@ -1443,7 +1648,6 @@
         skipAutoShow.add('navAcademicRecordsMenuWrap');
         skipAutoShow.add('navDeptReportsMenuWrap');
         skipAutoShow.add('navPlanningMenuWrap');
-        skipAutoShow.add('navCatalogWrap');
         skipAutoShow.add('navFacultySupervisionWrap');
         skipAutoShow.add('navAdminSettingsWrap');
         skipAutoShow.add('navQualityAccreditationWrap');
@@ -1762,6 +1966,7 @@
       const path = (window.location.pathname || '/').toLowerCase();
       const map = [
         ['/my_courses','navMyCourses'],
+        ['/enrollment_plans','navSupervisorPortal'],
         ['/supervisor_dashboard','navSupervisorPortal'],
         ['/academic_quality/supervisor/quality-hub','navSupervisorSurveys'],
         ['/academic_quality/surveys','navSupervisorSurveys'],
@@ -1778,10 +1983,10 @@
         ['/my_contact','navInsMyContact'],
         ['/schedule_form','navInsSchedule'],
         ['/academic_calendar_page','navInsCalendar'],
-        ['/exams/midterms','navInsMidterms'],
-        ['/exams/finals','navInsFinals'],
+        ['/exams/department','navInsDeptExams'],
+        ['/exams/midterms','navInsDeptExams'],
+        ['/exams/finals','navInsDeptExams'],
         ['/attendance_export','navInsAttendance'],
-        ['/supervisor_dashboard','navInsSupervisor'],
         ['/grade_drafts','navInstructorGradeDrafts'],
         ['/grade_drafts','navGradeDrafts'],
         ['/course_delivery_hod_page','navHodCourseDeliveryTop'],
@@ -1796,10 +2001,16 @@
         ['/students_form','navStudents'],
         ['/graduates_page','navGraduates'],
         ['/courses_form','navCourses'],
+        ['/courses_form','navStudentCoursesCatalog'],
+        ['/courses_form','navInsCoursesCatalog'],
         ['/instructors_form','navInstructors'],
         ['/supervision_form','navSupervision'],
         ['/prereqs_form','navPrereqs'],
+        ['/prereqs_form','navStudentPrereqs'],
+        ['/prereqs_form','navInsPrereqs'],
         ['/prereqs_flowchart','navPrereqsFlowchart'],
+        ['/prereqs_flowchart','navStudentPrereqsMap'],
+        ['/prereqs_flowchart','navInsPrereqsMap'],
         ['/registrations_form','navRegistrations'],
         ['/withdrawn_file_list','navWithdrawnFiles'],
         ['/enrollment_plans','navEnrollmentPlans'],
@@ -1915,12 +2126,32 @@
         const meta = await metaResp.json().catch(()=>null);
         const banner = document.getElementById('scheduleChangeBanner');
         const updatedEl = document.getElementById('scheduleUpdatedAt');
+        const bannerLink = document.getElementById('scheduleChangeBannerLink');
+        if (bannerLink) {
+          bannerLink.setAttribute('href', role === 'student' ? '/my_schedule' : '/schedule_form');
+        }
         if (banner && meta && meta.published && meta.changed_since_publish) {
-          if (updatedEl) updatedEl.textContent = meta.updated_at || '—';
+          if (updatedEl) {
+            const raw = meta.updated_at || '';
+            let pretty = raw || '—';
+            try {
+              const dt = raw ? new Date(raw) : null;
+              if (dt && !isNaN(dt.getTime())) {
+                pretty = dt.toLocaleString('ar-LY', {
+                  year: 'numeric', month: 'short', day: 'numeric',
+                  hour: '2-digit', minute: '2-digit',
+                });
+              } else if (raw) {
+                pretty = String(raw).replace('T', ' ').replace('Z', '').slice(0, 16);
+              }
+            } catch (_) {}
+            updatedEl.textContent = pretty;
+          }
           banner.classList.remove('d-none');
         } else if (banner) {
           banner.classList.add('d-none');
         }
+        syncSystemAlertsStrip();
       } catch(e) {
         // تجاهل أي خطأ في عرض التنبيه
       }

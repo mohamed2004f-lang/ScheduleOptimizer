@@ -124,7 +124,8 @@ def compute_capabilities(
             "nav_ilo_catalog": True,
             "nav_department_lo_dashboard": staff_quality,
             "nav_supervisor_quality_report": bool(is_supervisor_effective),
-            "nav_supervisor_dashboard": isv and hod_mode in ("instructor", "supervisor"),
+            # بوابة المشرف (تنزيل/إضافة/إسقاط) فقط عند التبديل لوضع المشرف
+            "nav_supervisor_dashboard": bool(isv and hod_mode == "supervisor"),
             "nav_student_course_evaluations": False,
             # رئيس القسم يظهر له hub الاستبيانات بحسب active_mode:
             # - active_mode=head/instructor => respondent_role=instructor

@@ -63,7 +63,11 @@ from backend.services.multi_surveys import (
     _resolve_subject,
 )
 from backend.services.evaluation_survey import likert_labels_ar, likert_scale_context
-from backend.services.quality_metrics import term_label_from_conn, normalize_term_label
+from backend.services.quality_metrics import (
+    term_label_from_conn,
+    normalize_term_label,
+    resolve_survey_semester_label,
+)
 from backend.services.survey_analytics import (
     build_course_eval_report,
     build_course_eval_results_bundle,
@@ -980,11 +984,15 @@ def register_survey_platform_routes(bp) -> None:
         with get_connection() as conn:
             current_term = term_label_from_conn(conn)
             raw_sem = (request.args.get("semester") or "").strip()
-            sem = normalize_term_label(raw_sem, conn) if raw_sem else current_term
+            sem = resolve_survey_semester_label(
+                conn, normalize_term_label(raw_sem, conn) if raw_sem else current_term
+            )
             dept_id = _user_department_id(conn)
+            from backend.services.term_engine import dedupe_semester_labels
+
             available_semesters = list_available_semesters_for_trends(conn, dept_id)
-            if sem and sem not in available_semesters:
-                available_semesters = [sem] + available_semesters
+            if sem:
+                available_semesters = dedupe_semester_labels([sem] + list(available_semesters))
             closed_semesters = list_closed_semesters(conn, department_id=dept_id, limit=20)
             ext_dept_id, can_pick_ext_dept, ext_departments = _external_results_scope(conn)
             templates = list_templates(conn)
@@ -1088,9 +1096,13 @@ def register_survey_platform_routes(bp) -> None:
                 )
             external_aggregates = ext_enriched
             cur = conn.cursor()
+            from backend.services.term_engine import semester_label_aliases
+
+            _ce_aliases = semester_label_aliases(sem) or [sem]
+            _ce_ph = ",".join("?" for _ in _ce_aliases)
             course_eval_row = cur.execute(
-                "SELECT COUNT(*) FROM course_evaluations WHERE semester = ?",
-                (sem,),
+                f"SELECT COUNT(*) FROM course_evaluations WHERE semester IN ({_ce_ph})",
+                tuple(_ce_aliases),
             ).fetchone()
             course_eval_count = int((course_eval_row[0] if course_eval_row else 0) or 0)
             course_eval_sections, course_eval_by_course = build_course_eval_results_bundle(
@@ -1160,6 +1172,44 @@ def register_survey_platform_routes(bp) -> None:
                     ).fetchone()
                     ext_dept_label = str(drow[0]) if drow and drow[0] else f"قسم #{ext_dept_id}"
         dept_qs = f"&department_id={ext_dept_id}" if ext_dept_id is not None else ""
+        # ملخص KPI للواجهة (داخلي / خارجي)
+        agg_ready = sum(1 for a in aggregates if a.get("aggregated"))
+        sec_list = course_eval_sections or []
+        sec_ready = sum(1 for s in sec_list if s.get("aggregated"))
+        ext_ready = sum(1 for a in external_aggregates if a.get("aggregated"))
+        ext_resp = sum(int(a.get("response_count") or 0) for a in external_aggregates)
+        score_vals = [
+            float(a["overall_score_percent"])
+            for a in aggregates
+            if a.get("aggregated") and a.get("overall_score_percent") is not None
+        ]
+        if course_eval_summary.get("aggregated") and course_eval_summary.get("overall_score_percent") is not None:
+            try:
+                score_vals.append(float(course_eval_summary["overall_score_percent"]))
+            except (TypeError, ValueError):
+                pass
+        avg_ready = round(sum(score_vals) / len(score_vals), 1) if score_vals else None
+        ext_scores = [
+            float(a["overall_score_percent"])
+            for a in external_aggregates
+            if a.get("aggregated") and a.get("overall_score_percent") is not None
+        ]
+        ext_avg = round(sum(ext_scores) / len(ext_scores), 1) if ext_scores else None
+        results_summary = {
+            "internal_ready": agg_ready,
+            "internal_total": len(aggregates),
+            "sections_ready": sec_ready,
+            "sections_total": len(sec_list),
+            "missing_sections": int((course_eval_missing_audit or {}).get("missing_sections") or 0),
+            "avg_ready_score": avg_ready,
+            "course_eval_score": course_eval_summary.get("overall_score_percent"),
+            "course_eval_aggregated": bool(course_eval_summary.get("aggregated")),
+            "external_ready": ext_ready,
+            "external_total": len(external_aggregates),
+            "external_responses": ext_resp,
+            "external_avg_score": ext_avg,
+            "cycle_closed": bool(cycle_closure),
+        }
         return render_template(
             "survey_results.html",
             aggregates=aggregates,
@@ -1176,6 +1226,7 @@ def register_survey_platform_routes(bp) -> None:
             closed_semesters=closed_semesters,
             selected_template=code,
             survey_metrics=metrics,
+            results_summary=results_summary,
             course_eval_count=course_eval_count,
             course_eval_sections=course_eval_sections,
             course_eval_by_course=course_eval_by_course,

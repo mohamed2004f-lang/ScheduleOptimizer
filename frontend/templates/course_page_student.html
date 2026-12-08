@@ -38,15 +38,31 @@
     }
     .st-contact-row .st-contact-label { font-size: .8rem; color: var(--bs-secondary-color); }
     .st-contact-actions .btn { white-space: nowrap; }
+    .st-chip {
+      display: inline-flex; align-items: center; gap: .25rem;
+      padding: .15rem .55rem; border-radius: .35rem;
+      background: #eef2f7; font-size: .75rem; color: #1a1a1a;
+    }
+    .st-empty {
+      border: 1px dashed #ced4da; border-radius: .5rem;
+      padding: .85rem 1rem; background: #fafbfc; color: #6c757d;
+      font-size: .875rem;
+    }
   </style>
 </head>
 <body>
 {% include "base_nav.html" %}
-<main class="container-main container-1100 theme-formal">
-  <div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2">
+<main class="container-main container-1400 theme-formal mt-4">
+  <div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
     <div>
-      <h1 class="page-title" id="courseTitle">المقرر</h1>
-      <p class="page-subtitle mb-0">نظرة المقرر · التقييم · المواد · الإعلانات</p>
+      <h1 class="page-title h4 mb-1" id="courseTitle">المقرر</h1>
+      <p class="page-subtitle mb-1">محاضرات الأستاذ المنشورة · وسائل التواصل المسموح بها · المفردات</p>
+      <div class="d-flex flex-wrap gap-1" id="metaBar">
+        <span class="st-chip">المجموعة: <strong id="metaGroup" dir="ltr">—</strong></span>
+        <span class="st-chip">محاضرات: <strong id="metaLec">0</strong></span>
+        <span class="st-chip">مواد: <strong id="metaMat">0</strong></span>
+        <span class="st-chip">تواصل: <strong id="metaContact">—</strong></span>
+      </div>
     </div>
     <a class="btn btn-outline-secondary btn-sm" href="/my_course_pages">مقرراتي الدراسية</a>
   </div>
@@ -54,7 +70,7 @@
   <div id="mainPanel" class="d-none">
     <div id="contactBar" class="card shadow-sm mb-3">
       <div class="card-header py-2 d-flex justify-content-between align-items-center flex-wrap gap-1">
-        <span class="fw-semibold">تواصل المقرر</span>
+        <span class="fw-semibold">تواصل المقرر (ما سمح به الأستاذ)</span>
         <span id="contactInstructor" class="small text-muted"></span>
       </div>
       <div class="card-body py-2">
@@ -62,30 +78,18 @@
       </div>
     </div>
     <ul class="nav nav-tabs mb-3" id="stTabs">
-      <li class="nav-item"><button class="nav-link active" data-tab="overview" type="button">نظرة عامة</button></li>
+      <li class="nav-item"><button class="nav-link active" data-tab="materials" type="button">المحاضرات والمواد <span id="matTabBadge" class="badge text-bg-secondary d-none">0</span></button></li>
+      <li class="nav-item"><button class="nav-link" data-tab="overview" type="button">نظرة عامة</button></li>
       <li class="nav-item"><button class="nav-link" data-tab="assess" type="button">التقويم والمراجع</button></li>
-      <li class="nav-item"><button class="nav-link" data-tab="materials" type="button">المواد والمحاضرات <span id="matTabBadge" class="badge text-bg-secondary d-none">0</span></button></li>
-      <li class="nav-item"><button class="nav-link" data-tab="anns" type="button">الإعلانات</button></li>
+      <li class="nav-item"><button class="nav-link" data-tab="anns" type="button">الإعلانات <span id="annTabBadge" class="badge text-bg-secondary d-none">0</span></button></li>
     </ul>
-    <div id="tab-overview">
-      <div class="row g-3">
-        <div class="col-md-4"><div class="card shadow-sm h-100"><div class="card-header fw-semibold">الأهداف</div><div class="card-body small" id="objBox"></div></div></div>
-        <div class="col-md-4"><div class="card shadow-sm h-100"><div class="card-header fw-semibold">المخرجات</div><div class="card-body small" id="outBox"></div></div></div>
-        <div class="col-md-4"><div class="card shadow-sm h-100"><div class="card-header fw-semibold">المفردات</div><div class="card-body small" id="topBox"></div></div></div>
-      </div>
-    </div>
-    <div id="tab-assess" class="d-none">
-      <div class="row g-3">
-        <div class="col-md-6"><div class="card shadow-sm"><div class="card-header fw-semibold">طرق التقييم</div><div class="card-body" id="assessBox"></div></div></div>
-        <div class="col-md-6"><div class="card shadow-sm"><div class="card-header fw-semibold">المراجع</div><div class="card-body so-pre-wrap" id="refsBox"></div></div></div>
-      </div>
-    </div>
-    <div id="tab-materials" class="d-none">
+    <div id="tab-materials">
       <div id="liveBox" class="mb-3 d-none"></div>
       <div class="card shadow-sm">
         <div class="card-header py-2">
           <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between">
             <div class="d-flex flex-wrap gap-2 align-items-center flex-grow-1">
+              <strong class="small me-1">ما نشره أستاذ المقرر</strong>
               <input id="matSearch" class="form-control form-control-sm so-max-220" placeholder="بحث في العنوان…">
               <select id="matTypeFilter" class="form-select form-select-sm so-max-180">
                 <option value="">كل الأنواع</option>
@@ -106,6 +110,19 @@
         <div id="matList" class="list-group list-group-flush"></div>
       </div>
     </div>
+    <div id="tab-overview" class="d-none">
+      <div class="row g-3">
+        <div class="col-md-4"><div class="card shadow-sm h-100"><div class="card-header fw-semibold">الأهداف</div><div class="card-body small" id="objBox"></div></div></div>
+        <div class="col-md-4"><div class="card shadow-sm h-100"><div class="card-header fw-semibold">المخرجات</div><div class="card-body small" id="outBox"></div></div></div>
+        <div class="col-md-4"><div class="card shadow-sm h-100"><div class="card-header fw-semibold">المفردات</div><div class="card-body small" id="topBox"></div></div></div>
+      </div>
+    </div>
+    <div id="tab-assess" class="d-none">
+      <div class="row g-3">
+        <div class="col-md-6"><div class="card shadow-sm"><div class="card-header fw-semibold">طرق التقييم</div><div class="card-body" id="assessBox"></div></div></div>
+        <div class="col-md-6"><div class="card shadow-sm"><div class="card-header fw-semibold">المراجع</div><div class="card-body so-pre-wrap" id="refsBox"></div></div></div>
+      </div>
+    </div>
     <div id="tab-anns" class="d-none">
       <div class="card shadow-sm">
         <div id="annBox" class="list-group list-group-flush"></div>
@@ -118,6 +135,7 @@
   const params = new URLSearchParams(location.search);
   const courseName = params.get('course_name') || '';
   const tgid = params.get('teaching_group_id') || '';
+  const initialTab = (params.get('tab') || 'materials').trim();
   const TYPE_LABEL = {
     lecture_recorded: 'محاضرة مسجّلة',
     lecture_live: 'محاضرة مباشرة',
@@ -239,7 +257,9 @@
     const box = document.getElementById('matList');
     const rest = items.filter(m => m.material_type !== 'lecture_live');
     if (!items.length) {
-      box.innerHTML = '<div class="text-muted small p-3">لا مواد مطابقة حالياً.</div>';
+      box.innerHTML = materialsCache.length
+        ? '<div class="st-empty m-3">لا مواد مطابقة للفلتر الحالي.</div>'
+        : '<div class="st-empty m-3">لم ينشر أستاذ المقرر محاضرات أو مواد بعد. ستظهر هنا فور نشرها.</div>';
       return;
     }
     if (!rest.length && items.some(m => m.material_type === 'lecture_live')) {
@@ -296,8 +316,8 @@
     document.getElementById('loadMsg').classList.add('d-none');
     document.getElementById('mainPanel').classList.remove('d-none');
     document.getElementById('courseTitle').textContent = courseName;
+    document.getElementById('metaGroup').textContent = tgid || '—';
     const contact = j.contact || {};
-    const contactBar = document.getElementById('contactBar');
     const contactBody = document.getElementById('contactBody');
     const contactInstructor = document.getElementById('contactInstructor');
     contactInstructor.textContent = contact.instructor_name
@@ -351,14 +371,13 @@
           '</div></div>'
       );
     });
-    if (rows.length || contact.has_any) {
-      contactBar.classList.remove('d-none');
-      contactBody.innerHTML = rows.length
-        ? ('<div class="st-contact-grid">'+rows.join('')+'</div>')
-        : '<span class="text-muted">لم يُنشَر تواصل لهذه المجموعة بعد.</span>';
+    if (rows.length) {
+      contactBody.innerHTML = '<div class="st-contact-grid">'+rows.join('')+'</div>';
       bindCopy(contactBody);
+      document.getElementById('metaContact').textContent = 'متاح (' + rows.length + ')';
     } else {
-      contactBody.innerHTML = '<span class="text-muted">لم يُنشَر تواصل لهذه المجموعة بعد.</span>';
+      contactBody.innerHTML = '<div class="st-empty mb-0">لم يسمح أستاذ المقرر بعد بأي وسيلة تواصل ظاهرة للطلبة (بريد / واتساب / رابط مجموعة).</div>';
+      document.getElementById('metaContact').textContent = 'غير ظاهر';
     }
     const cat = j.catalog || {};
     document.getElementById('objBox').innerHTML = listHtml(cat.objectives, 'objectives');
@@ -383,6 +402,9 @@
     document.getElementById('refsBox').textContent = sec.references_text || cat.references_template || '—';
 
     materialsCache = j.materials || [];
+    const lecN = materialsCache.filter(m => m.material_type === 'lecture_live' || m.material_type === 'lecture_recorded').length;
+    document.getElementById('metaMat').textContent = String(materialsCache.length);
+    document.getElementById('metaLec').textContent = String(lecN);
     const badge = document.getElementById('matTabBadge');
     if (materialsCache.length) {
       badge.textContent = String(materialsCache.length);
@@ -400,6 +422,13 @@
       general: 'bg-secondary', postponement: 'bg-warning text-dark', makeup: 'bg-info text-dark', extra_lecture: 'bg-primary'
     };
     const anns = j.announcements || [];
+    const annBadge = document.getElementById('annTabBadge');
+    if (anns.length) {
+      annBadge.textContent = String(anns.length);
+      annBadge.classList.remove('d-none');
+    } else {
+      annBadge.classList.add('d-none');
+    }
     document.getElementById('annBox').innerHTML = anns.length ? anns.map(a => {
       const typ = a.announcement_type || 'general';
       const title = (a.title || '').trim() || 'إعلان';
@@ -416,7 +445,26 @@
             '<div class="st-mat-meta mt-1" dir="ltr">'+esc(meta)+'</div>' +
           '</div>' +
         '</div></div>';
-    }).join('') : '<div class="text-muted small p-3">لا إعلانات منشورة لهذه المجموعة.</div>';
+    }).join('') : '<div class="st-empty m-3">لا إعلانات منشورة لهذه المجموعة.</div>';
+
+    // تبويب أولي من الرابط (?tab=) — contact يُمرّر للتمرير لشريط التواصل
+    let tab = initialTab;
+    if (tab === 'contact') {
+      tab = 'materials';
+      setTimeout(() => {
+        document.getElementById('contactBar')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 80);
+    }
+    activateTab(['materials','overview','assess','anns'].includes(tab) ? tab : 'materials');
+  }
+
+  function activateTab(name){
+    document.querySelectorAll('#stTabs .nav-link').forEach(b => {
+      b.classList.toggle('active', b.getAttribute('data-tab') === name);
+    });
+    ['overview','assess','materials','anns'].forEach(t => {
+      document.getElementById('tab-'+t).classList.toggle('d-none', t !== name);
+    });
   }
 
   document.getElementById('matSearch').addEventListener('input', () => {
@@ -427,13 +475,7 @@
   document.getElementById('matWeekFilter').addEventListener('change', renderMaterials);
 
   document.querySelectorAll('#stTabs [data-tab]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('#stTabs .nav-link').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      ['overview','assess','materials','anns'].forEach(t => {
-        document.getElementById('tab-'+t).classList.toggle('d-none', t !== btn.getAttribute('data-tab'));
-      });
-    });
+    btn.addEventListener('click', () => activateTab(btn.getAttribute('data-tab')));
   });
   load();
 })();

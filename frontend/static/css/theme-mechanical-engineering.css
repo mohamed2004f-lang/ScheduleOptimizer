@@ -168,7 +168,7 @@ footer a:hover { color: var(--secondary-color); }
     outline: none;
 }
 .form-label {
-    color: var(--primary-color);
+    color: var(--text-primary);
     font-weight: 600;
     margin-bottom: 0.4rem;
 }
@@ -180,14 +180,28 @@ footer a:hover { color: var(--secondary-color); }
     overflow: hidden;
     box-shadow: 0 2px 10px rgba(0, 51, 102, 0.08);
 }
-.table thead {
-    background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-light) 100%);
-    color: white;
+/*
+  styles.css يضبط خلفية فاتحة على .table thead th.
+  لا نفرض نصاً أبيض إلا على رأس داكن صريح — وإلا تختفي العناوين.
+*/
+.table > thead.table-light > tr > th,
+.table > thead.table-light th {
+    background-color: #eef2f6 !important;
+    color: #1a1a1a !important;
+    border-bottom: 1px solid var(--border-color);
+    font-weight: 700;
 }
-.table thead th {
+.table > thead:not(.table-light) {
+    background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-light) 100%);
+    color: #fff;
+}
+.table > thead:not(.table-light) > tr > th,
+.table > thead:not(.table-light) th {
     border: none;
     padding: 0.9rem 1rem;
     font-weight: 600;
+    color: #fff !important;
+    background: transparent;
 }
 .table tbody tr { transition: background 0.2s ease; }
 .table tbody tr:hover { background-color: var(--bg-light); }

@@ -3,32 +3,54 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>إدخال المقررات</title>
+  <title>المقررات</title>
   <link href="/static/vendor/bootstrap/bootstrap.rtl.min.css" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
+  <style>
+    .cat-page .form-label { color: #1a1a1a !important; font-weight: 700; }
+    .cat-page .page-subtitle { color: #475569; }
+    .cat-subnav a.active { background: #003366; color: #fff !important; border-color: #003366; }
+    .cat-chip {
+      display: inline-flex; align-items: center; gap: .3rem;
+      padding: .2rem .65rem; border-radius: .4rem;
+      background: #eef2f7; font-size: .78rem; color: #1a1a1a; border: 1px solid #d7dee8;
+    }
+  </style>
 </head>
 <body>
   {% include "base_nav.html" %}
-  <main class="container-main container-1100">
+  <main class="container-main container-1100 theme-formal cat-page">
 
-      <div class="page-header">
+      <div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
         <div>
-          <h1 class="page-title">إدخال المقررات</h1>
-          <p class="page-subtitle">إضافة/تعديل/حذف المقررات واستيرادها وتصديرها (حسب الصلاحيات)</p>
+          <h1 class="page-title h4 mb-1" id="coursesPageTitle">إدارة المقررات</h1>
+          <p class="page-subtitle mb-2" id="coursesPageSubtitle">إضافة وتعديل وحذف المقررات واستيرادها وتصديرها</p>
+          <div class="d-flex flex-wrap gap-1 mb-2 cat-subnav">
+            <a class="btn btn-sm btn-primary active" href="/courses_form">إدارة المقررات</a>
+            <a class="btn btn-sm btn-outline-primary" href="/prereqs_form">إدارة المتطلبات</a>
+            <a class="btn btn-sm btn-outline-primary" href="/prereqs_flowchart">خريطة المتطلبات</a>
+          </div>
+          <div class="d-flex flex-wrap gap-1">
+            <span class="cat-chip" id="coursesModeChip">وضع الإدارة</span>
+          </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" class="btn btn-outline-info btn-sm" onclick="PageGuide.open()" title="دليل استخدام الصفحة">دليل الاستخدام</button>
         </div>
       </div>
 
       <!-- أدوات الاستيراد والتصدير -->
-      <div class="card mb-3 filter-section">
+      <div class="card mb-3 filter-section shadow-sm" id="coursesToolsCard">
+        <div class="card-header bg-white py-2"><strong>استيراد وتصدير</strong></div>
         <div class="card-body p-2">
-          <div class="d-flex flex-wrap align-items-center justify-content-between">
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
             <div class="btn-group-gap" id="coursesExportWrap">
-              <a class="btn btn-outline-success btn-sm" href="/courses/export/excel">⬇️ تصدير Excel</a>
-              <a class="btn btn-outline-danger btn-sm" href="/courses/export/pdf" target="_blank">⬇️ تصدير PDF</a>
+              <a class="btn btn-outline-success btn-sm" href="/courses/export/excel">تصدير Excel</a>
+              <a class="btn btn-outline-danger btn-sm" href="/courses/export/pdf" target="_blank">تصدير PDF</a>
               <button id="btnExportCSV" class="btn btn-outline-secondary btn-sm">تصدير CSV</button>
             </div>
             <form id="courses-import-form" class="d-flex flex-wrap align-items-center gap-1" enctype="multipart/form-data">
-              <label class="form-label mb-0 me-1">📂 استيراد مقررات (Excel):</label>
+              <label class="form-label mb-0 me-1">استيراد مقررات (Excel):</label>
               <input class="form-control form-control-sm max-w-280" type="file" name="file" accept=".xlsx,.xls" aria-label="ملف استيراد المقررات" />
               <button type="button" class="btn btn-primary btn-sm" id="btnImportCourses">استيراد</button>
               <a class="btn btn-outline-secondary btn-sm" href="/index/template/courses" title="أعمدة: course_name و course_code و units و category">تنزيل قالب</a>
@@ -39,7 +61,8 @@
       </div>
 
       <!-- نموذج إضافة مقرر -->
-      <div class="card mb-3 chart-container" id="courseCreateCard">
+      <div class="card mb-3 chart-container shadow-sm" id="courseCreateCard">
+        <div class="card-header bg-white py-2"><strong>إضافة مقرر</strong></div>
         <div class="card-body">
           <form id="courseForm" onsubmit="return false;">
             <div class="row g-2 align-items-end">
@@ -49,7 +72,7 @@
               </div>
               <div class="col-md-3">
                 <label class="form-label">رمز المقرر (اختياري)</label>
-                <input id="course_code" class="form-control" placeholder="مثال: ME201">
+                <input id="course_code" class="form-control" placeholder="مثال: ME201" dir="ltr">
               </div>
               <div class="col-md-3">
                 <label class="form-label">عدد الوحدات</label>
@@ -93,26 +116,25 @@
       </div>
 
       <!-- قائمة المقررات -->
-      <div class="card chart-container">
-        <div class="card-body">
-          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-            <h6 class="mb-0">قائمة المقررات</h6>
-            <div class="d-flex flex-wrap gap-2 align-items-center">
-              <input id="filterInput" class="form-control form-control-sm so-max-240" placeholder="فلترة بالاسم/الرمز (مثال: CIEN)">
-              <div id="coursesBulkToolbar" class="d-none d-flex flex-wrap gap-2">
-                <button type="button" class="btn btn-outline-secondary btn-sm" id="btnSelectFiltered">تحديد نتائج الفلتر</button>
-                <button type="button" class="btn btn-outline-secondary btn-sm" id="btnClearSelection">إلغاء التحديد</button>
-                <button type="button" class="btn btn-danger btn-sm" id="btnDeleteSelected">حذف المحدد</button>
-                <button type="button" class="btn btn-outline-warning btn-sm d-none" id="btnDeleteAllDept" title="مسؤول النظام فقط — مقررات القسم القابلة للتعديل، لا يشمل الاتجاه العام ولا المشتركة">حذف/أرشفة مقررات القسم فقط</button>
-              </div>
+      <div class="card chart-container shadow-sm">
+        <div class="card-header bg-white py-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
+          <strong>قائمة المقررات</strong>
+          <div class="d-flex flex-wrap gap-2 align-items-center">
+            <input id="filterInput" class="form-control form-control-sm so-max-240" placeholder="فلترة بالاسم/الرمز (مثال: CIEN)">
+            <div id="coursesBulkToolbar" class="d-none d-flex flex-wrap gap-2">
+              <button type="button" class="btn btn-outline-secondary btn-sm" id="btnSelectFiltered">تحديد نتائج الفلتر</button>
+              <button type="button" class="btn btn-outline-secondary btn-sm" id="btnClearSelection">إلغاء التحديد</button>
+              <button type="button" class="btn btn-danger btn-sm" id="btnDeleteSelected">حذف المحدد</button>
+              <button type="button" class="btn btn-outline-warning btn-sm d-none" id="btnDeleteAllDept" title="مسؤول النظام فقط — مقررات القسم القابلة للتعديل، لا يشمل الاتجاه العام ولا المشتركة">حذف/أرشفة مقررات القسم فقط</button>
             </div>
           </div>
+        </div>
+        <div class="card-body">
           <div id="coursesSelectionHint" class="small text-muted mb-2 d-none"></div>
           <div id="coursesList" class="small mono"></div>
           <div id="coursesPagination" class="list-pagination-bar"></div>
-          <div class="mt-3">
-            <a href="/" class="btn btn-outline-secondary btn-sm">العودة</a>
-            <a href="/schedule_form" class="btn btn-primary btn-sm ms-2">إضافة الجدول الدراسي</a>
+          <div class="mt-3" id="coursesAdminFooterLinks">
+            <a href="/schedule_form" class="btn btn-primary btn-sm">إضافة الجدول الدراسي</a>
           </div>
         </div>
       </div>
@@ -468,7 +490,7 @@ function renderCoursesTable(list){
         <th class="text-center">النوع</th>
         <th class="text-center">تصنيف التقييم</th>
         <th class="text-center">الأوزان (أ/ج/ن)</th>
-        <th class="text-center">إجراءات</th>
+        ${IS_ADMIN ? '<th class="text-center">إجراءات</th>' : ''}
       </tr>
     </thead>
     <tbody></tbody>
@@ -480,7 +502,6 @@ function renderCoursesTable(list){
     const canEdit = IS_ADMIN && !!c.can_edit;
     const canEditCode = IS_ADMIN && (!!c.can_edit_code || canEdit);
     const kind = c.course_kind || 'department';
-    const kindAr = c.course_kind_ar || '';
     const kindBadge = kind === 'college_general'
       ? `<span class="badge text-bg-secondary ms-1">اتجاه عام</span>`
       : (kind === 'shared'
@@ -489,7 +510,7 @@ function renderCoursesTable(list){
     const showCode = c.display_code || c.dept_plan_code || c.course_code || '';
     const checked = SELECTED_COURSES.has(name) ? 'checked' : '';
     const selectable = canEdit; // الحذف الجماعي لمقررات القسم فقط
-    let actionsHtml = `<span class="text-muted small">عرض فقط</span>`;
+    let actionsHtml = '';
     if (IS_ADMIN) {
       if (canEdit) {
         actionsHtml = `<button class="btn btn-sm btn-outline-primary me-1" data-action="edit" data-name="${escapeAttr(name)}">تحرير</button>
@@ -506,12 +527,12 @@ function renderCoursesTable(list){
     tr.innerHTML = `
       ${IS_ADMIN ? `<td class="text-center"><input type="checkbox" class="course-select-cb" data-name="${escapeAttr(name)}" ${checked} ${selectable ? '' : 'disabled'}></td>` : ''}
       <td>${escapeHtml(name)}${kindBadge}${kind === 'shared' && IS_ADMIN && !canEdit ? '<div class="small text-muted">يمكن تعديل الرمز والوحدات لقسمك فقط — الاسم رسمي للكلية</div>' : ''}</td>
-      <td>${escapeHtml(showCode)}</td>
+      <td dir="ltr">${escapeHtml(showCode)}</td>
       <td class="text-center">${(typeof c.units === 'number' ? c.units : (c.units || 0))}</td>
       <td class="text-center">${escapeHtml(categoryLabel(c.category))}</td>
       <td class="text-center">${escapeHtml(assessmentTypeLabel(c.assessment_type || 'theoretical'))}</td>
-      <td class="text-center">${escapeHtml((c.coursework_weight ?? 10) + '/' + (c.midterm_weight ?? 30) + '/' + (c.final_exam_weight ?? 60))}</td>
-      <td class="text-center">${actionsHtml}</td>
+      <td class="text-center" dir="ltr">${escapeHtml((c.coursework_weight ?? 10) + '/' + (c.midterm_weight ?? 30) + '/' + (c.final_exam_weight ?? 60))}</td>
+      ${IS_ADMIN ? `<td class="text-center">${actionsHtml}</td>` : ''}
     `;
     tbody.appendChild(tr);
   });
@@ -865,18 +886,24 @@ window.addEventListener('load', async ()=>{
   }
 
   if(!IS_ADMIN){
-    // إخفاء نموذج الإضافة والاستيراد بالكامل (عرض فقط)
-    const createCard = document.getElementById('courseCreateCard');
-    if (createCard) createCard.style.display = 'none';
     const btnAdd = document.getElementById('btnAddCourse');
     if(btnAdd) btnAdd.disabled = true;
     const formAdd = document.getElementById('courseForm');
     if(formAdd) formAdd.querySelectorAll('input,button,select,textarea').forEach(x=> x.disabled = true);
-    const importForm = document.getElementById('courses-import-form');
-    if(importForm) importForm.style.display = 'none';
-    const subtitle = document.querySelector('.page-subtitle');
-    if (subtitle) subtitle.textContent = 'عرض المقررات — قراءة فقط';
+    const subtitle = document.getElementById('coursesPageSubtitle') || document.querySelector('.page-subtitle');
+    if (subtitle) subtitle.textContent = 'استعراض مقررات القسم ووحداتها ومتطلباتها — بلا تعديل';
+    const modeChip = document.getElementById('coursesModeChip');
+    if (modeChip) modeChip.textContent = 'عرض فقط · بلا تعديل';
   } else {
+    document.getElementById('courseCreateCard')?.classList.remove('d-none');
+    document.getElementById('coursesToolsCard')?.classList.remove('d-none');
+    document.getElementById('coursesAdminFooterLinks')?.classList.remove('d-none');
+    const subtitle = document.getElementById('coursesPageSubtitle');
+    if (subtitle) subtitle.textContent = 'إضافة وتعديل وحذف المقررات واستيرادها وتصديرها';
+    const modeChip = document.getElementById('coursesModeChip');
+    if (modeChip) modeChip.textContent = 'وضع الإدارة';
+    const pageTitle = document.getElementById('coursesPageTitle');
+    if (pageTitle) pageTitle.textContent = 'إدارة المقررات';
     const importForm = document.getElementById('courses-import-form');
     if (importForm && !importForm.dataset.importWired) {
       importForm.dataset.importWired = '1';

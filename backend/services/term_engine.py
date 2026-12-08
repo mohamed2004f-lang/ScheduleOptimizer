@@ -251,6 +251,62 @@ def academic_year_aliases(raw: str | None) -> list[str]:
     return out
 
 
+def semester_label_aliases(sem: str | None) -> list[str]:
+    """
+    صيغ مكافئة لتسمية الفصل (ربيع 25-26 ↔ ربيع 2025/2026).
+    تُستخدم في استعلامات النتائج حتى لا تختفي بيانات الفصول السابقة عند اختلاف الصيغة.
+    """
+    s = " ".join((sem or "").split()).strip()
+    if not s:
+        return []
+    out: list[str] = [s]
+    parsed = parse_semester_label(s)
+    if not parsed:
+        return out
+    ops = (parsed.get("ops_label") or "").strip()
+    if ops and ops not in out:
+        out.append(ops)
+    season = (parsed.get("season") or "").strip()
+    year = (parsed.get("academic_year") or "").strip()
+    name_ar = season_name_ar(season) if season else ""
+    if name_ar:
+        for y in academic_year_aliases(year):
+            lab = f"{name_ar} {y}".strip()
+            if lab and lab not in out:
+                out.append(lab)
+    return out
+
+
+def semester_labels_equivalent(a: str | None, b: str | None) -> bool:
+    sa = " ".join((a or "").split()).strip()
+    sb = " ".join((b or "").split()).strip()
+    if not sa or not sb:
+        return False
+    if sa.lower() == sb.lower():
+        return True
+    pa, pb = parse_semester_label(sa), parse_semester_label(sb)
+    if pa and pb and (pa.get("term_key") or "") and pa.get("term_key") == pb.get("term_key"):
+        return True
+    return False
+
+
+def dedupe_semester_labels(labels: list[str] | None) -> list[str]:
+    """إبقاء تسمية واحدة لكل term_key مع تفضيل الصيغة الأقصر المخزّنة غالباً في الاستبيانات."""
+    ordered: list[str] = []
+    seen_keys: set[str] = set()
+    for raw in labels or []:
+        lab = " ".join(str(raw or "").split()).strip()
+        if not lab:
+            continue
+        parsed = parse_semester_label(lab)
+        key = (parsed.get("term_key") if parsed else "") or f"raw:{lab.lower()}"
+        if key in seen_keys:
+            continue
+        seen_keys.add(key)
+        ordered.append(lab)
+    return ordered
+
+
 def calendar_term_aliases(season: str | None) -> list[str]:
     raw = (season or "").strip()
     n = normalize_season(raw)
