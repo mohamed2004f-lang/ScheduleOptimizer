@@ -199,7 +199,13 @@
 
     <div id="tab-materials" class="d-none">
       <div class="card mb-3">
-        <div class="card-header fw-semibold">نشر مادة / محاضرة</div>
+        <div class="card-header fw-semibold d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <span>نشر مادة / محاضرة</span>
+          <div class="d-flex gap-1 flex-wrap">
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="btnReloadLib" title="تحديث قائمة مكتبي">تحديث مكتبي</button>
+            <a class="btn btn-sm btn-outline-primary" href="/instructor_library" target="_blank">فتح مكتبي</a>
+          </div>
+        </div>
         <div class="card-body">
           <div class="row g-2 align-items-end">
             <div class="col-md-3">
@@ -213,8 +219,8 @@
                 <option value="other">أخرى</option>
               </select>
             </div>
-            <div class="col-md-3">
-              <label class="form-label small" for="matLibId">من مكتبي</label>
+            <div class="col-md-4">
+              <label class="form-label small" for="matLibId">من مكتبي (النشطة فقط)</label>
               <select id="matLibId" class="form-select form-select-sm">
                 <option value="">— اختر ملفاً —</option>
               </select>
@@ -223,7 +229,7 @@
               <label class="form-label small">أو رابط خارجي</label>
               <input id="matUrl" class="form-control form-control-sm" placeholder="https://…">
             </div>
-            <div class="col-md-3">
+            <div class="col-md-2">
               <label class="form-label small">العنوان</label>
               <input id="matTitle" class="form-control form-control-sm" placeholder="عنوان العرض">
             </div>
@@ -266,8 +272,12 @@
               <button type="button" class="btn btn-sm btn-primary w-100" id="btnPublish">نشر</button>
             </div>
           </div>
-          <p class="small text-muted mt-2 mb-0">ارفع الملفات من <a href="/instructor_library" target="_blank">مكتبي</a> ثم اخترها من القائمة أعلاه — أو الصق رابطاً خارجياً.</p>
+          <p class="small text-muted mt-2 mb-0">ارفع من <a href="/instructor_library" target="_blank">مكتبي</a> ثم اختر الملف هنا. المؤرشف لا يظهر في القائمة — استعدْه من مكتبي أولاً.</p>
         </div>
+      </div>
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h6 mb-0">المواد في هذا المقرر</h2>
+        <span class="small text-muted" id="matListHint"></span>
       </div>
       <div id="matList" class="list-group"></div>
     </div>
@@ -924,20 +934,31 @@
     if (!sel) return;
     const cur = sel.value;
     try {
-      const r = await fetch('/course_pages/library', {credentials:'include'});
+      const r = await fetch('/course_pages/library?view=active', {credentials:'include'});
       const j = await r.json();
       const items = (j.items || []);
       const typeLabel = {
         lecture_recorded:'محاضرة', notes:'ملاحظة', past_exam:'امتحان',
         reference:'مرجع', other:'أخرى'
       };
-      sel.innerHTML = '<option value="">— اختر ملفاً —</option>' + items.map(it => {
-        const kind = it.download_url ? 'ملف' : (it.external_url ? 'رابط' : '');
-        const label = '#' + it.id + ' — ' + (it.title || 'بدون عنوان') +
-          (kind ? ' (' + kind + ')' : '') +
-          (typeLabel[it.file_type] ? ' · ' + typeLabel[it.file_type] : '');
-        return '<option value="'+it.id+'">'+esc(label)+'</option>';
-      }).join('');
+      const byFolder = {};
+      items.forEach(it => {
+        const folder = (it.folder || '').trim() || 'بدون مجلد';
+        (byFolder[folder] = byFolder[folder] || []).push(it);
+      });
+      let html = '<option value="">— اختر ملفاً —</option>';
+      Object.keys(byFolder).sort().forEach(folder => {
+        html += '<optgroup label="'+esc(folder)+'">';
+        byFolder[folder].forEach(it => {
+          const kind = it.download_url ? 'ملف' : (it.external_url ? 'رابط' : '');
+          const label = '#' + it.id + ' — ' + (it.title || 'بدون عنوان') +
+            (kind ? ' (' + kind + ')' : '') +
+            (typeLabel[it.file_type] ? ' · ' + typeLabel[it.file_type] : '');
+          html += '<option value="'+it.id+'">'+esc(label)+'</option>';
+        });
+        html += '</optgroup>';
+      });
+      sel.innerHTML = html;
       if (cur) sel.value = cur;
     } catch (_) {
       /* القائمة اختيارية — يبقى حقل فارغ */
@@ -950,25 +971,34 @@
     const r = await fetch('/course_pages/materials?' + q.toString(), {credentials:'include'});
     const j = await r.json();
     const box = document.getElementById('matList');
+    const hint = document.getElementById('matListHint');
     if (!r.ok || !j.items || !j.items.length) {
-      box.innerHTML = '<div class="text-muted small">لا مواد منشورة بعد.</div>';
+      box.innerHTML = '<div class="list-group-item text-muted small">لا مواد بعد — انشر من مكتبي أو برابط خارجي أعلاه.</div>';
+      if (hint) hint.textContent = '';
       return;
     }
     const typeLabel = {
       lecture_recorded:'محاضرة مسجّلة', lecture_live:'محاضرة مباشرة',
       notes:'ملاحظة', past_exam:'امتحان سابق', reference:'مرجع', other:'أخرى'
     };
+    const liveN = j.items.filter(m => m.is_published).length;
+    if (hint) hint.textContent = j.items.length + ' مادة · ' + liveN + ' ظاهرة للطلبة';
     box.innerHTML = j.items.map(m => {
       const pub = m.is_published;
       let actions = '';
       if (m.external_url) actions += '<a class="btn btn-sm btn-outline-primary" href="'+esc(m.external_url)+'" target="_blank" rel="noopener">فتح</a> ';
       if (m.file_url) actions += '<a class="btn btn-sm btn-outline-secondary" href="'+esc(m.file_url)+'">تحميل</a> ';
       actions += '<button type="button" class="btn btn-sm btn-outline-'+(pub?'warning':'success')+' mat-toggle" data-id="'+m.id+'" data-pub="'+(pub?0:1)+'">'+(pub?'إخفاء':'نشر')+'</button>';
+      actions += ' <button type="button" class="btn btn-sm btn-outline-danger mat-del" data-id="'+m.id+'">حذف</button>';
+      const libBit = m.library_file_id
+        ? ('<div class="small text-muted">من مكتبي #'+m.library_file_id+(m.library_title ? ' — '+esc(m.library_title) : '')+'</div>')
+        : '';
       return '<div class="list-group-item d-flex justify-content-between align-items-start flex-wrap gap-2">' +
         '<div><strong>'+esc(m.display_title)+'</strong> '+
         '<span class="badge bg-light text-dark">'+(typeLabel[m.material_type]||m.material_type)+'</span> '+
         (m.week_no ? '<span class="badge bg-info text-dark">أسبوع '+m.week_no+'</span> ' : '') +
         (pub ? '<span class="badge bg-success">منشور</span>' : '<span class="badge bg-secondary">مخفي</span>') +
+        libBit +
         (m.live_starts_at ? '<div class="small text-muted">مباشر: '+esc(m.live_starts_at)+'</div>' : '') +
         '</div><div class="d-flex gap-1 flex-wrap">'+actions+'</div></div>';
     }).join('');
@@ -983,6 +1013,21 @@
         const j2 = await r2.json();
         if (!r2.ok) return toast(j2.message || 'فشل', false);
         loadMaterials();
+        refreshSectionMeta();
+      });
+    });
+    box.querySelectorAll('.mat-del').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        if (!confirm('حذف هذه المادة من صفحة المقرر؟ (ملف مكتبي يبقى إن وُجد)')) return;
+        const id = btn.getAttribute('data-id');
+        const r2 = await fetch('/course_pages/materials/' + id, {
+          method:'DELETE', credentials:'include', headers: csrfHeaders()
+        });
+        const j2 = await r2.json().catch(() => ({}));
+        if (!r2.ok) return toast(j2.message || 'فشل الحذف', false);
+        toast(j2.message || 'تم الحذف', true);
+        loadMaterials();
+        refreshSectionMeta();
       });
     });
   }
@@ -1016,8 +1061,17 @@
     const j = await r.json();
     if (!r.ok) return toast(j.message || 'فشل النشر', false);
     toast('تم النشر', true);
+    document.getElementById('matLibId').value = '';
+    document.getElementById('matUrl').value = '';
+    document.getElementById('matTitle').value = '';
+    document.getElementById('matWeek').value = '';
     loadMaterials();
     refreshSectionMeta();
+  });
+
+  document.getElementById('btnReloadLib')?.addEventListener('click', async () => {
+    await loadLibraryPicker();
+    toast('تم تحديث قائمة مكتبي', true);
   });
 
   document.querySelectorAll('[data-save]').forEach(btn => {

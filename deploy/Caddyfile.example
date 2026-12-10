@@ -18,5 +18,14 @@ uod-engineering.org {
     header {
         Strict-Transport-Security "max-age=31536000; includeSubDomains"
     }
-    reverse_proxy web:5000
+    # مكتبي / مواد — حتى 100MB
+    request_body {
+        max_size 100MB
+    }
+    reverse_proxy web:5000 {
+        transport http {
+            read_timeout 5m
+            write_timeout 5m
+        }
+    }
 }

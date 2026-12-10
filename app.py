@@ -183,6 +183,9 @@ def _disable_grade_drafts_cache(resp):
         resp.headers["Expires"] = "0"
     return resp
 
+# حد رفع الملفات (مكتبي / مواد) — 100MB؛ يجب أن يوافق البروكسي (nginx client_max_body_size)
+app.config.setdefault("MAX_CONTENT_LENGTH", 100 * 1024 * 1024)
+
 # CSRF protection (Web UI). API routes can be exempted.
 app.config.setdefault("WTF_CSRF_HEADERS", ["X-CSRFToken", "X-CSRF-Token"])
 csrf = CSRFProtect()
@@ -661,6 +664,21 @@ def handle_csrf_error(e):
     # أغلب واجهات المشروع تستخدم fetch/JSON؛ نرجّع JSON دائماً لتجنب صفحات HTML مكسورة.
     wants_json = request.is_json or "application/json" in (request.headers.get("Accept") or "")
     return (jsonify(payload), 400) if wants_json else (jsonify(payload), 400)
+
+
+@app.errorhandler(413)
+def handle_request_entity_too_large(e):
+    """ملف أكبر من MAX_CONTENT_LENGTH (أو رفض البروكسي)."""
+    return (
+        jsonify(
+            {
+                "status": "error",
+                "error": "FILE_TOO_LARGE",
+                "message": "حجم الملف أكبر من الحد المسموح (100MB). اختر ملفاً أصغر أو قسّمه.",
+            }
+        ),
+        413,
+    )
 
 # -----------------------------
 # صفحات العرض

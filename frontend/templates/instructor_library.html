@@ -33,7 +33,7 @@
   <div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2">
     <div>
       <h1 class="page-title">مكتبي</h1>
-      <p class="page-subtitle mb-0">مكتبة ملفاتك — ارفع مرة وانشر لأي مقرر من صفحة المقرر</p>
+      <p class="page-subtitle mb-0">مكتبة ملفاتك — ارفع مرة وانشر لأي مقرر. الأرشفة تُخفي العنصر؛ الحذف النهائي يمسحه من الخادم.</p>
     </div>
     <div class="d-flex gap-2 flex-wrap">
       <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="collapse" data-bs-target="#panelUpload" aria-expanded="false" aria-controls="panelUpload">رفع ملف</button>
@@ -46,13 +46,22 @@
     <div class="card shadow-sm">
       <div class="card-header fw-semibold d-flex justify-content-between align-items-center">
         <span>رفع ملف</span>
-        <span class="small text-muted fw-normal">الحد 100MB — PDF / Office / صور / MP4</span>
+        <span class="small text-muted fw-normal">الحد 100MB — PDF / Office / صور / MP4 / ZIP</span>
       </div>
       <div class="card-body">
         <div id="dropZone" class="ilib-drop mb-2" tabindex="0" role="button" aria-label="اختر ملفاً أو اسحبه هنا">
           <div class="fw-semibold small">اسحب الملف هنا أو انقر للاختيار</div>
           <div id="dropName" class="ilib-drop-name text-muted mt-1">لم يُختر ملف بعد</div>
-          <input type="file" id="fileInput" class="d-none">
+          <input type="file" id="fileInput" class="d-none" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.png,.jpg,.jpeg,.webp,.mp4,.webm,.txt,.zip,application/pdf">
+        </div>
+        <div id="upProgressWrap" class="d-none mb-2">
+          <div class="d-flex justify-content-between small mb-1">
+            <span id="upProgressLabel">جاري الرفع…</span>
+            <span id="upProgressPct" dir="ltr">0%</span>
+          </div>
+          <div class="progress" style="height:8px">
+            <div id="upProgressBar" class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width:0%"></div>
+          </div>
         </div>
         <div class="row g-2">
           <div class="col-md-5">
@@ -120,6 +129,10 @@
     <div class="card-header py-2">
       <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between ilib-toolbar">
         <div class="d-flex flex-wrap gap-2 align-items-center flex-grow-1">
+          <div class="btn-group btn-group-sm" role="group" aria-label="عرض المكتبة">
+            <button type="button" class="btn btn-primary" id="viewActive" data-view="active">النشطة <span class="badge text-bg-light ms-1" id="cntActive">0</span></button>
+            <button type="button" class="btn btn-outline-secondary" id="viewArchived" data-view="archived">المؤرشف <span class="badge text-bg-light ms-1" id="cntArchived">0</span></button>
+          </div>
           <input id="searchQ" class="form-control form-control-sm so-max-220" placeholder="بحث في العنوان أو الوسوم…">
           <select id="folderFilter" class="form-select form-select-sm so-max-180"><option value="">كل المجلدات</option></select>
           <select id="typeFilter" class="form-select form-select-sm so-max-180">
@@ -190,6 +203,7 @@
   let itemsCache = [];
   let searchTimer = null;
   let editModal = null;
+  let currentView = 'active';
 
   function toast(msg, ok){
     const el = document.getElementById('toast');
@@ -254,6 +268,37 @@
     dl.innerHTML = (folders || []).map(f => '<option value="'+esc(f)+'">').join('');
   }
 
+  function setViewButtons(){
+    const a = document.getElementById('viewActive');
+    const b = document.getElementById('viewArchived');
+    const active = currentView === 'active';
+    a.classList.toggle('btn-primary', active);
+    a.classList.toggle('btn-outline-secondary', !active);
+    b.classList.toggle('btn-primary', !active);
+    b.classList.toggle('btn-outline-secondary', active);
+  }
+
+  async function purgeFile(id, confirmPublished){
+    const r = await fetch('/course_pages/library/' + id + '/purge', {
+      method: 'POST', credentials: 'include',
+      headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken()},
+      body: JSON.stringify({confirm_published: !!confirmPublished})
+    });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 409 && j.requires_confirm_published) {
+      const courses = (j.published_courses || []).join('، ') || '—';
+      const ok = confirm(
+        (j.message || 'الملف مرتبط بمقررات.') +
+        '\n\nالمقررات: ' + courses +
+        '\n\nهل تؤكد الحذف النهائي؟ سيُفك الارتباط وتُحذف النسخة من الخادم.'
+      );
+      if (!ok) return;
+      return purgeFile(id, true);
+    }
+    toast(j.message || (r.ok ? 'تم الحذف' : 'فشل الحذف'), r.ok);
+    if (r.ok) load();
+  }
+
   function render(items){
     const box = document.getElementById('libList');
     const typeF = document.getElementById('typeFilter').value;
@@ -262,7 +307,9 @@
       ? (filtered.length + ' عنصر')
       : '';
     if (!filtered.length) {
-      box.innerHTML = '<div class="text-muted small p-3">لا ملفات مطابقة. ابدأ برفع ملف أو إضافة رابط من الأزرار أعلاه.</div>';
+      box.innerHTML = currentView === 'archived'
+        ? '<div class="text-muted small p-3">لا عناصر مؤرشفة.</div>'
+        : '<div class="text-muted small p-3">لا ملفات مطابقة. ابدأ برفع ملف أو إضافة رابط من الأزرار أعلاه.</div>';
       return;
     }
     box.innerHTML = filtered.map(it => {
@@ -274,6 +321,10 @@
         fmtSize(it.file_size),
         fmtDate(it.updated_at || it.created_at)
       ].filter(Boolean).join(' · ');
+      const pubN = Number(it.published_count || 0);
+      const pubBadge = pubN
+        ? '<span class="badge text-bg-warning ms-1" title="' + esc((it.published_courses || []).join('، ')) + '">مرتبط بـ ' + pubN + ' مادة</span>'
+        : '';
       const tags = (it.tags || []).length
         ? '<div class="ilib-row-meta mt-1">'+esc((it.tags || []).join('، '))+'</div>'
         : '';
@@ -281,12 +332,18 @@
       actions += '<button type="button" class="btn btn-sm btn-outline-secondary lib-copy" data-id="'+it.id+'" title="نسخ المعرّف">نسخ #'+it.id+'</button>';
       if (it.download_url) actions += '<a class="btn btn-sm btn-outline-secondary" href="'+it.download_url+'">تحميل</a>';
       if (it.external_url) actions += '<a class="btn btn-sm btn-outline-primary" href="'+esc(it.external_url)+'" target="_blank" rel="noopener">فتح</a>';
-      actions += '<button type="button" class="btn btn-sm btn-outline-secondary lib-edit" data-id="'+it.id+'">تعديل</button>';
-      actions += '<button type="button" class="btn btn-sm btn-outline-danger lib-arch" data-id="'+it.id+'">أرشفة</button>';
+      if (currentView === 'archived' || it.is_archived) {
+        actions += '<button type="button" class="btn btn-sm btn-success lib-restore" data-id="'+it.id+'">استعادة</button>';
+        actions += '<button type="button" class="btn btn-sm btn-danger lib-purge" data-id="'+it.id+'">حذف نهائي</button>';
+      } else {
+        actions += '<button type="button" class="btn btn-sm btn-outline-secondary lib-edit" data-id="'+it.id+'">تعديل</button>';
+        actions += '<button type="button" class="btn btn-sm btn-outline-warning lib-arch" data-id="'+it.id+'">أرشفة</button>';
+        actions += '<button type="button" class="btn btn-sm btn-outline-danger lib-purge" data-id="'+it.id+'">حذف نهائي</button>';
+      }
       return '<div class="list-group-item">' +
         '<div class="d-flex justify-content-between align-items-start flex-wrap gap-2">' +
           '<div class="min-w-0 flex-grow-1">' +
-            '<div><strong>'+esc(it.title)+'</strong></div>' +
+            '<div><strong>'+esc(it.title)+'</strong>'+pubBadge+'</div>' +
             '<div class="ilib-row-meta" dir="ltr">'+esc(meta)+'</div>' +
             tags +
           '</div>' +
@@ -307,7 +364,7 @@
     });
     box.querySelectorAll('.lib-arch').forEach(btn => {
       btn.addEventListener('click', async () => {
-        if (!confirm('أرشفة هذا العنصر؟')) return;
+        if (!confirm('أرشفة هذا العنصر؟ سيختفي من القائمة النشطة ويمكن استعادته لاحقاً.')) return;
         const r2 = await fetch('/course_pages/library/' + btn.getAttribute('data-id'), {
           method: 'DELETE', credentials: 'include',
           headers: {'X-CSRFToken': csrfToken()}
@@ -315,6 +372,29 @@
         const j2 = await r2.json().catch(() => ({}));
         toast(j2.message || (r2.ok ? 'تمت الأرشفة' : 'فشل'), r2.ok);
         load();
+      });
+    });
+    box.querySelectorAll('.lib-restore').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const r2 = await fetch('/course_pages/library/' + btn.getAttribute('data-id') + '/restore', {
+          method: 'POST', credentials: 'include',
+          headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken()},
+          body: '{}'
+        });
+        const j2 = await r2.json().catch(() => ({}));
+        toast(j2.message || (r2.ok ? 'تمت الاستعادة' : 'فشل'), r2.ok);
+        if (r2.ok) load();
+      });
+    });
+    box.querySelectorAll('.lib-purge').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-id');
+        const it = itemsCache.find(x => String(x.id) === String(id));
+        const pubHint = it && it.published_count
+          ? ('\nتنبيه: مرتبط حالياً بـ ' + it.published_count + ' مادة في المقررات.')
+          : '';
+        if (!confirm('حذف نهائي #' + id + '؟ لا يمكن التراجع.' + pubHint)) return;
+        await purgeFile(id, false);
       });
     });
     box.querySelectorAll('.lib-edit').forEach(btn => {
@@ -338,6 +418,7 @@
     const q = new URLSearchParams();
     const s = document.getElementById('searchQ').value.trim();
     const f = document.getElementById('folderFilter').value;
+    q.set('view', currentView);
     if (s) q.set('q', s);
     if (f) q.set('folder', f);
     const r = await fetch('/course_pages/library?' + q.toString(), {credentials: 'include'});
@@ -347,6 +428,10 @@
       return;
     }
     itemsCache = j.items || [];
+    const counts = j.counts || {};
+    document.getElementById('cntActive').textContent = String(counts.active || 0);
+    document.getElementById('cntArchived').textContent = String(counts.archived || 0);
+    setViewButtons();
     const sel = document.getElementById('folderFilter');
     const cur = sel.value;
     const folders = j.folders || [];
@@ -409,29 +494,99 @@
   document.getElementById('panelUpload').addEventListener('show.bs.collapse', () => closeOtherPanel('panelUpload'));
   document.getElementById('panelLink').addEventListener('show.bs.collapse', () => closeOtherPanel('panelLink'));
 
+  function setUploadProgress(show, pct, label){
+    const wrap = document.getElementById('upProgressWrap');
+    const bar = document.getElementById('upProgressBar');
+    const pctEl = document.getElementById('upProgressPct');
+    const lab = document.getElementById('upProgressLabel');
+    if (!show) {
+      wrap.classList.add('d-none');
+      bar.style.width = '0%';
+      return;
+    }
+    wrap.classList.remove('d-none');
+    const p = Math.max(0, Math.min(100, Number(pct) || 0));
+    bar.style.width = p + '%';
+    pctEl.textContent = Math.round(p) + '%';
+    if (label) lab.textContent = label;
+  }
+
+  function uploadWithProgress(fd){
+    return new Promise((resolve) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', '/course_pages/library/upload');
+      xhr.withCredentials = true;
+      const token = csrfToken();
+      if (token) {
+        xhr.setRequestHeader('X-CSRFToken', token);
+        xhr.setRequestHeader('X-CSRF-Token', token);
+      }
+      xhr.upload.onprogress = (ev) => {
+        if (!ev.lengthComputable) {
+          setUploadProgress(true, 15, 'جاري الرفع…');
+          return;
+        }
+        const pct = (ev.loaded / ev.total) * 100;
+        setUploadProgress(true, pct, 'جاري الرفع (' + fmtSize(ev.loaded) + ' / ' + fmtSize(ev.total) + ')…');
+      };
+      xhr.onerror = () => resolve({ ok: false, status: 0, json: { message: 'انقطع الاتصال أثناء الرفع. تحقق من الشبكة وأعد المحاولة.' } });
+      xhr.ontimeout = () => resolve({ ok: false, status: 0, json: { message: 'انتهت مهلة الرفع. الملف كبير — أعد المحاولة على شبكة مستقرة.' } });
+      xhr.onload = () => {
+        let json = {};
+        try { json = JSON.parse(xhr.responseText || '{}'); } catch (_) {}
+        resolve({ ok: xhr.status >= 200 && xhr.status < 300, status: xhr.status, json });
+      };
+      xhr.timeout = 10 * 60 * 1000; // 10 دقائق للملفات الكبيرة
+      xhr.send(fd);
+    });
+  }
+
   document.getElementById('btnUpload').addEventListener('click', async () => {
+    const btn = document.getElementById('btnUpload');
     const f = fileInput.files && fileInput.files[0];
     if (!f) return toast('اختر ملفاً', false);
+    const maxBytes = 100 * 1024 * 1024;
+    if (f.size > maxBytes) {
+      return toast('الملف أكبر من 100MB (' + fmtSize(f.size) + '). صغّره أو ارفعه كمرجع عبر رابط.', false);
+    }
+    if (!f.name || !/\.[A-Za-z0-9]+$/.test(f.name)) {
+      return toast('اسم الملف بلا امتداد (.pdf وغيرها). أعد تسمية الملف ثم ارفعه.', false);
+    }
     const fd = new FormData();
-    fd.append('file', f);
-    fd.append('title', document.getElementById('upTitle').value || f.name);
+    fd.append('file', f, f.name);
+    fd.append('title', document.getElementById('upTitle').value || f.name.replace(/\.[^.]+$/, ''));
     fd.append('file_type', document.getElementById('upType').value);
     fd.append('folder', document.getElementById('upFolder').value);
     const tags = document.getElementById('upTags').value.split(',').map(s => s.trim()).filter(Boolean);
     fd.append('tags', JSON.stringify(tags));
-    const r = await fetch('/course_pages/library/upload', {
-      method: 'POST', credentials: 'include',
-      headers: {'X-CSRFToken': csrfToken()},
-      body: fd
-    });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) return toast(j.message || 'فشل الرفع', false);
-    toast('تم الرفع — المعرّف #' + j.id, true);
-    setSelectedFile(null);
-    document.getElementById('upTitle').value = '';
-    document.getElementById('upTags').value = '';
-    bootstrap.Collapse.getOrCreateInstance(document.getElementById('panelUpload')).hide();
-    load();
+    btn.disabled = true;
+    setUploadProgress(true, 1, 'بدء الرفع — ' + fmtSize(f.size));
+    try {
+      const r = await uploadWithProgress(fd);
+      if (!r.ok) {
+        let msg = r.json.message || 'فشل الرفع';
+        if (r.status === 413) msg = 'الملف أكبر من حد الخادم/البروكسي (حتى 100MB).';
+        if (r.status === 400 && (r.json.error === 'CSRF_FAILED' || /CSRF/i.test(msg))) {
+          msg = 'انتهت صلاحية الجلسة الأمنية — حدّث الصفحة ثم أعد الرفع.';
+        }
+        if (r.status === 0) msg = r.json.message || msg;
+        setUploadProgress(false);
+        return toast(msg, false);
+      }
+      setUploadProgress(true, 100, 'اكتمل الرفع');
+      toast('تم الرفع — المعرّف #' + r.json.id + ' (' + fmtSize(f.size) + ')', true);
+      setSelectedFile(null);
+      document.getElementById('upTitle').value = '';
+      document.getElementById('upTags').value = '';
+      bootstrap.Collapse.getOrCreateInstance(document.getElementById('panelUpload')).hide();
+      setUploadProgress(false);
+      load();
+    } catch (err) {
+      setUploadProgress(false);
+      toast((err && err.message) ? err.message : 'فشل غير متوقع أثناء الرفع', false);
+    } finally {
+      btn.disabled = false;
+    }
   });
 
   document.getElementById('btnLink').addEventListener('click', async () => {
@@ -459,6 +614,14 @@
   document.getElementById('searchQ').addEventListener('input', () => {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(load, 280);
+  });
+  document.getElementById('viewActive').addEventListener('click', () => {
+    currentView = 'active';
+    load();
+  });
+  document.getElementById('viewArchived').addEventListener('click', () => {
+    currentView = 'archived';
+    load();
   });
   load();
 })();

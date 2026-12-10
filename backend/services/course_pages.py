@@ -1631,28 +1631,59 @@ def _safe_filename_part(text: str, max_len: int = 40) -> str:
 
 
 def _save_upload(file_storage, instructor_id: int) -> dict:
+    """حفظ بثّي بالقطع — يتحمل ملفات كبيرة (حتى 100MB) دون تحميل كامل في الذاكرة."""
+    import uuid
+
     orig = (file_storage.filename or "file").strip()
     _, ext = os.path.splitext(orig.lower())
     if ext not in ALLOWED_EXTENSIONS:
-        raise ValueError(f"امتداد غير مسموح: {ext or '(بدون)'}")
-    data = file_storage.read()
-    if not data:
-        raise ValueError("ملف فارغ")
-    if len(data) > MAX_FILE_BYTES:
-        raise ValueError("حجم الملف يتجاوز الحد المسموح (100MB)")
+        raise ValueError(
+            f"امتداد غير مسموح: {ext or '(بدون)'}. المسموح: PDF / Office / صور / MP4 / ZIP / TXT"
+        )
     from backend.core.security import assert_upload_magic
 
-    assert_upload_magic(data, orig)
-    digest = hashlib.sha256(data).hexdigest()[:16]
-    stored = f"ins{int(instructor_id)}__{_safe_filename_part(os.path.splitext(orig)[0])}__{digest}{ext}"
-    path = os.path.join(library_upload_dir(), stored)
-    with open(path, "wb") as f:
-        f.write(data)
+    digest_h = hashlib.sha256()
+    total = 0
+    head = b""
+    tmp_name = f".tmp_ins{int(instructor_id)}_{uuid.uuid4().hex}.part"
+    tmp_path = os.path.join(library_upload_dir(), tmp_name)
+    stream = getattr(file_storage, "stream", None) or file_storage
+    try:
+        with open(tmp_path, "wb") as out:
+            while True:
+                chunk = stream.read(1024 * 1024)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > MAX_FILE_BYTES:
+                    raise ValueError("حجم الملف يتجاوز الحد المسموح (100MB)")
+                if len(head) < 64:
+                    need = 64 - len(head)
+                    head += chunk[:need]
+                digest_h.update(chunk)
+                out.write(chunk)
+        if total <= 0:
+            raise ValueError("ملف فارغ")
+        assert_upload_magic(head, orig)
+        digest = digest_h.hexdigest()[:16]
+        stored = (
+            f"ins{int(instructor_id)}__{_safe_filename_part(os.path.splitext(orig)[0])}"
+            f"__{digest}{ext}"
+        )
+        path = os.path.join(library_upload_dir(), stored)
+        os.replace(tmp_path, path)
+        tmp_path = ""
+    finally:
+        if tmp_path and os.path.isfile(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except OSError:
+                pass
     return {
         "storage_path": stored,
         "original_name": orig,
         "mime_type": getattr(file_storage, "mimetype", None) or "",
-        "file_size": len(data),
+        "file_size": total,
     }
 
 
@@ -2545,6 +2576,56 @@ def api_section_update():
 # ─── Library ─────────────────────────────────────────────────────
 
 
+def _library_publish_usage(conn, file_id: int) -> list[dict[str, Any]]:
+    """مقررات/مواد مرتبطة بملف المكتبة."""
+    cur = conn.cursor()
+    try:
+        rows = cur.execute(
+            """
+            SELECT id, course_name, display_title, COALESCE(is_published, 0) AS is_published,
+                   teaching_group_id
+            FROM course_published_materials
+            WHERE library_file_id = ?
+            ORDER BY course_name, id
+            """,
+            (int(file_id),),
+        ).fetchall()
+    except Exception:
+        return []
+    out: list[dict[str, Any]] = []
+    for r in rows or []:
+        d = _row_dict(r)
+        out.append(
+            {
+                "material_id": int(d.get("id") or 0),
+                "course_name": (d.get("course_name") or "").strip(),
+                "display_title": (d.get("display_title") or "").strip(),
+                "is_published": bool(int(d.get("is_published") or 0)),
+                "teaching_group_id": d.get("teaching_group_id"),
+            }
+        )
+    return out
+
+
+def _library_counts(conn, instructor_id: int) -> dict[str, int]:
+    cur = conn.cursor()
+    row = cur.execute(
+        """
+        SELECT
+          SUM(CASE WHEN COALESCE(is_archived,0)=0 THEN 1 ELSE 0 END) AS active_n,
+          SUM(CASE WHEN COALESCE(is_archived,0)=1 THEN 1 ELSE 0 END) AS archived_n
+        FROM instructor_library_files
+        WHERE instructor_id = ?
+        """,
+        (int(instructor_id),),
+    ).fetchone()
+    d = _row_dict(row) if row else {}
+    return {
+        "active": int(d.get("active_n") or 0),
+        "archived": int(d.get("archived_n") or 0),
+    }
+
+
 @course_pages_bp.route("/library", methods=["GET"])
 @login_required
 @role_required("instructor", "head_of_department")
@@ -2554,26 +2635,37 @@ def api_library_list():
         return jsonify({"status": "error", "message": "لا يوجد ربط بعضو هيئة تدريس"}), 400
     q = (request.args.get("q") or "").strip().lower()
     folder = (request.args.get("folder") or "").strip()
-    include_archived = request.args.get("archived") == "1"
+    # view: active (افتراضي) | archived | all  — archived=1 للتوافق القديم = all
+    view = (request.args.get("view") or "").strip().lower()
+    if not view:
+        view = "all" if request.args.get("archived") == "1" else "active"
+    if view not in ("active", "archived", "all"):
+        view = "active"
     with get_connection() as conn:
         ensure_course_pages_schema(conn)
         cur = conn.cursor()
+        where = ["instructor_id = ?"]
+        params: list[Any] = [int(iid)]
+        if view == "active":
+            where.append("COALESCE(is_archived, 0) = 0")
+        elif view == "archived":
+            where.append("COALESCE(is_archived, 0) = 1")
         rows = cur.execute(
-            """
+            f"""
             SELECT id, title, file_type, folder, tags_json, external_url, original_name,
                    mime_type, file_size, is_archived, created_at, updated_at,
                    CASE WHEN COALESCE(storage_path,'') <> '' THEN 1 ELSE 0 END AS has_file
             FROM instructor_library_files
-            WHERE instructor_id = ?
-              AND (? = 1 OR COALESCE(is_archived, 0) = 0)
+            WHERE {' AND '.join(where)}
             ORDER BY updated_at DESC, id DESC
             """,
-            (int(iid), 1 if include_archived else 0),
+            tuple(params),
         ).fetchall()
         items = []
         for r in rows or []:
             d = _row_dict(r)
             d["tags"] = _json_list(d.pop("tags_json", None))
+            d["is_archived"] = bool(int(d.get("is_archived") or 0))
             if folder and (d.get("folder") or "") != folder:
                 continue
             if q:
@@ -2581,9 +2673,22 @@ def api_library_list():
                 if q not in blob:
                     continue
             d["download_url"] = f"/course_pages/library/{d['id']}/file" if d.get("has_file") else None
+            usage = _library_publish_usage(conn, int(d["id"]))
+            courses = sorted({u["course_name"] for u in usage if u.get("course_name")})
+            d["published_count"] = len(usage)
+            d["published_live_count"] = sum(1 for u in usage if u.get("is_published"))
+            d["published_courses"] = courses
             items.append(d)
         folders = sorted({(it.get("folder") or "").strip() for it in items if (it.get("folder") or "").strip()})
-        return jsonify({"status": "ok", "items": items, "folders": folders})
+        return jsonify(
+            {
+                "status": "ok",
+                "items": items,
+                "folders": folders,
+                "view": view,
+                "counts": _library_counts(conn, int(iid)),
+            }
+        )
 
 
 @course_pages_bp.route("/library/upload", methods=["POST"])
@@ -2610,6 +2715,8 @@ def api_library_upload():
         meta = _save_upload(f, iid)
     except ValueError as exc:
         return jsonify({"status": "error", "message": str(exc)}), 400
+    except OSError:
+        return jsonify({"status": "error", "message": "تعذّر حفظ الملف على الخادم — أعد المحاولة"}), 500
     with get_connection() as conn:
         ensure_course_pages_schema(conn)
         cur = conn.cursor()
@@ -2733,18 +2840,126 @@ def api_library_update(file_id: int):
 @login_required
 @role_required("instructor", "head_of_department")
 def api_library_delete(file_id: int):
+    """أرشفة منطقية — الملف يبقى على الخادم ويختفي من القائمة النشطة."""
     iid = _session_instructor_id()
     if not iid:
         return jsonify({"status": "error", "message": "غير مصرح"}), 403
     with get_connection() as conn:
         ensure_course_pages_schema(conn)
         cur = conn.cursor()
+        row = cur.execute(
+            "SELECT id FROM instructor_library_files WHERE id=? AND instructor_id=?",
+            (int(file_id), int(iid)),
+        ).fetchone()
+        if not row:
+            return jsonify({"status": "error", "message": "غير موجود"}), 404
         cur.execute(
             "UPDATE instructor_library_files SET is_archived=1, updated_at=? WHERE id=? AND instructor_id=?",
             (_now_iso(), int(file_id), int(iid)),
         )
         conn.commit()
-        return jsonify({"status": "ok"})
+        return jsonify({"status": "ok", "message": "تمت الأرشفة — يمكنك استعادته من تبويب المؤرشف"})
+
+
+@course_pages_bp.route("/library/<int:file_id>/restore", methods=["POST"])
+@login_required
+@role_required("instructor", "head_of_department")
+def api_library_restore(file_id: int):
+    iid = _session_instructor_id()
+    if not iid:
+        return jsonify({"status": "error", "message": "غير مصرح"}), 403
+    with get_connection() as conn:
+        ensure_course_pages_schema(conn)
+        cur = conn.cursor()
+        row = cur.execute(
+            "SELECT id, COALESCE(is_archived,0) AS is_archived FROM instructor_library_files WHERE id=? AND instructor_id=?",
+            (int(file_id), int(iid)),
+        ).fetchone()
+        if not row:
+            return jsonify({"status": "error", "message": "غير موجود"}), 404
+        cur.execute(
+            "UPDATE instructor_library_files SET is_archived=0, updated_at=? WHERE id=? AND instructor_id=?",
+            (_now_iso(), int(file_id), int(iid)),
+        )
+        conn.commit()
+        return jsonify({"status": "ok", "message": "تمت الاستعادة إلى المكتبة النشطة"})
+
+
+@course_pages_bp.route("/library/<int:file_id>/purge", methods=["POST"])
+@login_required
+@role_required("instructor", "head_of_department")
+def api_library_purge(file_id: int):
+    """حذف نهائي من القرص وقاعدة البيانات. يطلب تأكيداً إضافياً إن كان منشوراً لمقرر."""
+    iid = _session_instructor_id()
+    if not iid:
+        return jsonify({"status": "error", "message": "غير مصرح"}), 403
+    data = request.get_json(silent=True) or {}
+    confirm_published = bool(data.get("confirm_published"))
+    with get_connection() as conn:
+        ensure_course_pages_schema(conn)
+        cur = conn.cursor()
+        row = cur.execute(
+            "SELECT * FROM instructor_library_files WHERE id=? AND instructor_id=?",
+            (int(file_id), int(iid)),
+        ).fetchone()
+        d = _row_dict(row)
+        if not d:
+            return jsonify({"status": "error", "message": "غير موجود"}), 404
+        usage = _library_publish_usage(conn, int(file_id))
+        courses = sorted({u["course_name"] for u in usage if u.get("course_name")})
+        live_n = sum(1 for u in usage if u.get("is_published"))
+        if usage and not confirm_published:
+            return (
+                jsonify(
+                    {
+                        "status": "error",
+                        "code": "published_link",
+                        "message": (
+                            "هذا الملف مرتبط بمواد في مقررات: "
+                            + ("، ".join(courses) if courses else "—")
+                            + f" ({len(usage)} مادة"
+                            + (f" منها {live_n} منشورة للطلبة" if live_n else "")
+                            + "). أكّد الحذف النهائي لفك الارتباط وحذف الملف."
+                        ),
+                        "published_count": len(usage),
+                        "published_live_count": live_n,
+                        "published_courses": courses,
+                        "requires_confirm_published": True,
+                    }
+                ),
+                409,
+            )
+        # فك ارتباط المواد المنشورة (تبقى المادة كسجل بدون ملف مكتبي)
+        if usage:
+            cur.execute(
+                """
+                UPDATE course_published_materials
+                SET library_file_id = NULL, updated_at = ?
+                WHERE library_file_id = ?
+                """,
+                (_now_iso(), int(file_id)),
+            )
+        stored = (d.get("storage_path") or "").strip()
+        cur.execute(
+            "DELETE FROM instructor_library_files WHERE id=? AND instructor_id=?",
+            (int(file_id), int(iid)),
+        )
+        conn.commit()
+    # حذف الملف من القرص بعد نجاح الـ DB
+    if stored:
+        try:
+            from backend.core.security import resolve_safe_upload_path
+
+            joined = os.path.join(library_upload_dir(), os.path.basename(stored))
+            safe = resolve_safe_upload_path(joined, allowed_root=library_upload_dir())
+            if safe and os.path.isfile(safe):
+                os.remove(safe)
+        except Exception:
+            pass
+    msg = "تم الحذف النهائي"
+    if usage:
+        msg += f" وفُك ارتباط {len(usage)} مادة من المقررات"
+    return jsonify({"status": "ok", "message": msg, "unlinked_materials": len(usage)})
 
 
 @course_pages_bp.route("/library/<int:file_id>/file", methods=["GET"])
@@ -2804,11 +3019,20 @@ def api_library_file(file_id: int):
 # ─── Materials / lectures ────────────────────────────────────────
 
 
-def _serialize_material(d: dict) -> dict:
+def _serialize_material(d: dict, *, library_title: str | None = None) -> dict:
     out = dict(d)
     out["is_published"] = bool(int(out.get("is_published") or 0))
-    if out.get("library_file_id"):
+    lib_id = out.get("library_file_id")
+    if lib_id not in (None, "", 0, "0"):
+        try:
+            out["library_file_id"] = int(lib_id)
+        except (TypeError, ValueError):
+            out["library_file_id"] = lib_id
         out["file_url"] = f"/course_pages/materials/{out['id']}/file"
+        if library_title:
+            out["library_title"] = library_title
+    else:
+        out["library_file_id"] = None
     return out
 
 
@@ -2851,7 +3075,37 @@ def api_materials_list():
             """,
             tuple(params),
         ).fetchall()
-        items = [_serialize_material(_row_dict(r)) for r in rows or []]
+        lib_titles: dict[int, str] = {}
+        lib_ids = []
+        for r in rows or []:
+            d0 = _row_dict(r)
+            lid = d0.get("library_file_id")
+            if lid not in (None, "", 0, "0"):
+                try:
+                    lib_ids.append(int(lid))
+                except (TypeError, ValueError):
+                    pass
+        if lib_ids:
+            ph = ",".join("?" for _ in lib_ids)
+            for lr in cur.execute(
+                f"SELECT id, title FROM instructor_library_files WHERE id IN ({ph})",
+                tuple(lib_ids),
+            ).fetchall() or []:
+                ld = _row_dict(lr)
+                try:
+                    lib_titles[int(ld["id"])] = (ld.get("title") or "").strip()
+                except (TypeError, ValueError, KeyError):
+                    pass
+        items = []
+        for r in rows or []:
+            d = _row_dict(r)
+            lid = d.get("library_file_id")
+            title = None
+            try:
+                title = lib_titles.get(int(lid)) if lid not in (None, "", 0, "0") else None
+            except (TypeError, ValueError):
+                title = None
+            items.append(_serialize_material(d, library_title=title))
         return jsonify({"status": "ok", "items": items})
 
 
@@ -3052,6 +3306,31 @@ def api_materials_unpublish(mid: int):
         )
         conn.commit()
         return jsonify({"status": "ok"})
+
+
+@course_pages_bp.route("/materials/<int:mid>", methods=["DELETE"])
+@login_required
+@role_required("instructor", "head_of_department")
+def api_materials_delete(mid: int):
+    """حذف سجل المادة من المقرر (لا يحذف ملف مكتبي)."""
+    iid = _session_instructor_id()
+    if not iid:
+        return jsonify({"status": "error", "message": "غير مصرح"}), 403
+    with get_connection() as conn:
+        ensure_course_pages_schema(conn)
+        cur = conn.cursor()
+        row = cur.execute(
+            "SELECT id FROM course_published_materials WHERE id=? AND instructor_id=?",
+            (int(mid), int(iid)),
+        ).fetchone()
+        if not row:
+            return jsonify({"status": "error", "message": "غير موجود"}), 404
+        cur.execute(
+            "DELETE FROM course_published_materials WHERE id=? AND instructor_id=?",
+            (int(mid), int(iid)),
+        )
+        conn.commit()
+        return jsonify({"status": "ok", "message": "تم حذف المادة من صفحة المقرر"})
 
 
 @course_pages_bp.route("/materials/<int:mid>/attach-recording", methods=["POST"])
