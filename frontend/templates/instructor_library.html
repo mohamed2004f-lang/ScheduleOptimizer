@@ -46,7 +46,7 @@
     <div class="card shadow-sm">
       <div class="card-header fw-semibold d-flex justify-content-between align-items-center">
         <span>رفع ملف</span>
-        <span class="small text-muted fw-normal">الحد 100MB — PDF / Office / صور / MP4 / ZIP</span>
+        <span class="small text-muted fw-normal">الحد 100MB — رفع متوازي آمن لملفات كبيرة</span>
       </div>
       <div class="card-body">
         <div id="dropZone" class="ilib-drop mb-2" tabindex="0" role="button" aria-label="اختر ملفاً أو اسحبه هنا">
@@ -219,9 +219,9 @@
   function esc(s){
     return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   }
-  function fmtSize(n){
+  function fmtSize(n, zeroLabel){
     const x = Number(n) || 0;
-    if (x <= 0) return '';
+    if (x <= 0) return (zeroLabel == null ? '' : zeroLabel);
     if (x < 1024) return x + ' B';
     if (x < 1024 * 1024) return (x / 1024).toFixed(1) + ' KB';
     return (x / (1024 * 1024)).toFixed(1) + ' MB';
@@ -511,33 +511,180 @@
     if (label) lab.textContent = label;
   }
 
-  function uploadWithProgress(fd){
+  function xhrJson(method, url, { body, formData, timeoutMs, onUploadProgress } = {}){
     return new Promise((resolve) => {
       const xhr = new XMLHttpRequest();
-      xhr.open('POST', '/course_pages/library/upload');
+      xhr.open(method, url);
       xhr.withCredentials = true;
       const token = csrfToken();
       if (token) {
         xhr.setRequestHeader('X-CSRFToken', token);
         xhr.setRequestHeader('X-CSRF-Token', token);
       }
-      xhr.upload.onprogress = (ev) => {
-        if (!ev.lengthComputable) {
-          setUploadProgress(true, 15, 'جاري الرفع…');
-          return;
-        }
-        const pct = (ev.loaded / ev.total) * 100;
-        setUploadProgress(true, pct, 'جاري الرفع (' + fmtSize(ev.loaded) + ' / ' + fmtSize(ev.total) + ')…');
-      };
+      if (body != null && !formData) {
+        xhr.setRequestHeader('Content-Type', 'application/json');
+      }
+      if (typeof onUploadProgress === 'function') {
+        xhr.upload.onprogress = (ev) => {
+          if (!ev.lengthComputable) return;
+          onUploadProgress(ev.loaded, ev.total);
+        };
+      }
       xhr.onerror = () => resolve({ ok: false, status: 0, json: { message: 'انقطع الاتصال أثناء الرفع. تحقق من الشبكة وأعد المحاولة.' } });
-      xhr.ontimeout = () => resolve({ ok: false, status: 0, json: { message: 'انتهت مهلة الرفع. الملف كبير — أعد المحاولة على شبكة مستقرة.' } });
+      xhr.ontimeout = () => resolve({ ok: false, status: 0, json: { message: 'انتهت مهلة الرفع. أعد المحاولة على شبكة مستقرة.' } });
       xhr.onload = () => {
         let json = {};
         try { json = JSON.parse(xhr.responseText || '{}'); } catch (_) {}
         resolve({ ok: xhr.status >= 200 && xhr.status < 300, status: xhr.status, json });
       };
-      xhr.timeout = 10 * 60 * 1000; // 10 دقائق للملفات الكبيرة
-      xhr.send(fd);
+      xhr.timeout = timeoutMs || (2 * 60 * 1000);
+      if (formData) xhr.send(formData);
+      else if (body != null) xhr.send(typeof body === 'string' ? body : JSON.stringify(body));
+      else xhr.send();
+    });
+  }
+
+  async function sleep(ms){ return new Promise(r => setTimeout(r, ms)); }
+
+  async function uploadChunkWithRetry(buildFd, attemptMax, onUploadProgress){
+    let last = null;
+    for (let attempt = 1; attempt <= attemptMax; attempt++) {
+      if (onUploadProgress) onUploadProgress(0, 0);
+      last = await xhrJson('POST', '/course_pages/library/upload/chunk', {
+        formData: buildFd(),
+        timeoutMs: 3 * 60 * 1000,
+        onUploadProgress
+      });
+      if (last.ok) return last;
+      // إعادة محاولة عند انقطاع الشبكة أو أخطاء مؤقتة فقط
+      if (last.status === 0 || last.status === 408 || last.status === 502 || last.status === 503 || last.status === 504) {
+        await sleep(400 * attempt);
+        continue;
+      }
+      break;
+    }
+    return last;
+  }
+
+  /**
+   * رفع مجزّأ متوازي مع تقدّم لحظي بالبايت (لا ينتظر اكتمال القطعة ليتحرك الشريط).
+   */
+  async function uploadFileChunked(file, meta, onProgress){
+    if (onProgress) onProgress({ phase: 'init', loaded: 0, total: file.size, completed: 0, parts: 0, parallel: 0 });
+    const init = await xhrJson('POST', '/course_pages/library/upload/init', {
+      body: { filename: file.name, size: file.size },
+      timeoutMs: 30000
+    });
+    if (!init.ok) return init;
+    const uploadId = init.json.upload_id;
+    const chunkSize = Number(init.json.chunk_size) || (2 * 1024 * 1024);
+    const totalChunks = Number(init.json.total_chunks) || Math.ceil(file.size / chunkSize);
+    const parallelism = Math.max(1, Math.min(4, Number(init.json.parallelism) || 3));
+    const doneFlags = new Array(totalChunks).fill(false);
+    const inflight = new Array(totalChunks).fill(0);
+    let committedBytes = 0;
+    let nextIndex = 0;
+    let hardError = null;
+    let rafPending = false;
+    let lastUiTs = 0;
+
+    function visibleLoaded(){
+      let flying = 0;
+      for (let i = 0; i < totalChunks; i++) {
+        if (!doneFlags[i]) flying += inflight[i];
+      }
+      return Math.min(file.size, committedBytes + flying);
+    }
+
+    function report(force){
+      const now = Date.now();
+      if (!force && now - lastUiTs < 80) {
+        if (rafPending) return;
+        rafPending = true;
+        requestAnimationFrame(() => {
+          rafPending = false;
+          report(true);
+        });
+        return;
+      }
+      lastUiTs = now;
+      const completed = doneFlags.filter(Boolean).length;
+      if (onProgress) {
+        onProgress({
+          phase: 'upload',
+          loaded: visibleLoaded(),
+          total: file.size,
+          completed,
+          parts: totalChunks,
+          parallel: parallelism
+        });
+      }
+    }
+
+    async function worker(){
+      while (!hardError) {
+        const i = nextIndex++;
+        if (i >= totalChunks) return;
+        const start = i * chunkSize;
+        const end = Math.min(file.size, start + chunkSize);
+        const chunkBytes = end - start;
+        const blob = file.slice(start, end);
+        const buildFd = () => {
+          const fd = new FormData();
+          fd.append('upload_id', uploadId);
+          fd.append('index', String(i));
+          fd.append('total_chunks', String(totalChunks));
+          fd.append('chunk', blob, 'chunk-' + i + '.bin');
+          return fd;
+        };
+        const part = await uploadChunkWithRetry(buildFd, 4, (loaded) => {
+          // نسبة الحمولة الفعلية للقطعة فقط (FormData overhead صغير)
+          inflight[i] = Math.min(chunkBytes, Math.max(0, loaded));
+          report(false);
+        });
+        if (!part.ok) {
+          inflight[i] = 0;
+          let msg = (part.json && part.json.message) || 'فشل رفع قطعة';
+          if (part.status === 413) msg = 'القطعة أكبر من حد البروكسي.';
+          if (part.status === 400 && (part.json.error === 'CSRF_FAILED' || /CSRF/i.test(msg))) {
+            msg = 'انتهت صلاحية الجلسة الأمنية — حدّث الصفحة ثم أعد الرفع.';
+          }
+          if (part.status === 0) msg = part.json.message || msg;
+          hardError = { ok: false, status: part.status, json: { message: msg + ' (قطعة ' + (i + 1) + '/' + totalChunks + ')' } };
+          return;
+        }
+        inflight[i] = 0;
+        doneFlags[i] = true;
+        committedBytes += chunkBytes;
+        report(true);
+      }
+    }
+
+    report(true);
+    await Promise.all(Array.from({ length: parallelism }, () => worker()));
+    if (hardError) return hardError;
+    if (onProgress) {
+      onProgress({
+        phase: 'assemble',
+        loaded: file.size,
+        total: file.size,
+        completed: totalChunks,
+        parts: totalChunks,
+        parallel: parallelism
+      });
+    }
+    return xhrJson('POST', '/course_pages/library/upload/complete', {
+      body: {
+        upload_id: uploadId,
+        filename: file.name,
+        size: file.size,
+        total_chunks: totalChunks,
+        title: meta.title,
+        file_type: meta.file_type,
+        folder: meta.folder,
+        tags: meta.tags
+      },
+      timeoutMs: 3 * 60 * 1000
     });
   }
 
@@ -552,17 +699,33 @@
     if (!f.name || !/\.[A-Za-z0-9]+$/.test(f.name)) {
       return toast('اسم الملف بلا امتداد (.pdf وغيرها). أعد تسمية الملف ثم ارفعه.', false);
     }
-    const fd = new FormData();
-    fd.append('file', f, f.name);
-    fd.append('title', document.getElementById('upTitle').value || f.name.replace(/\.[^.]+$/, ''));
-    fd.append('file_type', document.getElementById('upType').value);
-    fd.append('folder', document.getElementById('upFolder').value);
+    const title = document.getElementById('upTitle').value || f.name.replace(/\.[^.]+$/, '');
+    const file_type = document.getElementById('upType').value;
+    const folder = document.getElementById('upFolder').value;
     const tags = document.getElementById('upTags').value.split(',').map(s => s.trim()).filter(Boolean);
-    fd.append('tags', JSON.stringify(tags));
     btn.disabled = true;
-    setUploadProgress(true, 1, 'بدء الرفع — ' + fmtSize(f.size));
+    setUploadProgress(true, 1, 'تهيئة الرفع — ' + fmtSize(f.size, '0 MB'));
     try {
-      const r = await uploadWithProgress(fd);
+      const r = await uploadFileChunked(f, { title, file_type, folder, tags }, (info) => {
+        const loaded = info.loaded || 0;
+        const total = info.total || f.size;
+        const pct = total ? Math.max(1, Math.min(99, (loaded / total) * 100)) : 1;
+        if (info.phase === 'init') {
+          setUploadProgress(true, 2, 'تهيئة الرفع على الخادم…');
+          return;
+        }
+        if (info.phase === 'assemble') {
+          setUploadProgress(true, 99, 'تجميع الملف على الخادم…');
+          return;
+        }
+        const pLabel = info.parallel ? ('×' + info.parallel + ' ') : '';
+        setUploadProgress(
+          true,
+          pct,
+          'متوازي ' + pLabel + '— قطعة ' + (info.completed || 0) + '/' + (info.parts || 0)
+            + ' — ' + fmtSize(loaded, '0.0 MB') + ' / ' + fmtSize(total)
+        );
+      });
       if (!r.ok) {
         let msg = r.json.message || 'فشل الرفع';
         if (r.status === 413) msg = 'الملف أكبر من حد الخادم/البروكسي (حتى 100MB).';

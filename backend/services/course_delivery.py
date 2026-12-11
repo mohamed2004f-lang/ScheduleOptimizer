@@ -1850,16 +1850,45 @@ def api_baseline_get():
     baseline_id = request.args.get("baseline_id", type=int)
     with get_connection() as conn:
         ensure_course_delivery_schema(conn)
+        bl = None
         if baseline_id:
             bl = get_baseline_with_topics(conn, baseline_id)
         elif course_name:
             bl = get_active_baseline(conn, course_name)
+            # إن كانت مفردات صفحة المقرر مقفلة ولم تُنشأ القائمة بعد — زامن فوراً
+            if not bl or not bl.get("topics"):
+                try:
+                    from backend.services.course_pages import (
+                        STATUS_LOCKED,
+                        _fetch_catalog_row,
+                        _normalize_course,
+                        _sync_topics_baseline,
+                        ensure_course_pages_schema,
+                    )
+
+                    ensure_course_pages_schema(conn)
+                    cn = _normalize_course(course_name)
+                    catalog = _fetch_catalog_row(conn, cn) or {}
+                    fs = catalog.get("field_status") or {}
+                    if (fs.get("topics") or catalog.get("topics_status") or "") == STATUS_LOCKED and catalog.get(
+                        "topics"
+                    ):
+                        iid = session.get("instructor_id")
+                        try:
+                            iid_i = int(iid) if iid else None
+                        except (TypeError, ValueError):
+                            iid_i = None
+                        _sync_topics_baseline(conn, cn, catalog.get("topics") or [], iid_i)
+                        conn.commit()
+                        bl = get_active_baseline(conn, cn)
+                except Exception:
+                    pass
             if not bl:
                 cur = conn.cursor()
                 draft = cur.execute(
                     """
                     SELECT * FROM course_syllabus_baselines
-                    WHERE course_name = ? AND status IN (?, ?)
+                    WHERE lower(trim(course_name)) = lower(trim(?)) AND status IN (?, ?)
                     ORDER BY id DESC LIMIT 1
                     """,
                     (course_name, BASELINE_DRAFT, BASELINE_PENDING),

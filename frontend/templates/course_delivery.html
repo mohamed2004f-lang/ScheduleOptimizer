@@ -365,13 +365,20 @@
       document.getElementById('baselineHint').textContent = fromCoursePageLocked()
         ? 'المفردات مثبتة من صفحة المقرر — عدّلها من هناك إن لزم (رئيس القسم بعد القفل).'
         : 'إن لم تُكمل صفحة المقرر يمكن إدخال مسودة هنا وإرسالها للاعتماد.';
-      el.innerHTML = topics.map((t, i) =>
+      const rowsHtml = topics.map((t, i) =>
         '<div class="input-group input-group-sm mb-1 topic-row">' +
         '<span class="input-group-text">' + (i + 1) + '</span>' +
-        '<input class="form-control topic-title" value="' + esc(t.topic_title) + '" ' + (locked ? 'disabled' : '') + '>' +
+        '<input class="form-control topic-title" value="' + esc(t.topic_title || '') + '" ' + (locked ? 'disabled' : '') + '>' +
         (locked ? '' : '<button type="button" class="btn btn-outline-danger btn-del-topic">×</button>') +
         '</div>'
-      ).join('') || '<span class="text-muted small">لا مفردات — أكمل صفحة المقرر.</span>';
+      ).join('');
+      if (rowsHtml && (topics.length > 1 || (topics[0] && (topics[0].topic_title || '').trim()))) {
+        el.innerHTML = rowsHtml;
+      } else if (fromCoursePageLocked()) {
+        el.innerHTML = '<div class="alert alert-warning small mb-0">المفردات مثبتة في صفحة المقرر لكن القائمة لم تُزامَن بعد — حدّث الصفحة. إن استمر الفراغ راجع مسؤول النظام.</div>';
+      } else {
+        el.innerHTML = '<span class="text-muted small">لا مفردات — أكمل صفحة المقرر أولاً (حفظ نهائي للمفردات).</span>';
+      }
       el.querySelectorAll('.btn-del-topic').forEach(btn => {
         btn.onclick = () => { btn.closest('.topic-row').remove(); };
       });
@@ -735,6 +742,13 @@
       document.getElementById('mainPanel').classList.remove('d-none');
       await loadBaseline();
       await loadReport();
+      // بعد تحميل صفحة المقرر قد تُزامَن المفردات تلقائياً — أعد الجلب إن كانت القائمة فارغة
+      if ((!state.baseline || !(state.baseline.topics || []).length) && state.courseName) {
+        await loadBaseline();
+        renderReportEditor();
+        updateIncompleteHint();
+        updateOverall();
+      }
     })();
   </script>
 </body>

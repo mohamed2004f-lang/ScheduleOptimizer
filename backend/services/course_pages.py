@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 import re
+import time
 from typing import Any
 from urllib.parse import urlencode
 
@@ -539,7 +540,7 @@ def delivery_source_bundle(
     cn = _normalize_course(course_name)
     catalog = _get_or_create_catalog(conn, cn)
     sem = (semester or "").strip() or _current_semester_label(conn)
-    # إن وُجدت مفردات مقفلة بلا baseline معتمد — زامن
+    # إن وُجدت مفردات مقفلة بلا baseline معتمد — زامن (إصلاح صامت سابقاً كان يخفي KeyError)
     fs = catalog.get("field_status") or {}
     if (fs.get("topics") or "") == STATUS_LOCKED and catalog.get("topics"):
         try:
@@ -549,8 +550,12 @@ def delivery_source_bundle(
             if not bl or not bl.get("topics"):
                 _sync_topics_baseline(conn, cn, catalog.get("topics") or [], instructor_id)
                 conn.commit()
-        except Exception:
-            pass
+        except Exception as exc:
+            import logging
+
+            logging.getLogger(__name__).exception(
+                "syllabus baseline sync failed for %s: %s", cn, exc
+            )
 
     from backend.services.assessment_plan import (
         assessment_plan_to_methods,
@@ -981,7 +986,10 @@ def _current_semester_label(conn) -> str:
 
 
 def _session_instructor_id() -> int | None:
-    raw = session.get("instructor_id")
+    try:
+        raw = session.get("instructor_id")
+    except RuntimeError:
+        return None
     try:
         return int(raw) if raw else None
     except (TypeError, ValueError):
@@ -989,7 +997,10 @@ def _session_instructor_id() -> int | None:
 
 
 def _is_hod_or_admin() -> bool:
-    role = (session.get("user_role") or "").strip()
+    try:
+        role = (session.get("user_role") or "").strip()
+    except RuntimeError:
+        return False
     return role in (
         "head_of_department",
         "admin_main",
@@ -1001,7 +1012,11 @@ def _is_hod_or_admin() -> bool:
 
 
 def _username() -> str:
-    return (session.get("user") or session.get("username") or "").strip()
+    try:
+        return (session.get("user") or session.get("username") or "").strip()
+    except RuntimeError:
+        # خارج سياق طلب HTTP (مزامنة/إصلاح خلفي)
+        return ""
 
 
 def _normalize_course(name: str) -> str:
@@ -1344,16 +1359,22 @@ def _serialize_catalog(d: dict) -> dict:
     return out
 
 
-def _sync_topics_baseline(conn, course_name: str, topics: list, instructor_id: int | None) -> None:
-    """عند قفل المفردات: مزامنة قائمة معتمدة في course_syllabus_baselines."""
+def _sync_topics_baseline(conn, course_name: str, topics: list, instructor_id: int | None) -> int | None:
+    """عند قفل المفردات: مزامنة قائمة معتمدة في course_syllabus_baselines.
+
+    يُرجع baseline_id أو None إن لم تُنشأ قائمة.
+    مهم: قراءة MAX(version) يجب أن تستخدم اسماً صريحاً — على PostgreSQL عمود
+    COALESCE بلا alias يصبح 'coalesce' ويكسر المزامنة بصمت (KeyError).
+    """
     try:
         from backend.services.course_delivery import (
             BASELINE_APPROVED,
             BASELINE_SUPERSEDED,
             ensure_course_delivery_schema,
+            get_active_baseline,
         )
     except Exception:
-        return
+        return None
     ensure_course_delivery_schema(conn)
     cn = _normalize_course(course_name)
     titles = []
@@ -1365,7 +1386,17 @@ def _sync_topics_baseline(conn, course_name: str, topics: list, instructor_id: i
         if title:
             titles.append(title)
     if not titles:
-        return
+        return None
+    # إن وُجدت قائمة معتمدة بنفس العناوين فلا تُعاد الإنشاء
+    existing = get_active_baseline(conn, cn)
+    if existing and existing.get("topics"):
+        cur_titles = [
+            str((t or {}).get("topic_title") or "").strip()
+            for t in (existing.get("topics") or [])
+            if str((t or {}).get("topic_title") or "").strip()
+        ]
+        if cur_titles == titles:
+            return int(existing["id"])
     cur = conn.cursor()
     cur.execute(
         """
@@ -1377,12 +1408,13 @@ def _sync_topics_baseline(conn, course_name: str, topics: list, instructor_id: i
     )
     ver_row = cur.execute(
         """
-        SELECT COALESCE(MAX(version), 0) FROM course_syllabus_baselines
+        SELECT COALESCE(MAX(version), 0) AS max_version
+        FROM course_syllabus_baselines
         WHERE lower(trim(course_name)) = lower(trim(?))
         """,
         (cn,),
     ).fetchone()
-    ver = int(ver_row[0] if ver_row and not hasattr(ver_row, "keys") else (ver_row["max"] if ver_row else 0) or 0) + 1
+    ver = int(_cell(ver_row, 0, "max_version") or 0) + 1
     sem = _current_semester_label(conn)
     cur.execute(
         """
@@ -1397,7 +1429,7 @@ def _sync_topics_baseline(conn, course_name: str, topics: list, instructor_id: i
             BASELINE_APPROVED,
             sem,
             int(instructor_id) if instructor_id else None,
-            _username(),
+            _username() or "system",
             _username() or "system",
             _now_iso(),
             _now_iso(),
@@ -1405,9 +1437,12 @@ def _sync_topics_baseline(conn, course_name: str, topics: list, instructor_id: i
         ),
     )
     if is_postgresql():
-        bl_id = cur.execute("SELECT lastval()").fetchone()[0]
+        id_row = cur.execute("SELECT lastval() AS id").fetchone()
+        bl_id = int(_cell(id_row, 0, "id") or 0)
     else:
-        bl_id = cur.lastrowid
+        bl_id = int(cur.lastrowid or 0)
+    if bl_id <= 0:
+        raise RuntimeError("تعذّر إنشاء قائمة المفردات المعتمدة")
     for i, title in enumerate(titles):
         cur.execute(
             """
@@ -1416,6 +1451,7 @@ def _sync_topics_baseline(conn, course_name: str, topics: list, instructor_id: i
             """,
             (int(bl_id), i + 1, title),
         )
+    return int(bl_id)
 
 
 def _apply_field_save(
@@ -2691,6 +2727,183 @@ def api_library_list():
         )
 
 
+LIBRARY_CHUNK_BYTES = 2 * 1024 * 1024  # 2MB — يمر عبر Cloudflare Tunnel بثبات
+LIBRARY_UPLOAD_PARALLELISM = 3  # قطع متزامنة لكل رفع — توازن سرعة/حمل النفق
+LIBRARY_CHUNK_TTL_SEC = 24 * 3600  # تنظيف قطع يتيمة بعد يوم
+
+
+def _parse_library_tags(raw: Any) -> list[str]:
+    try:
+        tags = json.loads(raw) if isinstance(raw, str) else (raw or [])
+        if not isinstance(tags, list):
+            tags = []
+    except Exception:
+        tags = [t.strip() for t in str(raw or "").split(",") if t.strip()]
+    return [str(t)[:MAX_TAG_LEN] for t in tags]
+
+
+def _insert_library_file(
+    conn,
+    *,
+    instructor_id: int,
+    title: str,
+    file_type: str,
+    folder: str,
+    tags: list[str],
+    meta: dict[str, Any],
+) -> int:
+    cur = conn.cursor()
+    cur.execute(
+        """
+        INSERT INTO instructor_library_files
+            (instructor_id, title, file_type, folder, tags_json, storage_path,
+             original_name, mime_type, file_size, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            int(instructor_id),
+            title,
+            file_type,
+            folder,
+            _dumps(tags),
+            meta["storage_path"],
+            meta["original_name"],
+            meta.get("mime_type") or "",
+            meta["file_size"],
+            _now_iso(),
+            _now_iso(),
+        ),
+    )
+    conn.commit()
+    return int(cur.lastrowid if not is_postgresql() else cur.execute("SELECT lastval()").fetchone()[0])
+
+
+def _chunk_dir(instructor_id: int, upload_id: str) -> str:
+    safe_uid = re.sub(r"[^a-fA-F0-9\-]", "", (upload_id or "").strip())[:64]
+    if not safe_uid:
+        raise ValueError("معرّف الرفع غير صالح")
+    path = os.path.join(library_upload_dir(), ".chunks", f"ins{int(instructor_id)}", safe_uid)
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+def _cleanup_stale_chunks(instructor_id: int | None = None) -> int:
+    """حذف مجلدات قطع قديمة حتى لا تمتلئ الأقراص عند رفع عدة أساتذة."""
+    root = os.path.join(library_upload_dir(), ".chunks")
+    if not os.path.isdir(root):
+        return 0
+    now = time.time()
+    removed = 0
+    ins_dirs: list[str]
+    if instructor_id is not None:
+        ins_dirs = [os.path.join(root, f"ins{int(instructor_id)}")]
+    else:
+        try:
+            ins_dirs = [
+                os.path.join(root, name)
+                for name in os.listdir(root)
+                if name.startswith("ins")
+            ]
+        except OSError:
+            return 0
+    for ins_path in ins_dirs:
+        if not os.path.isdir(ins_path):
+            continue
+        try:
+            names = os.listdir(ins_path)
+        except OSError:
+            continue
+        for name in names:
+            up_path = os.path.join(ins_path, name)
+            if not os.path.isdir(up_path):
+                continue
+            try:
+                mtime = os.path.getmtime(up_path)
+            except OSError:
+                continue
+            if now - mtime < LIBRARY_CHUNK_TTL_SEC:
+                continue
+            try:
+                for fn in os.listdir(up_path):
+                    try:
+                        os.remove(os.path.join(up_path, fn))
+                    except OSError:
+                        pass
+                os.rmdir(up_path)
+                removed += 1
+            except OSError:
+                pass
+    return removed
+
+
+def _finalize_chunked_upload(
+    *,
+    instructor_id: int,
+    upload_id: str,
+    filename: str,
+    total_chunks: int,
+    expected_size: int | None = None,
+) -> dict[str, Any]:
+    """دمج القطع والتحقق من الامتداد/الحجم ثم النقل إلى المكتبة النهائية."""
+    from backend.core.security import assert_upload_magic
+
+    orig = (filename or "file").strip()
+    _, ext = os.path.splitext(orig.lower())
+    if ext not in ALLOWED_EXTENSIONS:
+        raise ValueError(f"امتداد غير مسموح: {ext or '(بدون)'}")
+    cdir = _chunk_dir(instructor_id, upload_id)
+    parts = []
+    for i in range(int(total_chunks)):
+        p = os.path.join(cdir, f"{i}.part")
+        if not os.path.isfile(p):
+            raise ValueError(f"قطعة ناقصة: {i + 1}/{total_chunks}")
+        parts.append(p)
+    digest_h = hashlib.sha256()
+    total = 0
+    head = b""
+    tmp_out = os.path.join(cdir, "assembled.bin")
+    with open(tmp_out, "wb") as out:
+        for p in parts:
+            with open(p, "rb") as inp:
+                while True:
+                    chunk = inp.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    total += len(chunk)
+                    if total > MAX_FILE_BYTES:
+                        raise ValueError("حجم الملف يتجاوز الحد المسموح (100MB)")
+                    if len(head) < 64:
+                        need = 64 - len(head)
+                        head += chunk[:need]
+                    digest_h.update(chunk)
+                    out.write(chunk)
+    if total <= 0:
+        raise ValueError("ملف فارغ")
+    if expected_size is not None and int(expected_size) > 0 and total != int(expected_size):
+        raise ValueError(f"حجم التجميع غير مطابق ({total} ≠ {expected_size})")
+    assert_upload_magic(head, orig)
+    digest = digest_h.hexdigest()[:16]
+    stored = (
+        f"ins{int(instructor_id)}__{_safe_filename_part(os.path.splitext(orig)[0])}"
+        f"__{digest}{ext}"
+    )
+    final_path = os.path.join(library_upload_dir(), stored)
+    os.replace(tmp_out, final_path)
+    # تنظيف القطع
+    try:
+        for p in parts:
+            os.remove(p)
+        os.rmdir(cdir)
+    except OSError:
+        pass
+    return {
+        "storage_path": stored,
+        "original_name": orig,
+        "mime_type": "",
+        "file_size": total,
+    }
+
+
 @course_pages_bp.route("/library/upload", methods=["POST"])
 @login_required
 @role_required("instructor", "head_of_department")
@@ -2704,13 +2917,7 @@ def api_library_upload():
     title = (request.form.get("title") or f.filename or "ملف").strip()
     file_type = (request.form.get("file_type") or "other").strip() or "other"
     folder = (request.form.get("folder") or "").strip()
-    tags_raw = request.form.get("tags") or "[]"
-    try:
-        tags = json.loads(tags_raw) if isinstance(tags_raw, str) else (tags_raw or [])
-        if not isinstance(tags, list):
-            tags = []
-    except Exception:
-        tags = [t.strip() for t in str(tags_raw).split(",") if t.strip()]
+    tags = _parse_library_tags(request.form.get("tags") or "[]")
     try:
         meta = _save_upload(f, iid)
     except ValueError as exc:
@@ -2719,31 +2926,166 @@ def api_library_upload():
         return jsonify({"status": "error", "message": "تعذّر حفظ الملف على الخادم — أعد المحاولة"}), 500
     with get_connection() as conn:
         ensure_course_pages_schema(conn)
-        cur = conn.cursor()
-        cur.execute(
-            """
-            INSERT INTO instructor_library_files
-                (instructor_id, title, file_type, folder, tags_json, storage_path,
-                 original_name, mime_type, file_size, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                int(iid),
-                title,
-                file_type,
-                folder,
-                _dumps([str(t)[:MAX_TAG_LEN] for t in tags]),
-                meta["storage_path"],
-                meta["original_name"],
-                meta["mime_type"],
-                meta["file_size"],
-                _now_iso(),
-                _now_iso(),
-            ),
+        new_id = _insert_library_file(
+            conn,
+            instructor_id=int(iid),
+            title=title,
+            file_type=file_type,
+            folder=folder,
+            tags=tags,
+            meta=meta,
         )
-        conn.commit()
-        new_id = cur.lastrowid if not is_postgresql() else cur.execute("SELECT lastval()").fetchone()[0]
         return jsonify({"status": "ok", "id": int(new_id)})
+
+
+@course_pages_bp.route("/library/upload/init", methods=["POST"])
+@login_required
+@role_required("instructor", "head_of_department")
+def api_library_upload_init():
+    """بدء رفع مجزّأ — يتجنب انقطاع الطلب الواحد عبر النفق/البروكسي."""
+    import uuid
+
+    iid = _session_instructor_id()
+    if not iid:
+        return jsonify({"status": "error", "message": "لا يوجد ربط بعضو هيئة تدريس"}), 400
+    data = request.get_json(silent=True) or {}
+    filename = (data.get("filename") or "file").strip()
+    _, ext = os.path.splitext(filename.lower())
+    if ext not in ALLOWED_EXTENSIONS:
+        return jsonify({"status": "error", "message": f"امتداد غير مسموح: {ext or '(بدون)'}"}), 400
+    try:
+        size = int(data.get("size") or 0)
+    except (TypeError, ValueError):
+        size = 0
+    if size <= 0:
+        return jsonify({"status": "error", "message": "حجم الملف غير صالح"}), 400
+    if size > MAX_FILE_BYTES:
+        return jsonify({"status": "error", "message": "حجم الملف يتجاوز الحد المسموح (100MB)"}), 400
+    upload_id = uuid.uuid4().hex
+    _chunk_dir(int(iid), upload_id)
+    total_chunks = (size + LIBRARY_CHUNK_BYTES - 1) // LIBRARY_CHUNK_BYTES
+    # تنظيف قديم بعد إنشاء الجلسة — لا يؤخّر استجابة init (سبب شعور 0% قبل البدء)
+    try:
+        import threading
+
+        threading.Thread(
+            target=_cleanup_stale_chunks,
+            args=(int(iid),),
+            daemon=True,
+            name="ilib-chunk-cleanup",
+        ).start()
+    except Exception:
+        pass
+    return jsonify(
+        {
+            "status": "ok",
+            "upload_id": upload_id,
+            "chunk_size": LIBRARY_CHUNK_BYTES,
+            "total_chunks": int(total_chunks),
+            "parallelism": LIBRARY_UPLOAD_PARALLELISM,
+        }
+    )
+
+
+@course_pages_bp.route("/library/upload/chunk", methods=["POST"])
+@login_required
+@role_required("instructor", "head_of_department")
+def api_library_upload_chunk():
+    iid = _session_instructor_id()
+    if not iid:
+        return jsonify({"status": "error", "message": "لا يوجد ربط بعضو هيئة تدريس"}), 400
+    upload_id = (request.form.get("upload_id") or "").strip()
+    try:
+        index = int(request.form.get("index") or -1)
+        total_chunks = int(request.form.get("total_chunks") or 0)
+    except (TypeError, ValueError):
+        return jsonify({"status": "error", "message": "فهرس القطعة غير صالح"}), 400
+    if index < 0 or total_chunks <= 0 or index >= total_chunks:
+        return jsonify({"status": "error", "message": "فهرس القطعة خارج النطاق"}), 400
+    f = request.files.get("chunk") or request.files.get("file")
+    if not f:
+        return jsonify({"status": "error", "message": "القطعة مطلوبة"}), 400
+    try:
+        cdir = _chunk_dir(int(iid), upload_id)
+    except ValueError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 400
+    part_path = os.path.join(cdir, f"{index}.part")
+    # كتابة بثّية + ملف مؤقت ثم rename — آمن مع رفع متوازي لعدة قطع/أساتذة
+    max_allowed = LIBRARY_CHUNK_BYTES + 64 * 1024
+    tmp_path = part_path + f".tmp_{os.getpid()}_{index}"
+    received = 0
+    stream = getattr(f, "stream", None) or f
+    try:
+        with open(tmp_path, "wb") as out:
+            while True:
+                block = stream.read(256 * 1024)
+                if not block:
+                    break
+                received += len(block)
+                if received > max_allowed:
+                    raise ValueError("قطعة أكبر من المتوقع")
+                out.write(block)
+        if received <= 0:
+            raise ValueError("قطعة فارغة")
+        os.replace(tmp_path, part_path)
+        tmp_path = ""
+    except ValueError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 400
+    except OSError:
+        return jsonify({"status": "error", "message": "تعذّر حفظ القطعة"}), 500
+    finally:
+        if tmp_path and os.path.isfile(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except OSError:
+                pass
+    return jsonify({"status": "ok", "index": index, "received": received})
+
+@course_pages_bp.route("/library/upload/complete", methods=["POST"])
+@login_required
+@role_required("instructor", "head_of_department")
+def api_library_upload_complete():
+    iid = _session_instructor_id()
+    if not iid:
+        return jsonify({"status": "error", "message": "لا يوجد ربط بعضو هيئة تدريس"}), 400
+    data = request.get_json(silent=True) or {}
+    upload_id = (data.get("upload_id") or "").strip()
+    filename = (data.get("filename") or "file").strip()
+    title = (data.get("title") or filename or "ملف").strip()
+    file_type = (data.get("file_type") or "other").strip() or "other"
+    folder = (data.get("folder") or "").strip()
+    tags = _parse_library_tags(data.get("tags") or [])
+    try:
+        total_chunks = int(data.get("total_chunks") or 0)
+        expected_size = int(data.get("size") or 0) or None
+    except (TypeError, ValueError):
+        return jsonify({"status": "error", "message": "بيانات الإكمال غير صالحة"}), 400
+    if not upload_id or total_chunks <= 0:
+        return jsonify({"status": "error", "message": "معرّف الرفع أو عدد القطع ناقص"}), 400
+    try:
+        meta = _finalize_chunked_upload(
+            instructor_id=int(iid),
+            upload_id=upload_id,
+            filename=filename,
+            total_chunks=total_chunks,
+            expected_size=expected_size,
+        )
+    except ValueError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 400
+    except OSError:
+        return jsonify({"status": "error", "message": "تعذّر تجميع الملف على الخادم"}), 500
+    with get_connection() as conn:
+        ensure_course_pages_schema(conn)
+        new_id = _insert_library_file(
+            conn,
+            instructor_id=int(iid),
+            title=title,
+            file_type=file_type,
+            folder=folder,
+            tags=tags,
+            meta=meta,
+        )
+        return jsonify({"status": "ok", "id": int(new_id), "file_size": meta["file_size"]})
 
 
 @course_pages_bp.route("/library/link", methods=["POST"])
